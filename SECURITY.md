@@ -27,7 +27,14 @@ Responsible reporting of security issues is appreciated, especially for:
   (`pyfe4ai.get_scheme_status(family, variant)`, README *Scheme Status*):
   four threshold layers and the dMCFE-DDH carry mask are our own constructions
   (*experimental*, no published proof), and the DDH schemes over ristretto255
-  are not yet reviewed.
+  are not yet reviewed. The attribute-based `sife/cp_ab_pairing` and
+  `sife/kp_ab_pairing` were checked against their papers (*reviewed*, which is
+  not a security audit). Two schemes are *known-insecure*:
+  `mcfe/kp_ab_pairing` (NPP22 Sec. 5.2, checked against the paper) and
+  `mcfe/kp_ab_pairing_per_client` (the version in which each client has an
+  attribute set of its own, Sec. 5.4). Their key generators and crypto objects
+  emit a `FESecurityWarning`, and `security_profile="standard"` refuses them, as
+  it refuses every known-insecure scheme (see Known Issues).
 - **Network and parties.** The library adds no defence against active network
   attackers and assumes authenticated channels between parties.
 - **Threshold schemes.** Decryption servers are honest-but-curious: partial
@@ -47,10 +54,11 @@ Responsible reporting of security issues is appreciated, especially for:
   the pairing-based schemes (BLS12-381, see below) and refuses the ALS16
   schemes (`sife/fullysec_lwe`, `mife/fullysec_lwe`), `mife/lwe_threshold`
   and `mcfe/paillier_decentralized`, which have no parameter set that is both
-  secure and usable. Parameter records cached in the parameter cache
-  directory (the per-user cache directory, or `PYFE4AI_CACHE_DIR`) are
-  checked or re-derived on load, but a DCR modulus with known factors cannot
-  be detected under `toy`: use a cache directory nobody else can write to.
+  secure and usable, and every known-insecure scheme. Parameter records cached
+  in the parameter cache directory (the per-user cache directory, or
+  `PYFE4AI_CACHE_DIR`) are checked or re-derived on load, but a DCR modulus
+  with known factors cannot be detected under `toy`: use a cache directory
+  nobody else can write to.
 - **Sampling and randomness.** The lattice MIFE / MCFE schemes sample exact
   discrete Gaussians (FACCT) by default; ALS16, the DCR schemes and ABDP15
   under `toy` follow the library-wide sampler, which rounds a continuous
@@ -75,6 +83,14 @@ limitations.
   attacks on its 381-bit field (Barbulescu and Duquesne, J. Cryptol. 2019).
   Under `standard` their key generators emit a `FESecurityWarning` saying so.
   No strict 128-bit pairing curve is offered.
+- **`mcfe/kp_ab_pairing` and `mcfe/kp_ab_pairing_per_client` are
+  known-insecure.** A privacy defect of the published construction (NPP22,
+  Nguyen, Phan and Pointcheval, ePrint 2022/215, Sec. 5.2 Fig. 3 and
+  Sec. 5.4) is known. The details will be published once the authors have
+  been notified. The policy of these schemes should not be relied on, and the
+  ML adapter's policy-gated aggregation, which runs on `mcfe/kp_ab_pairing`,
+  is for experiments only. `sife/kp_ab_pairing` (Sec. 4) is not affected.
+  The fixed-tag MIFE variant of NPP22 (Remark 16) is not provided.
 - **Experimental threshold layers** (tMIFE-LWE, tMCFE-LWE, tMCFE-Ring-LWE,
   tMCFE-FH-Multi-IPE) and the dMCFE-DDH carry mask have no published security
   proof; see their module docstrings.
@@ -120,10 +136,11 @@ limitations.
 ## Supported Versions
 
 Security fixes go into `main` and the next release; only the latest release
-(currently v0.4.1) is supported. v0.3.0 and earlier are affected by the
+(currently v0.5.0) is supported. v0.3.0 and earlier are affected by the
 Lagrange-multiplier leak of the threshold LWE layers described above, and
 v0.2.0 and earlier contain schemes that were found insecure; upgrade to
-v0.4.1 and re-key as the upgrade notes in `CHANGELOG.md` describe.
+v0.5.0 (the fixes are in v0.4.0 and later) and re-key as the upgrade notes in
+`CHANGELOG.md` describe.
 
 ## Reporting a Vulnerability
 

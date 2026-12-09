@@ -18,12 +18,20 @@ experimental, |n_unreviewed| unreviewed and |n_known_insecure|
 known-insecure. The experimental ones are the threshold layers of tMIFE-LWE,
 tMCFE-LWE, tMCFE-Ring-LWE and tMCFE-FH-Multi-IPE and the carry mask of
 dMCFE-DDH: our own constructions on top of published schemes, with no
-published security proof. Query a scheme at runtime with
+published security proof. The known-insecure ones are
+``mcfe/kp_ab_pairing`` (NPP22 Sec. 5.2) and
+``mcfe/kp_ab_pairing_per_client`` (Sec. 5.4, an attribute set for each
+client): a privacy defect of the published construction is known, and the
+details will be published once the authors have been notified. They are kept
+for functionality and performance experiments. Query a scheme at
+runtime with
 :func:`pyfe4ai.get_scheme_status(family, variant)
 <pyfe4ai.core.status.get_scheme_status>` (or ``"family/variant"``) or
 :attr:`FESchemeWrapper(...).status <pyfe4ai.ml.FESchemeWrapper.status>`;
 the key generator and crypto objects of a known-insecure scheme emit
-:class:`~pyfe4ai.core.exceptions.FESecurityWarning`. The table is rendered
+:class:`~pyfe4ai.core.exceptions.FESecurityWarning`, and the ``standard``
+security profile refuses it (``FEValidationError``, as it refuses any scheme
+with a ``refused`` reason). The table is rendered
 from :data:`~pyfe4ai.core.status.SCHEME_STATUS`, which is derived from the
 scheme registry (:mod:`pyfe4ai.core.registry`); the status and fidelity
 values are defined with :class:`~pyfe4ai.core.registry.SchemeStatus`.
@@ -40,11 +48,34 @@ values below it. Its exceptions: the pairing-based schemes run on
 BLS12-381, about 120-126-bit after the exTNFS attacks (with a
 :class:`~pyfe4ai.core.exceptions.FESecurityWarning`),
 and ``sife/fullysec_lwe``, ``mife/fullysec_lwe`` (ALS16),
-``mife/lwe_threshold`` and ``mcfe/paillier_decentralized`` are refused.
+``mife/lwe_threshold`` and ``mcfe/paillier_decentralized`` are refused, as is
+every known-insecure scheme (``mcfe/kp_ab_pairing``,
+``mcfe/kp_ab_pairing_per_client``).
 :mod:`pyfe4ai.core.profiles` below gives the parameters per family,
 including ``matrix_mode`` for the ABDP15 LWE schemes; :doc:`configuration`
 lists every option with its default under each profile, and the option
 combinations that are refused.
+
+The pairing backends differ in how they treat a serialised group element. The
+default BLS12-381 backend checks the encoding and the subgroup of every group
+element it deserializes and is not affected by what follows. For the groups
+that charm provides (MNT224, BN254, ...) two things have been observed: its
+deserializer may hang on a malformed G2 string, and it accepts junk under a
+valid type tag. Keys and public parameters for the charm groups must
+therefore come from a trusted source. Ciphertexts come from outside: the
+attribute-based schemes (``sife/cp_ab_pairing``, ``sife/kp_ab_pairing``,
+``mcfe/kp_ab_pairing`` and ``mcfe/kp_ab_pairing_per_client``) hold only G1
+elements in them, refuse any other type tag before charm reads a string, and
+refuse a string that is not the one its element serialises to. charm ignores
+bytes after an element, and strings cut short have decoded to the honest
+element, which suggests that it reads past the end of its buffer; that check
+runs after the read, and the other pairing schemes do not make it. Prefer
+BLS12-381 for ciphertexts from parties you do not trust. A charm group has no
+domain separation tag either: there the key-policy MCFE schemes hash a tag to
+G1 by hashing the domain separation tag, a bar and the message as one C string
+(see :func:`~pyfe4ai.primitives.pairing.pairing_backend.hash_to_g1`), and only
+on BLS12-381 is that hash the RFC 9380 one that the schemes' random-oracle
+argument takes.
 
 For the ABDP15 LWE schemes (``sife/lwe``, ``mife/lwe``) the 128 bits are
 those of the LWE problem that their security proof reduces to. The
@@ -143,6 +174,172 @@ Partial decryptions carry no digest of the public parameters, so a
 combiner given those of another deployment of the same format is not warned
 (it holds no secret; under the honest-but-curious model above the servers
 send the partials of its deployment).
+
+Attribute-based schemes
+-----------------------
+
+Four schemes release a result only to a key whose policy and attributes fit.
+In ``sife/cp_ab_pairing`` the policy is in the ciphertext and the attributes
+are in the key (ciphertext-policy); in ``sife/kp_ab_pairing``,
+``mcfe/kp_ab_pairing`` and ``mcfe/kp_ab_pairing_per_client`` the policy is in
+the key and the attributes are in the ciphertext (key-policy). All run over
+pairings. ``sife/cp_ab_pairing`` and ``sife/kp_ab_pairing`` were checked
+against their papers (status *reviewed*: checked against the cited
+construction, no security defect known, not a security audit);
+``mcfe/kp_ab_pairing`` and ``mcfe/kp_ab_pairing_per_client`` are
+known-insecure (below). The constructions
+are those of Abdalla, Catalano, Gay and Ursu (ACGU20, ASIACRYPT 2020, ePrint
+2020/577) and of Nguyen, Phan and Pointcheval (NPP22, ASIACRYPT 2022, ePrint
+2022/215, revision of 2022-09-18); the module documentation of each scheme
+lists how the library differs from its paper, and :doc:`choosing` compares
+them.
+
+What the papers prove, scheme by scheme:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Scheme
+     - Proof in the paper, and what it does not cover
+   * - ``sife/cp_ab_pairing``
+     - ACGU20 Sec. 3.1 Fig. 1, Thm. 3.2: selective simulation security
+       (SEL-SIM) from DDH in G1 and G2 (here: SXDH) for a secure predicate
+       encoding. Selective means that the policy and the plaintext of the
+       challenge are chosen before the public parameters are seen, and the
+       theorem is for one challenge ciphertext; several ciphertexts give
+       SEL-IND by a hybrid argument. No adaptive security.
+   * - ``sife/kp_ab_pairing``
+     - NPP22 Sec. 4 Fig. 1. The library implements the selective version,
+       without the boxed components of the figure. Thm. 7 proves the version
+       *with* the boxed components adaptively IND-CPA secure from SXDH, for one
+       challenge ciphertext and any number of keys; the paper says that the
+       selective version can be proved with similar techniques and does not
+       prove it. The scheme as implemented has no proof of its own.
+   * - ``mcfe/kp_ab_pairing``
+     - NPP22 Sec. 5.2 Fig. 3, Thm. 14 and Cor. 15: adaptive IND security
+       from SXDH in the random-oracle model, in the game of Def. 12 and
+       Fig. 2. The adversary may corrupt clients (the oracle ``Corrupt`` gives
+       it their encryption keys), ask for functional keys and for ciphertexts
+       under tags other than the challenge tag. The random oracle is the hash
+       of the tag and the set of attributes to G1; the library takes RFC 9380
+       ``hash_to_curve`` under its own domain separation tag for it.
+       Admissibility (Def. 9) and Remark 10 restrict the adversary: no client
+       encrypts twice under one tag, and every honest client has a challenge
+       ciphertext. The notion does not cover a partial set of challenge
+       ciphertexts (an all-or-nothing layer would, the paper says; the library
+       has none), so a decryption needs the ciphertexts of all ``n`` clients,
+       also of one whose weight is 0.
+       Remark 11: all clients of a tag use one set of attributes, which the
+       tag hash enforces. The scheme is known-insecure: see
+       `Known-insecure: mcfe/kp_ab_pairing and mcfe/kp_ab_pairing_per_client`_.
+   * - ``mcfe/kp_ab_pairing_per_client``
+     - NPP22 Sec. 5.4, Thm. 25 (App. B.5): one-time IND security from SXDH,
+       with a proof that the paper only sketches, as changes to the proof of
+       Thm. 14. The scheme is known-insecure: see the next part.
+
+What none of the proofs covers, and what the schemes share:
+
+* **Ciphertexts are malleable and not authenticated.** The games let the
+  adversary look, not change a ciphertext and ask for a decryption. Anyone
+  can multiply one ``t_i`` (or ``c3[i]``) of a ciphertext by ``g1``, which adds
+  ``y_i`` to what every key for ``y`` opens, or multiply two ciphertexts of one
+  policy or attribute set, which adds their inner products. Authenticate
+  ciphertexts where tampering matters.
+* **The policy and the attribute set are public.** A functional key carries
+  its policy (key-policy) or its list of attributes (ciphertext-policy) in the
+  clear, and a ciphertext carries its list of attributes or its policy. None
+  of these schemes hides them. The key-policy schemes hash a label to ``Z_q``
+  with a public hash.
+* **In the two MCFE schemes a client encrypts once under a tag.** Two
+  ciphertexts of one client under one tag (and one set of attributes in
+  ``mcfe/kp_ab_pairing``) have the same hash points, and give away the
+  difference of the two plaintexts: in ``mcfe/kp_ab_pairing`` the points hash
+  the tag and the set, in ``mcfe/kp_ab_pairing_per_client`` the tag alone, so
+  there any two of them do, whatever their sets. The scheme classes do not
+  check it, as with the other labelled schemes; the ML adapter reserves each
+  ``(client, label)`` pair.
+* **Keys are trusted input.** The ``pp_binding`` of a key, a ciphertext or a
+  record is a digest of the public parameters. It tells the objects of two
+  setups apart and is not a signature.
+* **The claims of a ciphertext.** The ``label`` and the ``attributes_digest``
+  of a ciphertext of ``mcfe/kp_ab_pairing`` are claims of its client. The
+  encryption key of a client can check the claims of its own ciphertext (the
+  check also recovers its plaintext) and the master key those of all of them;
+  an aggregator that holds neither cannot. A decryption does not check them
+  against the points, and a key opens every tag, so whoever holds the ciphertexts of a whole
+  round, an aggregator with no key among them, can write another label into
+  all of them, with no client taking part, and they decrypt, silently, to the
+  value of the round in which they were made. This is a matter of integrity,
+  not of confidentiality. A deployment that needs the claims checked has each
+  client sign or MAC the label together with the record, and the decryptor
+  verifies it before it decrypts. A MAC needs a key that each client shares
+  with the decryptor and does not protect against the decryptor itself; a
+  signature does, and anyone can verify it. What a decryption
+  does and does not catch is on :doc:`api/ml` and in the module documentation.
+* **Reviewed against the papers, not audited, not constant-time.**
+  ``sife/cp_ab_pairing`` and ``sife/kp_ab_pairing`` were checked against
+  their papers (status *reviewed*, with the limits above and the fidelity of
+  the status table); that is not a security audit. ``mcfe/kp_ab_pairing`` and
+  ``mcfe/kp_ab_pairing_per_client`` are known-insecure (below). None of the
+  four is constant-time (see above, and the two sections on the timing of
+  ``encrypt`` below).
+
+Known-insecure: mcfe/kp_ab_pairing and mcfe/kp_ab_pairing_per_client
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A privacy defect of the published construction of NPP22 (Nguyen, Phan and
+Pointcheval, ePrint 2022/215, revision of 2022-09-18; ASIACRYPT 2022), Sec.
+5.2 Fig. 3 and Sec. 5.4, is known. The details will be published once the
+authors have been notified. The defect is in the construction, not in the
+implementation. ``sife/kp_ab_pairing`` (Sec. 4) is not affected.
+
+*In the library.* Both schemes are kept for functionality and performance
+experiments. Their status is *known-insecure*; their key generators and
+crypto objects emit a :class:`~pyfe4ai.core.exceptions.FESecurityWarning`
+that names the issue, and the ``standard`` profile refuses them
+(``FEValidationError``). The policy of a key should not be relied on: the ML
+adapter's policy-gated aggregation runs on ``mcfe/kp_ab_pairing`` and is for
+experiments only, and the ML adapter does not take
+``mcfe/kp_ab_pairing_per_client``. No repair is implemented.
+
+The fixed-tag MIFE variant of NPP22 (Remark 16) is not provided.
+
+Offline / online encryption
+---------------------------
+
+``precompute`` of ``sife/cp_ab_pairing`` computes a ciphertext under a policy
+but for its plaintext term, and ``encrypt(x, precomputed=...)`` multiplies that
+term in. The precomputation opens the ciphertext without a key, so it is kept
+like a key and used once: a second use of its randomness gives ``x - x'`` to
+anyone.
+
+Like every exponentiation of this library neither path is constant-time. Both
+take ``|x_i|`` as the exponent, not ``x_i`` modulo the group order: the online
+phase raises ``g1`` to it and divides for a negative ``x_i``, and ``encrypt``
+takes the inverse of ``g1`` as the base of a negative ``x_i``. So the time of
+both hardly shows the signs: at ``eta = 1000`` the share of negative coordinates
+moved either by less than the noise of one measurement. The plaintext is all the
+online phase works on: one measurement of it still tells roughly how large the
+``x_i`` are and how many of them are zero, and its table reads depend on ``x``.
+``encrypt`` depends on ``x`` as well, but the term of the random ``s`` takes
+about 95 percent of its time and adds noise of its own. So one timed call shows
+the sizes and the zeros better on the online phase, and the signs hardly on
+either.
+
+Timing of ``encrypt`` in the key-policy schemes
+-----------------------------------------------
+
+The key-policy schemes have no offline phase. The ``encrypt`` of
+``sife/kp_ab_pairing`` and of ``mcfe/kp_ab_pairing`` (which
+``mcfe/kp_ab_pairing_per_client`` takes over) does the same as that of
+``sife/cp_ab_pairing`` above: it takes ``|x_i|`` as the exponent, with the
+inverse of ``g1`` as the base of a negative ``x_i``. In ``sife/kp_ab_pairing``
+at ``eta = 1000`` all-negative plaintexts took 4.2 sigma of one call longer than
+all-positive ones with ``x_i`` modulo the group order, and 0.1 sigma with
+``|x_i|``. Neither is constant-time: the sizes of the ``x_i`` and the zeros
+still show in their time, and in the multi-client scheme every element of a
+vector is a call of its own.
 
 ML adapter
 ----------

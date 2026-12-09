@@ -50,6 +50,10 @@ _SCRIPT = textwrap.dedent(
 
 
 def test_concurrent_use_of_an_rns_precomputation_does_not_deadlock(tmp_path):
+    from pyfe4ai import backend as native_backend
+
+    if native_backend.ext() is None:
+        pytest.skip("native extension not built")
     # the native precomputation also under PYFE4AI_BACKEND=python (whose 3M-element
     # Python precomputation takes minutes with the FACCT sampler), as the prime twin
     env = dict(os.environ, PYFE4AI_BACKEND="native",

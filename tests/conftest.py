@@ -75,6 +75,8 @@ SLOW = frozenset({
 NATIVE_IN_REVIEW = {
     "review/test_precompute_one_time.py::test_concurrent_use_of_a_native_precomputation_does_not_deadlock":
         "extension",
+    "review/test_rns_precompute_deadlock.py::test_concurrent_use_of_an_rns_precomputation_does_not_deadlock":
+        "extension",
     "review/test_refactor_batch2_review.py::test_unknown_sids_do_not_grow_the_warning_registry[tMCFE-FH-pairing]":
         "group",
     **{"review/test_tmcfe_threshold_recheck.py::test_i2b_malformed_value_list_key_shares_are_refused[{}]".format(case):
@@ -87,8 +89,10 @@ NATIVE_IN_REVIEW = {
 _NATIVE_REASON = re.compile(r"native|rust|BLS12-381 backend", re.IGNORECASE)
 #: Path parts of the ``extended`` tests (they need a pairing backend): the pairing
 #: schemes (also the FH-IPFE building block mcfe/test_fh_ipe.py), the
-#: pairing-group checks and quadratic FE.
-_EXTENDED = ("fh_ipe", "fh_multi_ipe", "pairing", "quadratic")
+#: pairing-group checks, quadratic FE and the ML adapter with the attribute-based
+#: scheme (ml/test_ml_adapter_policy.py, whose name has no "pairing") and the examples of the
+#: pairing schemes (examples/test_v05_examples.py).
+_EXTENDED = ("fh_ipe", "fh_multi_ipe", "pairing", "quadratic", "ml_adapter_policy", "v05_examples")
 
 
 def pytest_configure(config):
