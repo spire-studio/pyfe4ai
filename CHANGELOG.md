@@ -159,7 +159,7 @@ compatibility).
   `int.from_bytes` per sample); the binary ciphertexts, the threshold,
   dense-LWE, ristretto255 and pairing schemes and the narrow samplers within
   about 1-3 %.
-- **`LICENSE-THIRD-PARTY`**: the licenses of the Rust crates linked into the
+- **`NOTICE-THIRD-PARTY`**: the licenses of the Rust crates linked into the
   extension (MIT, Apache-2.0 or BSD-3-Clause), in every wheel and the sdist;
   `tools/third_party_licenses.py` regenerates it offline from
   `rust/native/Cargo.lock` (`--check`: whether it is current).

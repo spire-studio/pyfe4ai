@@ -80,7 +80,7 @@ python tools/build_rust.py && python -m pytest -m native -q
 python tools/build_rust.py --abi3 && python -m pytest -m native -q
 ```
 
-A wheel with the extension carries `LICENSE-THIRD-PARTY`, the licenses of the
+A wheel with the extension carries `NOTICE-THIRD-PARTY`, the licenses of the
 Rust crates it links (from `rust/native/Cargo.lock`). After a change to a
 `Cargo.lock`, regenerate it offline with `python tools/third_party_licenses.py`
 (`--check` tells whether it is current); the script fails on a license that

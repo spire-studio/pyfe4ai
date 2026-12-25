@@ -46,7 +46,7 @@ remains the reference and the fallback.
   every CPython from 3.10 on, a few percent slower than the default
   version-specific build on decimal-text ciphertexts and the wide Gaussian
   sampler. The licenses of the Rust crates it links are in
-  ``LICENSE-THIRD-PARTY``.
+  ``NOTICE-THIRD-PARTY``.
 * A failed build does not fail the installation: ``pip`` prints a warning
   and the package runs its Python implementation.
 

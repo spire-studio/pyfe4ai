@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   licenses:
-    name: LICENSE-THIRD-PARTY is current
+    name: NOTICE-THIRD-PARTY is current
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

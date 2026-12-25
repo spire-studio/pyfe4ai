@@ -1,4 +1,4 @@
-"""Write LICENSE-THIRD-PARTY: the licenses of the Rust crates in pyfe4ai._rust_native.
+"""Write NOTICE-THIRD-PARTY: the licenses of the Rust crates in pyfe4ai._rust_native.
 
 A wheel that carries the native extension carries code of the crates it links
 statically, and their licenses ask for their notices to go with it. This
@@ -19,7 +19,7 @@ Rust standard library, which is linked too, gets its own section.
 
 Usage::
 
-    python tools/third_party_licenses.py            # rewrite LICENSE-THIRD-PARTY
+    python tools/third_party_licenses.py            # rewrite NOTICE-THIRD-PARTY
     python tools/third_party_licenses.py --check    # exit 1 if it is out of date
     python tools/third_party_licenses.py --list     # the table only, to stdout
 
@@ -42,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / "rust" / "native"
 CORE = ROOT / "rust" / "core"
-OUT = ROOT / "LICENSE-THIRD-PARTY"
+OUT = ROOT / "NOTICE-THIRD-PARTY"
 
 #: the targets wheels are built for (manylinux / musllinux, macOS, Windows)
 TARGETS = [
@@ -375,7 +375,7 @@ def render(crates: list[dict]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="exit 1 if LICENSE-THIRD-PARTY is out of date")
+    parser.add_argument("--check", action="store_true", help="exit 1 if NOTICE-THIRD-PARTY is out of date")
     parser.add_argument("--list", action="store_true", help="print the table of crates only")
     args = parser.parse_args()
     crates, problems = collect()
@@ -388,11 +388,11 @@ def main() -> None:
         if args.check:
             current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
             if current != text:
-                sys.exit("LICENSE-THIRD-PARTY is out of date: run python tools/third_party_licenses.py")
-            print("LICENSE-THIRD-PARTY is up to date ({} crates)".format(len(crates)))
+                sys.exit("NOTICE-THIRD-PARTY is out of date: run python tools/third_party_licenses.py")
+            print("NOTICE-THIRD-PARTY is up to date ({} crates)".format(len(crates)))
         else:
             OUT.write_text(text, encoding="utf-8")
-            print("wrote LICENSE-THIRD-PARTY ({} crates)".format(len(crates)))
+            print("wrote NOTICE-THIRD-PARTY ({} crates)".format(len(crates)))
     if problems:
         sys.exit(2)
 

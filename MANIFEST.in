@@ -1,6 +1,6 @@
 include README.md
 include LICENSE
-include LICENSE-THIRD-PARTY
+include NOTICE-THIRD-PARTY
 include CITATION.cff
 include pyfe4ai/py.typed
 # the whole test suite (setuptools alone picks only tests/test*.py)

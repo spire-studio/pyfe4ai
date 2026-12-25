@@ -15,6 +15,7 @@ import ctypes
 import importlib.machinery
 import os
 import pickle
+import re
 import shutil
 import subprocess
 import sys
@@ -220,7 +221,7 @@ def test_build_rust_names_the_stable_abi_library_as_setuptools_does():
     assert abi3 == get_abi3_suffix()
 
 
-# ---------------------------------------------------------------- LICENSE-THIRD-PARTY
+# ---------------------------------------------------------------- NOTICE-THIRD-PARTY
 
 
 def _licenses():
@@ -230,6 +231,24 @@ def _licenses():
     finally:
         sys.path.pop(0)
     return third_party_licenses
+
+
+def test_the_project_has_one_license_file():
+    """A second file named like a license in the root makes GitHub report the license of the
+    repository as "other" instead of Apache-2.0: the notice of the crates needs another name."""
+    names = [p.name for p in ROOT.iterdir() if re.search(r"licen[cs]e|copying|copyright", p.name, re.I)]
+    assert names == ["LICENSE"]
+
+
+@pytest.mark.filterwarnings("ignore")    # setuptools on the form of the license field
+def test_the_notice_goes_into_the_wheel(monkeypatch):
+    """setuptools copies the files its license-files patterns match into every wheel and sdist; the
+    notice of the crates must be one of them, next to LICENSE."""
+    dist = pytest.importorskip("setuptools").Distribution()
+    monkeypatch.chdir(ROOT)
+    dist.parse_config_files(["pyproject.toml"])
+    assert {"LICENSE", _licenses().OUT.name} <= set(dist.metadata.license_files)
+    assert _licenses().OUT.is_file()
 
 
 @pytest.mark.parametrize("expr", ["MIT and GPL-3.0", "MIT GPL-3.0", "MIT, GPL-3.0", "(MIT"])
@@ -252,7 +271,7 @@ def _cargo():
 
 @pytest.mark.skipif(_cargo() is None, reason="needs cargo")
 def test_listed_crates_are_built_into_the_extension():
-    """Failed before the fix: LICENSE-THIRD-PARTY listed getrandom 0.3.4, which is not compiled
+    """Failed before the fix: the notice listed getrandom 0.3.4, which is not compiled
     into the extension on any target: cargo metadata keeps rand_core 0.9's optional dependency reached
     through its weak feature ``std = ["getrandom?/std"]`` in the resolve graph; cargo's feature
     resolver (cargo tree, cargo build) does not enable it. The script now keeps only what cargo tree
