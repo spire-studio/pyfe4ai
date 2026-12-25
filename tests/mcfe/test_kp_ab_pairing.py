@@ -73,7 +73,7 @@ def test_every_client_can_aggregate(mc_fixed):
     assert all(crypto.decrypt(cts, dk) == EXPECTED for crypto in clients.values())
 
 
-def test_attribute_sets_in_any_form(make_mc):           # Review Focus 1
+def test_attribute_sets_in_any_form(make_mc):
     kg, clients, agg = make_mc()
     spellings = {"nid_0": {"region:EU", "purpose:research"},
                  "nid_1": ["region:EU", "purpose:research", "region:EU"],
@@ -132,7 +132,7 @@ def test_other_numbers_of_clients(make_mc):
         assert agg.decrypt(cts, dk) == sum(x[nid] * y[nid] for nid in x), n
 
 
-def test_one_root_for_all_clients(make_mc):             # decision 1 of this plan
+def test_one_root_for_all_clients(make_mc):
     kg, _, _ = make_mc()
     group = PairingGroup(GROUP)
     order = int(group.order())
@@ -193,7 +193,7 @@ def test_bases_are_dual(make_mc):
         assert [vector_pair(h3, vector) for vector in h_star] == [gt ** 0, gt ** 0, gt]
 
 
-def test_master_key_holds_group_elements(make_mc):      # D-2
+def test_master_key_holds_group_elements(make_mc):
     kg, _, _ = make_mc()
     assert set(kg.msk) == {"s", "u", "f_star", "h_star"}
     assert set(kg.msk["s"]) == set(kg.msk["u"]) == set(kg.msk["h_star"]) == set(LST)

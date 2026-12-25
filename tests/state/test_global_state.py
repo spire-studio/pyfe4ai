@@ -57,6 +57,9 @@ CACHE_DECORATORS = {"lru_cache", "cache"}
 #: (module path, name) -> why it is module- or class-level. Names: a module
 #: attribute, ``Class.attribute`` or a cached function.
 ALLOWED = {
+    # the label KEMs of the bounded-key schemes: immutable descriptions (sizes, scheme id, backend operations)
+    ("pyfe4ai/schemes/bcfe/gc_ristretto255.py", "RISTRETTO255_KEM"): "the label KEM of bcfe/gc_ristretto255: constant",
+    ("pyfe4ai/schemes/bcfe/gc_mlkem.py", "MLKEM768_HYBRID_KEM"): "the label KEM of bcfe/gc_mlkem: constant",
     # the backend and its selection (pyfe4ai.backend)
     ("pyfe4ai/backend/__init__.py", "_state"): "per-thread backend selection (backend() blocks)",
     ("pyfe4ai/backend/__init__.py", "_default_backend"): "process-wide backend selection (set_backend)",
@@ -73,6 +76,7 @@ ALLOWED = {
     ("pyfe4ai/backend/native_impl.py", "_bigint_width"): "mantissa and exponent of a width: public",
     ("pyfe4ai/backend/native_impl.py", "_ec_group"): "the ec_group module, imported on first use",
     ("pyfe4ai/backend/native_impl.py", "_bls_kernels"): "the extension's BLS12-381 functions, made on first use",
+    ("pyfe4ai/backend/native_impl.py", "_MP12_OBJECTS"): "native forms of MP12 trapdoors, held weakly per trapdoor",
     # sampling
     ("pyfe4ai/primitives/sampling.py", "_CSPRNG"): "the OS random source (no state of its own)",
     ("pyfe4ai/primitives/sampling.py", "_default_sampler"): "process-wide Gaussian sampler (set_gaussian_sampler)",
@@ -80,12 +84,15 @@ ALLOWED = {
     ("pyfe4ai/primitives/sampling.py", "_XOF_LOCK"): "guards the counter claims of every XofRandom; renewed in a child",
     ("pyfe4ai/primitives/sampling.py", "_OS_RANDOM"): "buffered OS random bytes; dropped in a forked child",
     ("pyfe4ai/primitives/sampling.py", "_facct_params"): "FACCT tables per width: public",
+    ("pyfe4ai/primitives/sampling_center.py", "base_cdt"): "the centre sampler's base table: public, one",
+    ("pyfe4ai/primitives/sampling_center.py", "_center_table"): "the centre sampler's constants per width: public",
     # lattices
     ("pyfe4ai/primitives/lattice/ring_lwe_utils.py", "_twiddle_cache"): "NTT tables per (q, n, root): public",
     ("pyfe4ai/primitives/lattice/ring_lwe_utils.py", "_ntt_root_cache"): "NTT roots per (q, n): public",
     ("pyfe4ai/primitives/lattice/ring_lwe_utils.py", "_rns_factors"): "registry of RNS moduli (q -> factors): public",
     ("pyfe4ai/primitives/lattice/ring_lwe_utils.py", "RingNTT._cache"): "NTT rings per (q, n): public",
     ("pyfe4ai/primitives/lattice/lwe_matrix.py", "SeededMatrix._shared"): "seeded public matrices, held weakly",
+    ("pyfe4ai/primitives/lattice/trapdoor.py", "gadget_lattice"): "Klein tables of the gadget lattice per q: public",
     # groups and pairings
     ("pyfe4ai/primitives/groups/ristretto255.py", "_BASE_COMB"): "base-point comb table, made on first use",
     ("pyfe4ai/primitives/groups/ec_group.py", "_dlog_table"): "baby-step tables per bound: public",
@@ -104,6 +111,10 @@ ALLOWED = {
     ("pyfe4ai/schemes/sife/part_fh_ipe_pairing.py", "_CSPRNG"): "the OS random source (no state of its own)",
     ("pyfe4ai/schemes/threshold/sharing.py", "_CSPRNG"): "the OS random source (no state of its own)",
     # threshold stores: the stores are per object, their locks process-wide
+    ("pyfe4ai/schemes/mcfe/ab_uipfe_pairing.py", "_LABELS_LOCK"): "guards the used-label sets of the client crypto "
+    "objects; renewed in a child",
+    ("pyfe4ai/schemes/mcfe/uipfe_pairing_decentralized.py", "_PAIRS_LOCK"): "guards the used (U, L) sets of the "
+    "party objects; renewed in a child",
     ("pyfe4ai/schemes/threshold/store.py", "_SHARE_CACHE_LOCK"): "guards the share-sum caches; renewed in a child",
     ("pyfe4ai/schemes/threshold/store.py", "_STORE_LOCK"): "guards the weight-share stores; renewed in a child",
     # registries and class defaults

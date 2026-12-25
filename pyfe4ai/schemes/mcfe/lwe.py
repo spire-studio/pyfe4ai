@@ -3,10 +3,12 @@ LWE-based multi-client inner-product FE.
 
 | Abdalla, Bourse, Marival, Pointcheval, Soleimanian, Waldner:
 | "Multi-Client Inner-Product Functional Encryption in the Random-Oracle Model"
-| SCN 2020, https://eprint.iacr.org/2020/788 -- Fig. 4 (MCFE based on LWE),
+| SCN 2020, https://inria.hal.science/hal-02948657 -- Fig. 4 (MCFE based on LWE),
 | correctness and security in Appendix C.2, parameters in Appendix C.3
 | (one-IND secure in the ROM under LWE). The construction is the MCFE
 | counterpart of the LWE IPFE of Agrawal, Libert, Stehle (CRYPTO 2016).
+| (Figure, theorem and appendix numbers: the HAL version, hal-02948657; ePrint
+| 2020/788 numbers them differently.)
 
 * type:     secret-key multi-client encryption (MCFE, LWE, random oracle)
 * setting:  Integer based (Z_q with a rounding map to Z_q0)
@@ -19,8 +21,8 @@ total number of slots, ``Delta = floor(q / K)``):
   ``t <- D_{Z^{m0}, sigma_t}``, sampled exactly by default
   (``gaussian_sampler = "facct"``, recorded in the public parameters), as
   the statistical step of the proof (Lemma 34) assumes; ``"rounded"`` (a
-  rounded continuous Gaussian, 2^-25..2^-15 from it per key in the October
-  2026 crypto review) stays selectable.
+  rounded continuous Gaussian, measured 2^-25..2^-15 from it per key in
+  October 2026) stays selectable.
 * Encrypt:  ``c_{i,j} = round_q0( Z_{i,j} . H(l) + Delta * x_{i,j} )``.
 * KeyDer:   ``sk_y = sum y_{i,j} Z_{i,j}`` (one aggregated vector, kept mod q).
 * Decrypt:  ``mu' = sum y_{i,j} c_{i,j} - round_q0( sk_y . H(l) ) mod q0``;

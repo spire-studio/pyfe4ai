@@ -27,6 +27,7 @@ from pyfe4ai._validation import int_vector
 from pyfe4ai.core.exceptions import FEKeyError, FESchemeError, FEValidationError
 from pyfe4ai.core.formats.threshold import TaggedCiphertext
 from pyfe4ai.core.formats.threshold import ThresholdKeyShare
+from pyfe4ai.core.ids import is_id
 from pyfe4ai.core.versions import LEGACY_FLOODING
 from pyfe4ai.core.versions import LEGACY_SHARING
 from pyfe4ai.primitives.hashing import LEGACY_LABEL_HASH
@@ -128,11 +129,18 @@ def fusion_weight_id(fusion_weight: dict) -> str:
     Key shares record the digest of the weights they were derived for, so a
     server can refuse to combine ciphertexts under different weights.
 
+    The keys must be client ids, all ``str`` or all ``int`` (not ``bool``,
+    ``float`` or ``None``): JSON writes ``True``, ``1.0`` and ``None`` as
+    ``"true"``, ``"1.0"`` and ``"null"``, so such keys would give one
+    function several digests and the digests of two weights one text.
+
     Args:
         fusion_weight: Mapping of client IDs to integer weight lists.
     """
     if not isinstance(fusion_weight, dict) or not fusion_weight:
         raise FEValidationError("invalid fusion weights provided, need a dict")
+    if not all(is_id(nid) for nid in fusion_weight) or len({isinstance(nid, str) for nid in fusion_weight}) > 1:
+        raise FEValidationError("fusion weights must be keyed by client ids, all str or all int")
     canonical = json.dumps(
         {nid: int_vector(lst, "fusion weight of {}".format(nid)) for nid, lst in fusion_weight.items()},
         sort_keys=True,

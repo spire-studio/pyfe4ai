@@ -49,10 +49,7 @@ impl Rns {
         let m = &self.rings[j].m;
         let c = &self.limb[j];
         let p = m.q;
-        let red = |x: u64| {
-            let x = if x >= 2 * p { x - 2 * p } else { x };
-            if x >= p { x - p } else { x }
-        };
+        let red = |x: u64| x.csub(2 * p).csub(p);
         // each Shoup product is below 2p < 2^63
         let a = red(m.shoup(l[0], c[0].0, c[0].1) + m.shoup(l[1], c[1].0, c[1].1));
         let b = red(m.shoup(l[2], c[2].0, c[2].1) + m.shoup(l[3], c[3].0, c[3].1));
@@ -69,11 +66,10 @@ impl Rns {
             let p = m.q;
             let mut t = r[j];
             for i in 0..j {
-                let vi = if v[i] >= p { v[i] % p } else { v[i] };
+                let vi = m.reduce_ct(v[i]); // v[i] < p_i, which may exceed p_j
                 let (c, cp) = self.inv[j][i];
                 let d = m.sub(t, vi);
-                let x = m.shoup(d, c, cp);
-                t = if x >= p { x - p } else { x };
+                t = m.shoup(d, c, cp).csub(p);
             }
             v[j] = t;
         }
@@ -330,10 +326,7 @@ impl<W: Word> Ring<W> {
             for blk in x.chunks_exact_mut(len) {
                 let (lo, hi) = blk.split_at_mut(half);
                 for j in 0..half {
-                    let mut u = lo[j];
-                    if u >= q2 {
-                        u = u.wsub(q2);
-                    }
+                    let u = lo[j].csub(q2);
                     let v = self.m.shoup(hi[j], t[j], tp[j]);
                     lo[j] = u.wadd(v);
                     hi[j] = u.wsub(v).wadd(q2);
@@ -358,12 +351,9 @@ impl<W: Word> Ring<W> {
                 let (lo, hi) = blk.split_at_mut(half);
                 for (((l, h), &w), &wp) in lo.iter_mut().zip(hi.iter_mut()).zip(t).zip(tp) {
                     let u = *l;
-                    let v = self.m.shoup(*h, w, wp);
-                    let v = if v >= q { v.wsub(q) } else { v };
-                    let s = u.wadd(v);
-                    *l = if s >= q { s.wsub(q) } else { s };
-                    let d = u.wadd(q).wsub(v);
-                    *h = if d >= q { d.wsub(q) } else { d };
+                    let v = self.m.shoup(*h, w, wp).csub(q);
+                    *l = u.wadd(v).csub(q);
+                    *h = u.wadd(q).wsub(v).csub(q);
                 }
             }
             off += half;
@@ -374,9 +364,7 @@ impl<W: Word> Ring<W> {
     #[inline(always)]
     fn reduce4(&self, v: W) -> W {
         let q = self.m.q;
-        let q2 = q.wadd(q);
-        let v = if v >= q2 { v.wsub(q2) } else { v };
-        if v >= q { v.wsub(q) } else { v }
+        v.csub(q.wadd(q)).csub(q)
     }
 
     /// ring_lwe_utils.ntt_forward: twist, bit-reverse, stages; out in [0, q)
@@ -392,9 +380,7 @@ impl<W: Word> Ring<W> {
         if !self.lazy {
             let q = self.m.q;
             for v in out.iter_mut() {
-                if *v >= q {
-                    *v = v.wsub(q);
-                }
+                *v = v.csub(q);
             }
         }
         self.butterflies(out, &self.fwd, &self.fwd_p);
@@ -414,16 +400,13 @@ impl<W: Word> Ring<W> {
         if !self.lazy {
             let q = self.m.q;
             for v in out.iter_mut() {
-                if *v >= q {
-                    *v = v.wsub(q);
-                }
+                *v = v.csub(q);
             }
         }
         self.butterflies(out, &self.inv, &self.inv_p);
         let q = self.m.q;
         for i in 0..self.n {
-            let v = self.m.shoup(out[i], self.scale[i], self.scale_p[i]);
-            out[i] = if v >= q { v.wsub(q) } else { v };
+            out[i] = self.m.shoup(out[i], self.scale[i], self.scale_p[i]).csub(q);
         }
     }
 
@@ -720,10 +703,37 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn rns_ring(bits: u32, n: usize, k: usize) -> (AnyRing, U256) {
-        let ps = rns_primes(bits, n, k);
+        rns_ring_of(&rns_primes(bits, n, k), n)
+    }
+
+    fn rns_ring_of(ps: &[u64], n: usize) -> (AnyRing, U256) {
         let roots: Vec<u64> = ps.iter().map(|&p| primitive_root(p, n)).collect();
         let q = ps.iter().fold(U256::ONE, |acc, &p| acc.mul_small_add(p, 0).0);
-        (AnyRing::new_rns(q, n, &ps, &roots).unwrap(), q)
+        (AnyRing::new_rns(q, n, ps, &roots).unwrap(), q)
+    }
+
+    /// The CRT with the primes in descending order: a digit v_i < p_i may exceed p_j, which `Rns::join` reduces
+    /// (primes in ascending order never need it).
+    #[test]
+    fn rns_join_with_descending_primes() {
+        for &(big, small, k) in &[(61u32, 30u32, 2usize), (61, 40, 3), (61, 40, 4), (54, 54, 4)] {
+            let n = 16;
+            let mut ps = rns_primes(small, n, k - 1);
+            ps.push(rns_primes(big, n, k)[k - 1]);
+            ps.reverse();
+            assert!(ps.windows(2).all(|w| w[0] > w[1]));
+            let (ring, q) = rns_ring_of(&ps, n);
+            let mut rng = Lcg(q.0[0] as u128 ^ 0xde5c);
+            let mut a: Vec<U256> = (0..n).map(|_| rng.below(q)).collect();
+            (a[0], a[1], a[2]) = (q.wsub(U256::ONE), U256::from_u128(ps[0] as u128 - 1), U256::ZERO);
+            with_ring!(&ring, r => {
+                let aw: Vec<_> = a.iter().map(|&v| Word::from_u256(v)).collect();
+                let (mut f, mut back) = (aw.clone(), aw.clone());
+                r.forward(&aw, &mut f);
+                r.inverse(&f, &mut back);
+                assert_eq!(back, aw, "primes {:?}", ps);
+            });
+        }
     }
 
     #[test]

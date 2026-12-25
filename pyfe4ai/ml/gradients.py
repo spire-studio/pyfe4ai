@@ -1,12 +1,17 @@
 """Federated aggregation with the ML adapter (``eta=1``, ndarray helpers):
 :func:`encrypt_gradient` per client, :func:`aggregate_gradients` at the
 aggregator, and their offline phases :func:`precompute_gradient` and
-:func:`prepare_aggregation`. For ``mcfe/kp_ab_pairing`` they take the
-``attributes`` of the clients and the ``policy`` of the key."""
+:func:`prepare_aggregation`. For ``mcfe/kp_ab_pairing`` and
+``mcfe/ab_uipfe_pairing`` they take the ``attributes`` of the clients and the
+``policy`` of the key; ``mcfe/ab_uipfe_pairing`` lets every client encrypt for
+a set of its own, each of which must satisfy the policy."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import numbers
+import secrets
 from dataclasses import replace
 from fractions import Fraction
 from typing import Any
@@ -16,13 +21,14 @@ import numpy as np
 from pyfe4ai._validation import int_vector
 from pyfe4ai.core.exceptions import FEKeyError, FEValidationError, FEWarning, warn_at_caller
 from pyfe4ai.core.ids import as_id, id_list
+from pyfe4ai.ml.inference import _NOT_REAL, _real_floats
 from pyfe4ai.ml.quantization import QuantizationConfig
 from pyfe4ai.ml.serialization import EncryptedGradient
 from pyfe4ai.ml.threshold import (
+    _combined,
     _enrolled_servers,
+    _partial_layers,
     _server_key_shares,
-    combine_partial_decryptions,
-    partial_decrypt_gradients,
 )
 from pyfe4ai.ml.wrapper import (
     FESchemeWrapper,
@@ -32,8 +38,8 @@ from pyfe4ai.ml.wrapper import (
     _client_keyed,
     _require_labelled_aggregation,
     _require_single_decryptor,
+    _serves_decentralized,
     _serves_threshold,
-    _to_numpy,
 )
 from pyfe4ai.policy import Formula, attribute_set_digest, canonical_encoding, evaluate, from_canonical
 from pyfe4ai.policy.attributes import clip
@@ -48,6 +54,10 @@ from pyfe4ai.schemes.common.kp_ab import read_policy
 _SECONDS_PER_DECODE = 66e-6
 _SECONDS_PER_PAIRING = 111e-6
 _SECONDS_PER_DLOG = 0.64e-3
+#: The schemes whose clients encrypt a round for sets of attributes of their own (each must satisfy the policy of the
+#: key), and what an aggregation of one element costs per client there: decoded group elements and pairs, as functions
+#: of the rows of the policy that the client's attributes use (``mcfe/kp_ab_pairing`` has one set for all clients).
+_PER_CLIENT_ATTRIBUTES = {("mcfe", "ab_uipfe_pairing"): (lambda rows: 15 * rows + 41, lambda rows: 15 * rows + 41)}
 #: More elements than this in one aggregation under a policy: a warning of the time it takes.
 _WARN_ELEMENTS = 1000
 #: A larger bound ``n * bound_x * bound_y`` of the discrete logarithm: a warning of its cost.
@@ -55,8 +65,8 @@ _WARN_BOUND = 2 ** 26
 
 
 def _with_access_control(wrapper: FESchemeWrapper) -> bool:
-    """Whether the helpers take ``attributes=`` and ``policy=`` for *wrapper*: for the labelled scheme with access
-    control, ``mcfe/kp_ab_pairing``. The single-input attribute-based schemes (``sife/cp_ab_pairing``,
+    """Whether the helpers take ``attributes=`` and ``policy=`` for *wrapper*: for the labelled schemes with access
+    control, ``mcfe/kp_ab_pairing`` and ``mcfe/ab_uipfe_pairing``. The single-input attribute-based schemes (``sife/cp_ab_pairing``,
     ``sife/kp_ab_pairing``) have no ndarray helpers and keep failing as they did."""
     return wrapper.access_control and wrapper.has_label
 
@@ -76,8 +86,14 @@ def _access_argument(wrapper: FESchemeWrapper, name: str, value, required: bool 
                 scheme, {"attributes": "the attributes the gradient is encrypted for",
                          "policy": "the policy of the key"}[name], name))
     elif value is not None:
-        raise ValueError("{}= is for 'mcfe/kp_ab_pairing', the attribute-based multi-client scheme, not for '{}'"
-                         .format(name, scheme))
+        raise ValueError("{}= is for 'mcfe/kp_ab_pairing' and 'mcfe/ab_uipfe_pairing', the attribute-based "
+                         "multi-client schemes, not for '{}'".format(name, scheme))
+
+
+#: The refusal of a 0-d gradient (a scalar): the schemes' ndarray helpers decode no 0-d aggregate (some failed after
+#: the label was reserved, others returned a scalar or a 0-d array), so the gradient helpers take arrays of one
+#: dimension or more.
+_ZERO_D = "{}(): {}; pass a gradient of one dimension or more, e.g. np.atleast_1d(gradient)"
 
 
 def precompute_gradient(
@@ -99,13 +115,18 @@ def precompute_gradient(
     one-time; the ciphertexts are those of the plain call.
 
     Raises:
-        ValueError: If the scheme has no offline phase, or *nid* already
-            encrypted under *label*.
+        ValueError: If *shape* is ``()``, of a 0-d gradient (which
+            :func:`encrypt_gradient` refuses), the scheme has no offline
+            phase, or *nid* already encrypted under *label*.
     """
     _require_labelled_aggregation(wrapper, "precompute_gradient")
     nid = as_id(nid)  # a numpy integer is the int it equals
     if not wrapper.has_label or not isinstance(label, str):
         raise ValueError("precomputation needs an MCFE scheme and a string label")
+    dims = tuple(int(d) for d in np.shape(np.empty(shape)))
+    if not dims:
+        raise ValueError(_ZERO_D.format("precompute_gradient", "shape () is that of a 0-d gradient, which "
+                                        "encrypt_gradient refuses; precompute shape (1,)"))
     encryptor = wrapper._get_encryptor(nid)
     precompute = getattr(encryptor, "precompute", None)
     if precompute is None:
@@ -113,7 +134,7 @@ def precompute_gradient(
     with wrapper._label_lock:
         if (nid, label) in wrapper._encrypted_labels:
             raise ValueError("client {} already encrypted under label {!r}".format(nid, label))
-    return precompute(label, [tuple(int(d) for d in np.shape(np.empty(shape)))])
+    return precompute(label, [dims])
 
 
 def encrypt_gradient(
@@ -137,17 +158,25 @@ def encrypt_gradient(
             precomputed: The result of :func:`precompute_gradient` for this
                 client, label and shape (online phase); ``mcfe/kp_ab_pairing``
                 has no offline phase (``ValueError``).
-            attributes: ``mcfe/kp_ab_pairing`` only, and required there: the
-                attributes (a collection of labels, see
-                :mod:`pyfe4ai.policy.attributes`) the gradient is encrypted
-                for, the same set for every client of a round.
-                :func:`aggregate_gradients` releases the sum only for a
-                policy that this set satisfies.
+            attributes: ``mcfe/kp_ab_pairing`` and ``mcfe/ab_uipfe_pairing``
+                only, and required there: the attributes (a collection of
+                labels, see :mod:`pyfe4ai.policy.attributes`) the gradient is
+                encrypted for: the same set for every client of a round with
+                ``mcfe/kp_ab_pairing``, a set of the client's own with
+                ``mcfe/ab_uipfe_pairing``. :func:`aggregate_gradients`
+                releases the sum only for a policy that this set (every
+                client's set) satisfies.
 
         Raises:
             ValueError: If *attributes* is missing for ``mcfe/kp_ab_pairing``
                 or given for another scheme, or *nid* already encrypted under
                 *label*.
+            ValueError: If the gradient is 0-d (a scalar; pass
+                ``np.atleast_1d(gradient)``), before the label is reserved.
+            FEValidationError: If an entry of the gradient is no real number
+                within the range of a float (a complex number, a string that
+                is no number, a dict or another object, an integer beyond a
+                float); the message holds no value, and nothing is reserved.
     """
     _require_labelled_aggregation(wrapper, "encrypt_gradient")
     nid = as_id(nid)  # a numpy integer is the int it equals
@@ -155,7 +184,11 @@ def encrypt_gradient(
     if precomputed is not None and _with_access_control(wrapper):
         raise ValueError("{}/{} has no offline encryption phase: precomputed= is for the schemes of "
                          "precompute_gradient".format(wrapper.scheme_type, wrapper.variant))
-    arr = _to_numpy(gradient).astype(np.float64)
+    # the adapter's one conversion (numeric strings, bools, Decimal, Fraction read as numpy reads them; no value in a
+    # refusal); before the label is reserved
+    arr = _real_floats(gradient, _NOT_REAL.format("encrypt_gradient", "the entries of the gradient"))
+    if arr.ndim == 0:
+        raise ValueError(_ZERO_D.format("encrypt_gradient", "the gradient is a 0-d array (a scalar)"))
     encryptor = wrapper._get_encryptor(nid)
 
     kwargs: dict[str, Any] = {}
@@ -253,7 +286,8 @@ def _aggregation_policy(wrapper: FESchemeWrapper, policy, prepared: PreparedAggr
 
 
 def _require_every_client(wrapper: FESchemeWrapper, allow_partial: bool, *, ciphertexts=None, weights=None) -> None:
-    """Refuse, before a key is issued, an aggregation of ``mcfe/kp_ab_pairing`` that is not for every enrolled client.
+    """Refuse, before a key is issued, an aggregation under a policy (``mcfe/kp_ab_pairing``,
+    ``mcfe/ab_uipfe_pairing``) that is not for every enrolled client.
 
     The shares ``p_i`` of the encryption keys add up to 1, so a result opens only with the ciphertexts of all the
     clients (also those of weight 0): ``allow_partial`` is refused, and so is a *ciphertexts* or *weights* dict (by
@@ -264,6 +298,11 @@ def _require_every_client(wrapper: FESchemeWrapper, allow_partial: bool, *, ciph
     """
     scheme = "{}/{}".format(wrapper.scheme_type, wrapper.variant)
     if allow_partial:
+        if (wrapper.scheme_type, wrapper.variant) in _PER_CLIENT_ATTRIBUTES:
+            raise ValueError(
+                "allow_partial=True is not supported by '{}': the masks s_1 + ... + s_n of the clients' ciphertexts "
+                "add up to 0 only over all of them, so a result opens only with the ciphertexts of every enrolled "
+                "client".format(scheme))
         raise ValueError(
             "allow_partial=True is not supported by '{}': the shares p_1 + ... + p_n of the clients' keys add up to "
             "1, so a result opens only with the ciphertexts of every enrolled client".format(scheme))
@@ -344,6 +383,45 @@ def _common_attributes(encrypted: dict, label) -> list | None:
     return attributes
 
 
+def _client_attributes(encrypted: dict, label) -> dict:
+    """The set of attributes of each client of *encrypted* (``{nid: list}``), for a scheme whose clients encrypt for
+    sets of their own (:data:`_PER_CLIENT_ATTRIBUTES`): all elements of one client must carry one digest, and the
+    attributes of its first element must be those of the digest. Clients without elements are left out.
+
+    Raises:
+        FEValidationError: For a record without a digest, a client whose elements are for different sets, and a first
+            element whose attributes are no list of labels or are not those of its digest.
+    """
+    first, out = {}, {}
+    for nid, layer, index, record in _ciphertext_records(encrypted):
+        found = record.get("attributes_digest") if isinstance(record, dict) else None
+        if type(found) is not str:
+            raise FEValidationError("the ciphertext of {} has no attributes_digest (a str)".format(
+                _where(nid, layer, index)))
+        if nid not in first:
+            first[nid] = (layer, index, record, found)
+        elif found != first[nid][3]:
+            raise FEValidationError(
+                "the ciphertexts of {} under label {} are not all for one set of attributes: the ciphertext of {} is "
+                "for another set than that of {}".format(clip(repr(nid)), clip(repr(label)), _where(nid, layer, index),
+                                                         _where(nid, *first[nid][:2])))
+    for nid, (layer, index, record, digest) in first.items():
+        attributes = record.get("attributes")
+        where = _where(nid, layer, index)
+        try:
+            if type(attributes) is not list:
+                raise FEValidationError("attributes must be a list of labels, got {}".format(
+                    type(attributes).__name__))
+            matches = attribute_set_digest(attributes) == digest
+        except FEValidationError as exc:
+            raise FEValidationError("the attributes of the ciphertext of {}: {}".format(where, exc)) from exc
+        if not matches:
+            raise FEValidationError("the attributes_digest of the ciphertext of {} is not the digest of its attributes"
+                                    .format(where))
+        out[nid] = attributes
+    return out
+
+
 def _check_ciphertext_arrays(wrapper: FESchemeWrapper, encrypted: dict, label, sid) -> None:
     """Refuse, before a key is issued, ciphertexts that the scheme would refuse before it decodes a point.
 
@@ -365,7 +443,7 @@ def _check_ciphertext_arrays(wrapper: FESchemeWrapper, encrypted: dict, label, s
     wrapper._get_decryptor(sid).check_ndarray_ct({nid: enc.ciphertexts for nid, enc in encrypted.items()}, label=label)
 
 
-def _check_policy_aggregation(encrypted: dict, policy, label) -> None:
+def _check_policy_aggregation(encrypted: dict, policy, label, per_client: bool = False) -> None:
     """Refuse an aggregation under *policy* before a key is issued or anything is paired: the ciphertexts of
     *encrypted* (by client, the gradients of round *label*) must all be for one set of attributes, and that set must
     satisfy *policy* (a formula or its text).
@@ -377,6 +455,13 @@ def _check_policy_aggregation(encrypted: dict, policy, label) -> None:
         FEValidationError: For ciphertexts that are for different sets of attributes, or records that are malformed.
         FEKeyError: If the set of attributes does not satisfy the policy.
     """
+    if per_client:      # every client's own set must satisfy the policy (mcfe/ab_uipfe_pairing)
+        formula = read_policy(policy)
+        for nid, attributes in _client_attributes(encrypted, label).items():
+            if not evaluate(formula, attributes):
+                raise FEKeyError("the attributes {} of the ciphertexts of {} under label {} do not satisfy the policy "
+                                 "of the key".format(clip(repr(attributes), 120), clip(repr(nid)), clip(repr(label))))
+        return
     attributes = _common_attributes(encrypted, label)
     if attributes is None:
         return          # no element: nothing is decrypted
@@ -395,14 +480,24 @@ def _policy_job(wrapper: FESchemeWrapper, encrypted: dict, formula: Formula) -> 
     attributes the ciphertexts are for.
     """
     elements = sum(array.size for array in next(iter(encrypted.values())).ciphertexts)
+    kg = wrapper.kg
+    costs = _PER_CLIENT_ATTRIBUTES.get((wrapper.scheme_type, wrapper.variant))
+    if costs is not None:
+        seen, rows = {}, 0
+        for nid, *_, record in _ciphertext_records(encrypted):
+            seen.setdefault(nid, set(record["attributes"]))
+        per_client = [sum(label in held for label in formula.leaves()) for held in seen.values()]
+        rows = max(per_client, default=0)
+        work = (sum(costs[0](r) for r in per_client), sum(costs[1](r) for r in per_client))
+        return elements, len(encrypted), rows, kg.n * kg.bound_x * kg.bound_y, None, work
     record = next((record for *_, record in _ciphertext_records(encrypted)), None)
     held = set(record["attributes"]) if record is not None else set()
     rows = sum(label in held for label in formula.leaves())
-    kg = wrapper.kg
     return elements, len(encrypted), rows, kg.n * kg.bound_x * kg.bound_y, len(held)
 
 
-def _warn_policy_cost(elements: int, clients: int, rows: int, bound: int, attributes: int | None = None) -> None:
+def _warn_policy_cost(elements: int, clients: int, rows: int, bound: int, attributes: int | None = None,
+                      work: tuple | None = None) -> None:
     """Warn (:class:`~pyfe4ai.core.exceptions.FEWarning`) when an aggregation under a policy is costly.
 
     More than 1000 elements: for each element the aggregator decodes ``clients * (8 * attributes + 5)`` group elements
@@ -418,19 +513,26 @@ def _warn_policy_cost(elements: int, clients: int, rows: int, bound: int, attrib
         bound: ``n * bound_x * bound_y``, the range of the discrete logarithm.
         attributes: The number of attributes the ciphertexts are for; every ciphertext holds a vector of ``G1`` for
             each, which is decoded whether the policy uses it or not. ``None``: as many as *rows*.
+        work: For ``mcfe/ab_uipfe_pairing``, the group elements decoded and the pairs of one element over all clients
+            (``15 rows_k + 41`` each for the rows ``rows_k`` that client ``k`` uses); ``None``: the formulas above.
     """
     if attributes is None:
         attributes = rows
     if elements > _WARN_ELEMENTS:
-        decodes = elements * clients * (8 * attributes + 5)
-        pairs = elements * (clients * (8 * rows + 4) + 1)
+        if work is None:
+            decodes = elements * clients * (8 * attributes + 5)
+            pairs = elements * (clients * (8 * rows + 4) + 1)
+        else:
+            decodes, pairs = elements * work[0], elements * work[1]
         seconds = decodes * _SECONDS_PER_DECODE + pairs * _SECONDS_PER_PAIRING + elements * _SECONDS_PER_DLOG
         warn_at_caller(
             "{} elements under a policy: the aggregation of {} clients decodes {} group elements and pairs {}, about "
             "{:.0f} s on one thread (less with more threads; the ciphertexts are for {} attributes, and at most {} "
-            "rows of the policy are used for each element). mcfe/kp_ab_pairing is meant for small vectors and "
-            "statistics of up to {} elements".format(elements, clients, decodes, pairs, seconds, attributes, rows,
-                                                      _WARN_ELEMENTS),
+            "rows of the policy are used for each element). {} is meant for small vectors and "
+            "statistics of up to {} elements".format(elements, clients, decodes, pairs, seconds,
+                                                      "per client" if work is not None else attributes, rows,
+                                                      "mcfe/ab_uipfe_pairing" if work is not None
+                                                      else "mcfe/kp_ab_pairing", _WARN_ELEMENTS),
             FEWarning)
     if bound > _WARN_BOUND:
         warn_at_caller(
@@ -441,14 +543,121 @@ def _warn_policy_cost(elements: int, clients: int, rows: int, bound: int, attrib
             FEWarning)
 
 
+#: The decentralized MCFE whose clients' key derivation the wrapper runs (capability ``ml_servers``) and that take more
+#: than the weights in ``derive_function_decryption_key_share``: the label and the number of packed chunks of the
+#: identity-based Ring-LWE MCFE (its keys are bound to them), and a function tag of the function-hiding MCFE (its keys
+#: are label-free and its proof allows one key per client and tag: every key the wrapper derives gets a fresh tag).
+_KEY_SHARE_ARGUMENTS = {
+    ("mcfe", "ring_lwe_decentralized"): lambda credentials: (credentials["label"], credentials.get("n_chunks", 0)),
+    ("mcfe", "fh_multi_ipe_pairing_decentralized"): lambda credentials: ("pyfe4ai.ml|" + secrets.token_hex(16),),
+}
+
+
+#: The decentralized MCFE whose clients' key derivation the wrapper runs and that need a weight of every enrolled client
+#: (``allow_partial=True`` with a subset of the clients is refused), with the reason.
+_EVERY_CLIENT = {
+    ("mcfe", "ring_lwe_decentralized"): "each client's key share is for the weights of all clients",
+    ("mcfe", "fh_multi_ipe_pairing_decentralized"): "the clients' ciphertexts carry shares of zero that cancel only "
+    "over all of them",
+}
+
+
+def _clients_key(wrapper: FESchemeWrapper, credentials: dict, sid) -> dict:
+    """The functional key of a decentralized MCFE whose clients' key derivation the wrapper runs (capability
+    ``ml_servers``): the key share of every enrolled client for the weights of *credentials*
+    (``derive_function_decryption_key_share`` of the client's crypto object, also for a client without a weight, which
+    contributes zero), combined by the decryptor *sid* (``combine_function_decryption_key_share``). In-process: the
+    wrapper holds every client's keys.
+
+    Raises:
+        ValueError: For weights that leave out an enrolled client of a scheme of :data:`_EVERY_CLIENT`.
+    """
+    key = (wrapper.scheme_type, wrapper.variant)
+    missing = [nid for nid in wrapper.kg.lst_nid if nid not in credentials["fusion_weight"]]
+    if missing and key in _EVERY_CLIENT:
+        raise ValueError(
+            "allow_partial=True with a subset of the clients is not supported by '{}/{}': {}; give every enrolled "
+            "client a weight (0 for a client left out) and a ciphertext (missing {})".format(
+                *key, _EVERY_CLIENT[key], clip(repr(missing), 120)))
+    extra = _KEY_SHARE_ARGUMENTS.get(key, lambda credentials: ())(credentials)
+    shares = {nid: wrapper._get_encryptor(nid).derive_function_decryption_key_share(credentials["fusion_weight"], *extra)
+              for nid in wrapper.kg.lst_nid}
+    return wrapper._get_decryptor(sid).combine_function_decryption_key_share(shares)
+
+
+#: The MCFE whose decryption does not depend on the label and whose ciphertexts in an
+#: :class:`~pyfe4ai.ml.serialization.EncryptedGradient` do not carry it (the function-hiding ones with one decryptor or
+#: client-derived keys: the label terms cancel in the product of the clients' parts): ciphertexts of one round
+#: aggregate under any label, so another label would aggregate a round with a second weight vector. The wrapper keeps,
+#: for each client gradient, the label of the first call that issued a key for it (:func:`_gradient_labels`).
+_LABEL_FREE_DECRYPTION = frozenset({("mcfe", "fh_multi_ipe_pairing"), ("mcfe", "fh_multi_ipe_pairing_decentralized")})
+
+
+def _gradient_digests(wrapper: FESchemeWrapper, encrypted: dict) -> list | None:
+    """For a scheme of :data:`_LABEL_FREE_DECRYPTION`, one digest per client gradient of *encrypted*: ``[(digest,
+    nid)]``, 16 bytes of SHA-256 over the canonical JSON of every element's ciphertext record with its layer and index
+    (bytes as hex); ``None`` for another scheme.
+
+    One digest per gradient, not per element, keeps the record at one entry per client and aggregated round: a
+    gradient reused whole (the same object, or its wire form) is found; one whose elements were cut out, rearranged or
+    changed in any byte is a new one to it, which only a deliberate act gives -- and the wrapper is no trust boundary
+    against its holder.
+
+    Raises:
+        FEValidationError: For a layer that is no array of ciphertexts.
+    """
+    if (wrapper.scheme_type, wrapper.variant) not in _LABEL_FREE_DECRYPTION:
+        return None
+    digests = {}
+    for nid, layer, index, record in _ciphertext_records(encrypted):
+        text = json.dumps([layer, list(index), record], sort_keys=True, separators=(",", ":"),
+                          default=lambda v: v.hex() if isinstance(v, (bytes, bytearray)) else str(v))
+        digests.setdefault(nid, hashlib.sha256()).update(text.encode("utf-8") + b"\n")
+    return [(h.digest()[:16], nid) for nid, h in digests.items()]
+
+
+def _gradient_labels(wrapper: FESchemeWrapper, digests: list | None, label, api: str, *, record: bool) -> None:
+    """Refuse client gradients (:func:`_gradient_digests`) that this wrapper recorded under another label than
+    *label*; with *record*, record the others under *label*, all or none, under ``_label_lock``.
+
+    :func:`aggregate_gradients` checks before a key is issued and records once it is (next to the tie of the label to
+    its weights, :func:`_label_weights`), checking again: a call refused before (missing or zero weights, a label tied to
+    other weights, a key the key generator refuses, a prepared key of another label) records nothing. Of two calls that
+    pass the check at once with one gradient under two labels, the first to record keeps it and the other is refused
+    here, after it obtained its key, which never reaches the caller. The record grows by one entry per client and
+    aggregated round and is never pruned (about 0.1 KB an entry).
+
+    A guard against accidents within one wrapper (and its copies, which carry the record), not a trust boundary: the
+    wrapper holds every secret.
+
+    Raises:
+        ValueError: For a gradient recorded under another label (the message names the function and the client).
+    """
+    if digests is None or not isinstance(label, str):
+        return
+    with wrapper._label_lock:
+        for digest, nid in digests:
+            previous = wrapper._aggregated_ciphertexts.get(digest)
+            if previous is not None and previous != label:
+                raise ValueError(
+                    "{}(): the encrypted gradient of {} was aggregated under label {} by this wrapper; '{}/{}' "
+                    "decrypts it under any label, so label {} would aggregate that round with other weights".format(
+                        api, clip(repr(nid)), clip(repr(previous)), wrapper.scheme_type, wrapper.variant,
+                        clip(repr(label))))
+        if record:
+            for digest, _ in digests:
+                wrapper._aggregated_ciphertexts.setdefault(digest, label)
+
+
 def _aggregation_key(wrapper, weights, label, sid, nids, allow_partial, n_chunks_fn, servers=None, policy=None):
     """Policy checks of :func:`aggregate_gradients` and the functional key:
     ``(fusion_weight, weight_scale, dk)``; *nids* are the clients whose
     ciphertexts will be aggregated, ``n_chunks_fn()`` the number of packed
     chunks a key must cover (``None``: not a packed scheme). For a threshold
     MCFE run by the wrapper ``dk`` holds the key shares of the enrolled
-    *servers* (:func:`_server_key_shares`). For ``mcfe/kp_ab_pairing`` the key
-    is for the *policy* (a formula)."""
+    *servers* (:func:`_server_key_shares`), for a decentralized one the key the
+    wrapper derives as its clients (:func:`_clients_key`). For
+    ``mcfe/kp_ab_pairing`` the key is for the *policy* (a formula)."""
     # Normalise weights to {nid: [w]} format for eta=1 schemes
     fusion_weight, weight_scale = _integer_weights(weights, wrapper.qconfig)
     if wrapper.scheme_type == "sife":
@@ -488,6 +697,8 @@ def _aggregation_key(wrapper, weights, label, sid, nids, allow_partial, n_chunks
         credentials["n_chunks"] = n_chunks
     if servers is not None:
         dk = _server_key_shares(wrapper, credentials, servers)
+    elif _serves_decentralized(wrapper):
+        dk = _clients_key(wrapper, credentials, sid)
     else:
         dk = wrapper.kg.get_decryption_keys(sid, credentials=credentials)
     if wrapper.has_label:
@@ -503,8 +714,9 @@ def _label_weights(wrapper: FESchemeWrapper, label, fusion_weight: dict, *, tie:
     generator refuses (weights beyond ``bound_y``, a policy it does not take) leaves the label free. Of two calls with
     other weights that pass the check at once, the first to tie keeps the label and the other is refused here, before
     it returns its key; on the threshold path the losing call has already obtained key shares from the servers by then
-    (its weight key share is added to the wrapper's server objects where they lack it, in ``_serving``), and these
-    shares never reach the caller.
+    (its weight key share is added to the wrapper's server objects where they lack it, in ``_serving``), and on the
+    decentralized path the clients' key shares and the key combined from them (``_clients_key``; the function-hiding
+    clients have recorded the key's fresh tag); none of these reaches the caller.
     """
     if tie:
         previous = wrapper._aggregated.setdefault(label, fusion_weight)
@@ -547,13 +759,20 @@ def prepare_aggregation(
     (default: the first ``t`` of the public parameters' ``lst_sid``): their
     label key shares of the round, each server given its weight key share
     once per weights (again where a copy of the wrapper or the server's store
-    lacks it when the round is decrypted); *sid* is the combiner. The result
-    holds key material (see :class:`PreparedAggregation`). *weights* is keyed
-    by client ids (numpy integer keys are read as ints; another key:
-    ``ValueError``).
+    lacks it when the round is decrypted); *sid* is the combiner. For the
+    other threshold MCFE with the capability ``ml_servers``
+    (``mcfe/ddh_threshold``, ``mcfe/lwe_threshold``,
+    ``mcfe/fh_multi_ipe_pairing_threshold``) the enrolled servers' shares of
+    the functional key of the weights. For the decentralized MCFE with that
+    capability the functional key that the wrapper derives as the clients:
+    every enrolled client's key share, combined by *sid*; *servers* is
+    refused there (``ValueError``). The wrapper holds every party's secrets
+    (see :mod:`pyfe4ai.ml`). The result holds key material (see
+    :class:`PreparedAggregation`). *weights* is keyed by client ids (numpy
+    integer keys are read as ints; another key: ``ValueError``).
     """
     _require_labelled_aggregation(wrapper, "prepare_aggregation")
-    _require_single_decryptor(wrapper, "prepare_aggregation", served_threshold=True)
+    _require_single_decryptor(wrapper, "prepare_aggregation", served_multi_party=True)
     if servers is not None and not _serves_threshold(wrapper):
         raise ValueError("servers are those of a threshold MCFE")
     formula = _aggregation_policy(wrapper, policy, None)
@@ -601,20 +820,33 @@ def aggregate_gradients(
             label: Round label (MCFE); each label is aggregated with one
                 weight vector only, the first one a key is issued for (a
                 request the key generator refuses leaves the label free).
+                For ``mcfe/fh_multi_ipe_pairing`` and
+                ``mcfe/fh_multi_ipe_pairing_decentralized``, whose ciphertexts
+                decrypt under any label, the wrapper also keeps, for each
+                client gradient, the label of the first call that issued a key
+                for it, and refuses another.
             allow_partial: Allow zero weights and a subset of the enrolled
                 clients. Off by default: the wrapper holds the master key,
                 and such weights would decrypt a single client's gradient
                 (so would very unequal weights; see :mod:`pyfe4ai.ml`).
             prepared: A key from :func:`prepare_aggregation` (online phase);
                 *weights*, if given, and *label* must match it.
-            servers: ``mcfe/ring_lwe_threshold``: the servers whose partial
-                decryptions are combined (default: those of *prepared*, or
-                the first ``t`` of ``lst_sid``); the wrapper runs them
-                (:func:`partial_decrypt_gradients`,
-                :func:`combine_partial_decryptions`) and *sid* is the
-                combiner. If their label key shares turn out to be of
-                different sharings (``MixedSharingsError``), all servers
-                fetch them again and decrypt once more.
+            servers: The threshold MCFE with the capability
+                ``ml_servers`` (``mcfe/ring_lwe_threshold``,
+                ``mcfe/ddh_threshold``, ``mcfe/lwe_threshold``,
+                ``mcfe/fh_multi_ipe_pairing_threshold``): the servers whose
+                partial decryptions are combined (default: those of
+                *prepared*, or the first ``t`` of ``lst_sid``); the wrapper
+                runs them in-process (for ``mcfe/ring_lwe_threshold`` as
+                :func:`partial_decrypt_gradients` and
+                :func:`combine_partial_decryptions` do) and *sid* is the
+                combiner. If the label key shares of
+                ``mcfe/ring_lwe_threshold`` turn out to be of different
+                sharings (``MixedSharingsError``), all servers fetch them
+                again and decrypt once more. The decentralized MCFE with
+                that capability take no *servers*: the wrapper derives their
+                functional key as the clients (every enrolled client's key
+                share, combined by *sid*).
             policy: ``mcfe/kp_ab_pairing`` only, and required there (unless
                 *prepared* holds it): the policy of the key, a
                 :class:`~pyfe4ai.policy.formula.Formula` or its text
@@ -647,12 +879,27 @@ def aggregate_gradients(
                 see :mod:`pyfe4ai.core.ids`), a gradient is filed under
                 another client than its ``nid``, *policy* is missing for
                 ``mcfe/kp_ab_pairing`` or given for another scheme or other
-                than the policy of *prepared*.
+                than the policy of *prepared*, *servers* is given for a
+                scheme that is no threshold MCFE run by the wrapper or names
+                other than ``t`` or more distinct servers,
+                ``allow_partial=True`` leaves out a client of a scheme that
+                needs a weight of every client
+                (``mcfe/fh_multi_ipe_pairing_threshold``, by its key
+                generator's ``FEValidationError``;
+                ``mcfe/ring_lwe_decentralized``,
+                ``mcfe/fh_multi_ipe_pairing_decentralized``), or an encrypted
+                gradient of ``mcfe/fh_multi_ipe_pairing`` or
+                ``mcfe/fh_multi_ipe_pairing_decentralized``, whose decryption
+                does not depend on the label, was aggregated by this wrapper
+                under another label (a guard against accidents within one
+                wrapper, not a trust boundary).
             FEKeyError: If the attributes of the clients do not satisfy
                 *policy*.
+            NotImplementedError: For MIFE, and for a threshold or
+                decentralized scheme without the capability ``ml_servers``.
     """
     _require_labelled_aggregation(wrapper, "aggregate_gradients")
-    _require_single_decryptor(wrapper, "aggregate_gradients", served_threshold=True)
+    _require_single_decryptor(wrapper, "aggregate_gradients", served_multi_party=True)
     encrypted = _client_keyed(encrypted, "encrypted gradients")
     if wrapper.scheme_type != "sife":  # one ciphertext per client: each is decrypted as the client of its key
         _check_gradient_owners(encrypted)
@@ -663,8 +910,12 @@ def aggregate_gradients(
     if formula is not None:  # refuse before a key is issued or anything is paired
         _require_every_client(wrapper, allow_partial, ciphertexts=encrypted, weights=weights)
         _check_ciphertext_arrays(wrapper, encrypted, label, prepared.sid if prepared is not None else sid)
-        _check_policy_aggregation(encrypted, formula, label)
+        _check_policy_aggregation(encrypted, formula, label,
+                                  per_client=(wrapper.scheme_type, wrapper.variant) in _PER_CLIENT_ATTRIBUTES)
         _warn_policy_cost(*_policy_job(wrapper, encrypted, formula))
+    # the label of each client gradient (the FH MCFE): checked before a key is issued, recorded once it is
+    gradient_digests = _gradient_digests(wrapper, encrypted)
+    _gradient_labels(wrapper, gradient_digests, label, "aggregate_gradients", record=False)
     decryptor = None
 
     def n_chunks_fn():
@@ -702,17 +953,16 @@ def aggregate_gradients(
         if threshold and servers is not None and list(servers) != prepared.servers:
             raise ValueError("the prepared key shares are for the servers {}".format(prepared.servers))
         fusion_weight, weight_scale, dk = prepared.fusion_weight, prepared.weight_scale, prepared.dk
+    # the key is issued (or prepared for this label, weights and clients), the label tied to the weights
+    _gradient_labels(wrapper, gradient_digests, label, "aggregate_gradients", record=True)
 
     if threshold:  # the servers the wrapper runs, then the combiner
         from pyfe4ai.core.versions import MixedSharingsError
 
         for attempt in (0, 1):
-            partials = {
-                server: partial_decrypt_gradients(encrypted, wrapper, prepared, server=server)
-                for server in prepared.servers
-            }
+            partials = {server: _partial_layers(encrypted, wrapper, prepared, server) for server in prepared.servers}
             try:
-                return combine_partial_decryptions(partials, wrapper, prepared)
+                return _combined(partials, wrapper, prepared)
             except MixedSharingsError:
                 if attempt:
                     raise

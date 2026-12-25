@@ -3,10 +3,12 @@ Decentralised multi-client inner-product FE over DDH.
 
 | Abdalla, Bourse, Marival, Pointcheval, Soleimanian, Waldner:
 | "Multi-Client Inner-Product Functional Encryption in the Random-Oracle Model"
-| SCN 2020, https://eprint.iacr.org/2020/788 -- Appendix D.1, Fig. 14
+| SCN 2020, https://inria.hal.science/hal-02948657 -- Appendix D.1, Fig. 14
 | (DMCFE from MCFE), instantiated with
 | MCFE1 = CDGPP18 (ASIACRYPT 2018, :mod:`pyfe4ai.schemes.mcfe.ddh`) and
 | MCFE2 = the DCR MCFE of ABMPSW20 Fig. 3 (:mod:`pyfe4ai.schemes.mcfe.decentralize`).
+| (Figure, theorem and appendix numbers: the HAL version, hal-02948657; ePrint
+| 2020/788 numbers them differently.)
 
 * type:     decentralised multi-client encryption (DMCFE, DDH + DCR, random oracle)
 * setting:  Integer based (order-q subgroup of Z_p^*; Z_{N2^2}^* for key shares)
@@ -31,13 +33,15 @@ Here ``rho_i`` is uniform below ``2^(stat_param + bits(n))`` and derived
 from a per-client key and ``H(y)`` (repeating a derivation repeats the share,
 so masks cannot be averaged out), and ``carry + sum_i rho_i`` is within
 statistical distance ``2^-stat_param`` of a carry-independent distribution.
-The argument is ours, hence the scheme's *experimental* status; Theorem 38
-covers the MCFE2 layer only.
+The argument is ours, hence the scheme's *experimental* status. Theorem 38
+is a statement about the whole compiler, but its step from G0 to G1 (new
+``sk_{1,i}`` with the same ``sum_i y_i sk_{1,i}``) takes that sum over the
+integers, while CDGPP18 keys are reduced mod ``q``: the carry mask covers
+that step. Static corruption only, as in Theorem 38.
 """
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import secrets
 
@@ -45,6 +49,8 @@ import gmpy2 as gp
 
 from pyfe4ai.schemes.mcfe.ddh import MCFEDDH
 from pyfe4ai.schemes.mcfe.ddh import MCFEDDHKeyGenerator
+from pyfe4ai.schemes.mcfe.decentralize import carry_mask
+from pyfe4ai.schemes.mcfe.decentralize import client_weights
 from pyfe4ai.schemes.mcfe.decentralize import combine_contributions
 from pyfe4ai.schemes.mcfe.decentralize import encrypt_contribution
 from pyfe4ai.schemes.mcfe.decentralize import generate_mcfe2_modulus
@@ -68,12 +74,8 @@ logger = logging.getLogger(__name__)
 _KEY_DIM = 2  # a CDGPP18 functional key is a pair in Z_q^2
 
 
-def _carry_mask(key_hex: str, label: str, index: int, bits: int) -> gp.mpz:
-    """``rho < 2^bits`` from SHAKE-256 keyed with the client's mask key (a PRF of the label)."""
-    n_bytes = (bits + 7) // 8
-    material = "|".join(["pyfe4ai/dmcfe-ddh/carry-mask", str(index), label]).encode("utf-8")
-    digest = hashlib.shake_256(bytes.fromhex(key_hex) + material).digest(n_bytes)
-    return gp.mpz(int.from_bytes(digest, "big") >> (8 * n_bytes - bits))
+#: Domain of the carry masks (:func:`~pyfe4ai.schemes.mcfe.decentralize.carry_mask`).
+CARRY_MASK_DOMAIN = "pyfe4ai/dmcfe-ddh/carry-mask"
 
 
 class DecentralizedMCFEDDHKeyGenerator(MCFEDDHKeyGenerator):
@@ -169,7 +171,10 @@ class DecentralizedMCFEDDH(MCFEDDH):
 
         Args:
             fusion_weight: Mapping of client IDs to integer weight lists (the
-                whole ``y``; clients that are absent contribute zero).
+                whole ``y``; clients that are absent contribute zero);
+                its keys must be ids of ``lst_nid``, of their type
+                (``FEValidationError`` otherwise: ``H(y)`` hashes the keys
+                as JSON strings).
 
         Returns:
             Dict with ``c`` (MCFE2 ciphertexts), ``nid`` and ``weights_id``.
@@ -178,6 +183,7 @@ class DecentralizedMCFEDDH(MCFEDDH):
             raise FEKeyError("need the client's keys to derive a key share")
         if self.id not in self.pp["lst_nid"]:
             raise FESchemeError("unknown client id {}".format(self.id))
+        fusion_weight = client_weights(fusion_weight, self.pp["lst_nid"])  # read once, keyed by the ids
         weights = fusion_weight.get(self.id, [])
         sk = MCFEDDHEncryptionKey(self.sk)
         if len(weights) > len(sk.s):
@@ -188,7 +194,7 @@ class DecentralizedMCFEDDH(MCFEDDH):
             contribution = [acc + gp.mpz(int(y_j)) * gp.mpz(s) for acc, s in zip(contribution, s_j)]
         label = key_label(fusion_weight)
         contribution = [
-            v % q + q * _carry_mask(sk.mask_key, label, j, int(self.pp["mask_bits"]))
+            v % q + q * carry_mask(sk.mask_key, label, j, int(self.pp["mask_bits"]), CARRY_MASK_DOMAIN)
             for j, v in enumerate(contribution)
         ]
         return MCFE2KeyShare.new(

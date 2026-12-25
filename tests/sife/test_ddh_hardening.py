@@ -1,4 +1,4 @@
-"""Regressions from the ABDP15 review of SIFE-DDH (and its variable-length variant)."""
+"""Regressions found while checking SIFE-DDH (and its variable-length variant) against ABDP15."""
 
 import gmpy2 as gp
 import pytest

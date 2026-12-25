@@ -25,6 +25,20 @@ pub trait Word:
     fn to_u256(self) -> U256;
     fn wadd(self, o: Self) -> Self;
     fn wsub(self, o: Self) -> Self;
+    /// (self - o mod 2^BITS, 1 if self < o else 0).
+    fn sub_borrow(self, o: Self) -> (Self, u64);
+    /// self AND m, for a mask m of 0 or all ones (extended to the word).
+    fn and_mask(self, m: u64) -> Self;
+    /// self - q if self >= q, else self, without a branch on the values: the
+    /// borrow of self - q becomes a mask behind an optimisation barrier, so that
+    /// the compiler cannot turn it into a jump (rustc turned `if v >= q { v - q }`
+    /// into conditional jumps on x86-64 in the NTT, whose time then depended on
+    /// the secret coefficients; aarch64 had used csel).
+    #[inline(always)]
+    fn csub(self, q: Self) -> Self {
+        let (d, b) = self.sub_borrow(q);
+        d.wadd(q.and_mask(borrow_mask(b)))
+    }
     /// Low BITS of the product.
     fn wmul(self, o: Self) -> Self;
     /// (high, low) BITS of the full product.
@@ -52,6 +66,45 @@ pub trait Word:
     fn parse_dec(s: &[u8], q: Self) -> Option<Self>;
     /// Decimal digits appended to `out`.
     fn format_dec(self, out: &mut Vec<u8>);
+}
+
+/// 0 for b = 0, all ones for b = 1, hidden from the optimiser (see `Word::csub`): the mask itself passes the
+/// barrier, so it is computed from the borrow flag directly (x86-64 sbb, aarch64 csetm) and what uses it cannot be
+/// turned into a select or a jump.
+#[inline(always)]
+pub(crate) fn borrow_mask(b: u64) -> u64 {
+    crate::facct::opaque(0u64.wrapping_sub(b))
+}
+
+/// All ones if a < b, else 0: the borrow of a - b as a mask (`borrow_mask`), with no branch on the values. `<` on
+/// a U256 compares limb by limb and stops at the first that differs, so its time tells how many top limbs a secret
+/// value shares with b.
+#[inline(always)]
+pub(crate) fn lt_mask<W: Word>(a: W, b: W) -> u64 {
+    borrow_mask(a.sub_borrow(b).1)
+}
+
+/// Test values around q for the comparisons with q: q with each 64-bit limb moved by -1, 0 or +1 (wrapping in the
+/// limb, so that the values share any prefix of q's limbs), 0, 1 and 2^(8 wb) - 1; those of at most 8 wb bits.
+#[cfg(test)]
+pub(crate) fn edges_around(q: U256, wb: usize) -> Vec<U256> {
+    let mut out = vec![U256::ZERO, U256::ONE, U256([u64::MAX; 4])];
+    for code in 0..81u32 {
+        let mut l = q.0;
+        let mut c = code;
+        for x in l.iter_mut() {
+            *x = x.wrapping_add((c % 3) as u64).wrapping_sub(1);
+            c /= 3;
+        }
+        out.push(U256(l));
+    }
+    let top = if wb >= 32 { U256([u64::MAX; 4]) } else { U256::ONE.shl(8 * wb as u32).wsub(U256::ONE) };
+    out.iter_mut().filter(|v| **v > top).for_each(|v| *v = top);
+    out.sort();
+    out.dedup();
+    assert!(out.iter().filter(|&&v| v < q).count() >= 3 && out.iter().filter(|&&v| v >= q).count() >= 3,
+            "too few values on one side of q");
+    out
 }
 
 impl Word for u64 {
@@ -83,6 +136,15 @@ impl Word for u64 {
     #[inline(always)]
     fn wsub(self, o: Self) -> Self {
         self.wrapping_sub(o)
+    }
+    #[inline(always)]
+    fn sub_borrow(self, o: Self) -> (Self, u64) {
+        let (d, b) = self.overflowing_sub(o);
+        (d, b as u64)
+    }
+    #[inline(always)]
+    fn and_mask(self, m: u64) -> Self {
+        self & m
     }
     #[inline(always)]
     fn wmul(self, o: Self) -> Self {
@@ -176,6 +238,15 @@ impl Word for u128 {
     #[inline(always)]
     fn wsub(self, o: Self) -> Self {
         self.wrapping_sub(o)
+    }
+    #[inline(always)]
+    fn sub_borrow(self, o: Self) -> (Self, u64) {
+        let (d, b) = self.overflowing_sub(o);
+        (d, b as u64)
+    }
+    #[inline(always)]
+    fn and_mask(self, m: u64) -> Self {
+        self & ((m as u128) << 64 | m as u128)
     }
     #[inline(always)]
     fn wmul(self, o: Self) -> Self {
@@ -396,12 +467,20 @@ impl Word for U256 {
     }
     #[inline(always)]
     fn wsub(self, o: Self) -> Self {
+        self.sub_borrow(o).0
+    }
+    #[inline(always)]
+    fn sub_borrow(self, o: Self) -> (Self, u64) {
         let (a, b) = (self.0, o.0);
         let (r0, c) = sbb(a[0], b[0], 0);
         let (r1, c) = sbb(a[1], b[1], c);
         let (r2, c) = sbb(a[2], b[2], c);
-        let (r3, _) = sbb(a[3], b[3], c);
-        U256([r0, r1, r2, r3])
+        let (r3, c) = sbb(a[3], b[3], c);
+        (U256([r0, r1, r2, r3]), c)
+    }
+    #[inline(always)]
+    fn and_mask(self, m: u64) -> Self {
+        U256(self.0.map(|w| w & m))
     }
     #[inline(always)]
     fn wmul(self, o: Self) -> Self {
@@ -571,16 +650,20 @@ pub struct Modulus<W: Word> {
     /// R^2 mod q.
     pub r2: W,
     pub bits: u32,
+    /// shoup_quot(1): `reduce_ct`.
+    pub one_p: W,
 }
 
 impl<W: Word> Modulus<W> {
-    /// Needs q odd and q < 2^MAX_Q_BITS.
+    /// Needs q odd, 3 <= q < 2^MAX_Q_BITS (the rings and the native argument
+    /// readers check it): the products and `reduce_i64` are wrong for others.
     pub fn new(q: W) -> Self {
+        debug_assert!(q.bit0() && q != W::ONE, "the modulus must be odd and at least 3, not {:?}", q);
         let mut inv = q; // q q = 1 mod 8; Newton's step doubles the correct low bits
         for _ in 0..7 {
             inv = inv.wmul(W::from_u128(2).wsub(q.wmul(inv)));
         }
-        let mut m = Modulus { q, qinv: W::ZERO.wsub(inv), rmod: W::ZERO, r2: W::ZERO, bits: q.bits() };
+        let mut m = Modulus { q, qinv: W::ZERO.wsub(inv), rmod: W::ZERO, r2: W::ZERO, bits: q.bits(), one_p: W::ZERO };
         let mut r = W::ONE.rem(q);
         for _ in 0..W::BITS {
             r = m.add(r, r); // 2^BITS mod q
@@ -590,16 +673,17 @@ impl<W: Word> Modulus<W> {
             r = m.add(r, r); // R 2^BITS = R^2 mod q
         }
         m.r2 = r;
+        m.one_p = m.shoup_quot(W::ONE);
         m
     }
     #[inline(always)]
     pub fn add(&self, a: W, b: W) -> W {
-        let s = a.wadd(b);
-        if s >= self.q { s.wsub(self.q) } else { s }
+        a.wadd(b).csub(self.q)
     }
     #[inline(always)]
     pub fn sub(&self, a: W, b: W) -> W {
-        if a >= b { a.wsub(b) } else { a.wadd(self.q).wsub(b) }
+        let (d, br) = a.sub_borrow(b);
+        d.wadd(self.q.and_mask(borrow_mask(br)))
     }
     /// Montgomery product a b R^-1 mod q (a < R, b < q), in [0, q).
     #[inline(always)]
@@ -607,9 +691,9 @@ impl<W: Word> Modulus<W> {
         let (hi, lo) = a.full(b);
         let m = lo.wmul(self.qinv);
         let (mh, _) = m.full(self.q);
-        // lo + (m q mod R) is 0 or exactly R
-        let r = hi.wadd(mh).wadd(if lo != W::ZERO { W::ONE } else { W::ZERO });
-        if r >= self.q { r.wsub(self.q) } else { r }
+        // lo + (m q mod R) is 0 or exactly R: carry 1 when lo != 0 (0 - lo borrows)
+        let r = hi.wadd(mh).wadd(W::from_u128(W::ZERO.sub_borrow(lo).1 as u128));
+        r.csub(self.q)
     }
     #[inline(always)]
     pub fn to_mont(&self, x: W) -> W {
@@ -647,11 +731,22 @@ impl<W: Word> Modulus<W> {
         let (hi, _) = x.full(wp);
         x.wmul(w).wsub(hi.wmul(self.q))
     }
-    /// v mod q for a signed 128-bit integer.
+    /// x mod q for any word x, without a branch or a division (a Shoup product
+    /// by 1 and `Word::csub`); `reduce` branches and divides for x >= q.
     #[inline(always)]
-    pub fn reduce_i128(&self, v: i128) -> W {
-        let m = self.reduce_u128(v.unsigned_abs());
-        if v >= 0 || m == W::ZERO { m } else { self.q.wsub(m) }
+    pub fn reduce_ct(&self, x: W) -> W {
+        self.shoup(x, W::ONE, self.one_p).csub(self.q)
+    }
+    /// v mod q for a signed 64-bit integer (noise, plaintexts), without a branch
+    /// or a division on v: |v| mod q is subtracted from 0 or 0 from it, by the
+    /// mask of the sign. Only the size of q, which is public, is branched on.
+    #[inline(always)]
+    pub fn reduce_i64(&self, v: i64) -> W {
+        let neg = borrow_mask((v as u64) >> 63);
+        let a = W::from_u128(((v as u64) ^ neg).wrapping_sub(neg) as u128);
+        // q >= 2^63 is odd, so |v| <= 2^63 < q
+        let a = if self.bits > 63 { a } else { self.reduce_ct(a) };
+        self.sub(a.and_mask(!neg), a.and_mask(neg))
     }
     /// v mod q for an unsigned 128-bit integer.
     #[inline(always)]
@@ -674,28 +769,20 @@ impl<W: Word> Modulus<W> {
     }
 }
 
-/// v mod q in [0, q).
-#[inline(always)]
-pub fn reduce_i128(v: i128, q: u128) -> u128 {
-    if v >= 0 {
-        let u = v as u128;
-        return if u < q { u } else { u % q };
-    }
-    let mut m = v.unsigned_abs();
-    if m >= q {
-        m %= q;
-    }
-    if m == 0 { 0 } else { q - m }
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
 
+    /// v mod q in [0, q): the reference of `Modulus::reduce_i64` (it branches on v).
+    fn reduce_i128(v: i128, q: u128) -> u128 {
+        let m = v.unsigned_abs() % q;
+        if v >= 0 || m == 0 { m } else { q - m }
+    }
+
     /// a b mod q by doubling (any width).
     pub fn slow_mulmod<W: Word>(a: W, b: W, q: W) -> W {
         let (mut r, mut a) = (W::ZERO, a.rem(q));
-        let m = Modulus { q, qinv: W::ZERO, rmod: W::ZERO, r2: W::ZERO, bits: q.bits() };
+        let m = Modulus { q, qinv: W::ZERO, rmod: W::ZERO, r2: W::ZERO, bits: q.bits(), one_p: W::ZERO };
         for i in 0..b.bits() {
             if b.bit(i) {
                 r = m.add(r, a);
@@ -763,8 +850,8 @@ pub(crate) mod tests {
         assert_eq!(reduce_i128(-5, 7), 2);
         assert_eq!(reduce_i128(i128::MIN, 7), (7 - (i128::MIN.unsigned_abs() % 7)) % 7);
         let m = Modulus::<U256>::new(U256::from_u128(7));
-        assert_eq!(m.reduce_i128(-5), U256::from_u128(2));
-        assert_eq!(m.reduce_i128(i128::MIN), U256::from_u128(reduce_i128(i128::MIN, 7)));
+        assert_eq!(m.reduce_i64(-5), U256::from_u128(2));
+        assert_eq!(m.reduce_i64(i64::MIN), U256::from_u128(reduce_i128(i64::MIN as i128, 7)));
     }
 
     #[test]
@@ -801,7 +888,7 @@ pub(crate) mod tests {
             let a = rng.below(q);
             assert_eq!(m.pow(a, q.wsub(U256::ONE)), U256::ONE);
             assert_eq!(m.mulp(a, m.pow(a, q.wsub(U256::from_u128(2)))), U256::ONE);
-            assert_eq!(m.reduce_i128(-3), q.wsub(U256::from_u128(3)));
+            assert_eq!(m.reduce_i64(-3), q.wsub(U256::from_u128(3)));
             assert_eq!(m.reduce_u256(U256::MAX), U256::MAX.rem(q));
         }
     }
@@ -809,6 +896,86 @@ pub(crate) mod tests {
     fn slow_add(a: U256, b: U256, q: U256) -> U256 {
         let s = a.wadd(b);
         if s < a || s >= q { s.wsub(q) } else { s }
+    }
+
+    /// csub, sub, add and reduce_ct at the boundaries, for each word type.
+    fn ct_edges<W: Word>(q: W) {
+        let m = Modulus::new(q);
+        let two_q = q.wadd(q);
+        for v in [W::ZERO, W::ONE, q.wsub(W::ONE), q, q.wadd(W::ONE), two_q.wsub(W::ONE)] {
+            let want = if v >= q { v.wsub(q) } else { v };
+            assert_eq!(v.csub(q), want);
+            assert_eq!(m.reduce_ct(v), m.reduce(v));
+        }
+        for v in [two_q, two_q.wadd(two_q).wsub(W::ONE), W::ZERO.wsub(W::ONE)] {
+            assert_eq!(m.reduce_ct(v), v.rem(q));
+        }
+        let mut pairs = vec![(W::ZERO, W::ZERO), (W::ZERO, q.wsub(W::ONE)), (q.wsub(W::ONE), W::ZERO),
+                             (q.wsub(W::ONE), q.wsub(W::ONE)), (W::ONE, q.wsub(W::ONE))];
+        let mut rng = Lcg(q.to_u128() ^ 0xed6e);
+        for _ in 0..500 {
+            let x = W::from_u256(U256([rng.next() as u64, (rng.next() >> 64) as u64, rng.next() as u64, (rng.next() >> 64) as u64]));
+            assert_eq!(m.reduce_ct(x), x.rem(q));
+            pairs.push((x.rem(q), W::from_u256(rng.below(q.to_u256()))));
+        }
+        for (a, b) in pairs {
+            assert_eq!(m.add(a, b), slow_add_w(a, b, q));
+            assert_eq!(m.sub(a, b), slow_add_w(a, q.wsub(b).rem(q), q));
+        }
+    }
+
+    fn slow_add_w<W: Word>(a: W, b: W, q: W) -> W {
+        let s = a.wadd(b);
+        if s >= q { s.wsub(q) } else { s }
+    }
+
+    #[test]
+    fn ct_reductions_at_the_edges() {
+        ct_edges::<u64>(0x0fff_ffff_ffff_c001); // 60 bits
+        ct_edges::<u64>((1u64 << 63) - 25); // 63 bits: 2q close to 2^64
+        ct_edges::<u128>((1u128 << 124) - 159);
+        ct_edges::<u128>((1u128 << 125) - 9); // the widest q of the word
+        ct_edges::<U256>(U256::from_u128((1u128 << 125) - 9).shl(127).wadd(U256::ONE));
+        ct_edges::<U256>(U256::ONE.shl(253).wsub(U256::ONE)); // the widest q of the word
+    }
+
+    /// reduce_i64 against the 128-bit reference (`reduce_i128`) at the edges of i64, around the multiples of q and
+    /// on random values of every size.
+    fn signed_edges<W: Word>(q: W) {
+        let m = Modulus::new(q);
+        let q128 = (q.bits() <= 127).then(|| q.to_u128());
+        let mut vals = vec![0, 1, -1, 2, -2, i64::MAX, i64::MAX - 1, i64::MIN, i64::MIN + 1];
+        if let Some(small) = q128.filter(|&x| x < 1 << 63) {
+            let top = (i64::MAX as u128 / small * small) as i64; // the largest multiple of q
+            for k in [small as i64, top] {
+                vals.extend([k - 1, k, k.saturating_add(1), 1 - k, -k, (-k).saturating_sub(1)]);
+            }
+        }
+        let mut rng = Lcg(q.to_u128() ^ 0x51);
+        vals.extend((0..2000u32).map(|i| (rng.next() >> 64) as i64 >> (i % 64)));
+        for v in vals {
+            let want = match q128 {
+                Some(x) => W::from_u128(reduce_i128(v as i128, x)),
+                None if v >= 0 => W::from_u128(v as u128),
+                None => q.wsub(W::from_u128(v.unsigned_abs() as u128)),
+            };
+            assert_eq!(m.reduce_i64(v), want, "{} mod {:?}", v, q);
+        }
+    }
+
+    #[test]
+    fn signed_reductions_at_the_edges() {
+        for q in [3u64, 97, (1 << 31) - 1, 0x0fff_ffff_ffff_c001, (1 << 62) - 57, (1 << 63) - 25] {
+            signed_edges::<u64>(q);
+            signed_edges::<u128>(q as u128);
+            signed_edges::<U256>(U256::from_u128(q as u128));
+        }
+        for q in [(1u128 << 63) + 29, (1 << 64) - 59, (1 << 64) + 13, (1 << 124) - 159, (1 << 125) - 9] {
+            signed_edges::<u128>(q); // from 64 bits on, |v| < q
+            signed_edges::<U256>(U256::from_u128(q));
+        }
+        signed_edges::<U256>(U256::ONE.shl(199).wadd(U256::ONE));
+        signed_edges::<U256>(U256::ONE.shl(253).wsub(U256::ONE));
     }
 
     #[test]

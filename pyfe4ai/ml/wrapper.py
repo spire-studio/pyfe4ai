@@ -33,8 +33,8 @@ except ImportError:  # pragma: no cover
 # ---------------------------------------------------------------------------
 # The schemes: those of the registry (pyfe4ai.core.registry), with their
 # capabilities ``labels`` (the FL helpers' labels), ``ml_servers`` (the
-# threshold schemes whose servers the wrapper runs) and their group variants
-# (the ``group`` entry of a key-generator config).
+# threshold and decentralized schemes whose parties the wrapper runs) and
+# their group variants (the ``group`` entry of a key-generator config).
 # ---------------------------------------------------------------------------
 
 
@@ -55,45 +55,72 @@ def _group_variant(key: tuple[str, str], group: str) -> tuple[str, str]:
     return key
 
 
-def _require_single_decryptor(wrapper: "FESchemeWrapper", api: str, served_threshold: bool = False) -> None:
+def _require_single_decryptor(wrapper: "FESchemeWrapper", api: str, served_multi_party: bool = False) -> None:
     """Reject variants whose decryption is a multi-party protocol.
 
     The high-level helpers derive one functional key from the key generator
     and decrypt in one shot. Decentralized variants have no central key
     derivation (each client contributes a key share) and threshold variants
     need partial decryptions from at least ``t`` servers, so neither fits --
-    but for the helpers that run the servers of the schemes with the
-    capability ``ml_servers`` (*served_threshold*).
+    but for the helpers that run these parties in-process for the schemes
+    with the capability ``ml_servers`` (*served_multi_party*).
     """
-    if served_threshold and _serves_threshold(wrapper):
+    if served_multi_party and _serves_multi_party(wrapper):
         return
     scheme = registry.get_scheme((wrapper.scheme_type, wrapper.variant))
+    served = ", ".join(sorted(registry.list_schemes(capabilities=registry.ML_SERVERS)))
     if scheme.has(registry.DECENTRALIZED):
         raise NotImplementedError(
             "{}() does not support '{}/{}': decentralized schemes have no "
-            "central decryption key. Derive the key with "
+            "central decryption key, and the adapter derives one in-process (as the "
+            "clients) for aggregate_gradients and prepare_aggregation of the schemes "
+            "with the capability ml_servers only ({}). Derive the key with "
             "derive_function_decryption_key_share() on every client and "
             "combine_function_decryption_key_share() on the aggregator, then "
-            "call decrypt_lst_ndarray_ct() on the scheme class directly.".format(
-                api, wrapper.scheme_type, wrapper.variant
+            "decrypt with the scheme class directly.".format(
+                api, wrapper.scheme_type, wrapper.variant, served
             )
         )
     if scheme.has(registry.THRESHOLD):
         raise NotImplementedError(
             "{}() does not support '{}/{}': threshold schemes need partial "
-            "decryptions from at least t servers (compute_lst_ndarray_ct() "
-            "on each server, then decrypt_lst_ndarray_ct() on the combiner). "
-            "Use the scheme classes directly.".format(
-                api, wrapper.scheme_type, wrapper.variant
+            "decryptions from at least t servers, which the adapter runs in-process "
+            "for aggregate_gradients and prepare_aggregation of the schemes with the "
+            "capability ml_servers only ({}). Use compute_lst_ndarray_ct() on each "
+            "server, then decrypt_lst_ndarray_ct() on the combiner, of the scheme "
+            "classes.".format(
+                api, wrapper.scheme_type, wrapper.variant, served
             )
         )
 
 
-def _serves_threshold(wrapper: "FESchemeWrapper") -> bool:
-    """Whether the wrapper runs the decryption servers of its scheme
-    (capability ``ml_servers``)."""
+def _serves_multi_party(wrapper: "FESchemeWrapper") -> bool:
+    """Whether the wrapper runs the parties of its multi-party scheme in-process
+    (capability ``ml_servers``): the decryption servers of a threshold MCFE,
+    the clients' key derivation of a decentralized one."""
     return "{}/{}".format(wrapper.scheme_type, wrapper.variant) in registry.list_schemes(
         capabilities=registry.ML_SERVERS)
+
+
+def _serves_threshold(wrapper: "FESchemeWrapper") -> bool:
+    """Whether the wrapper runs the decryption servers of its scheme
+    (capabilities ``ml_servers`` and ``threshold``)."""
+    return "{}/{}".format(wrapper.scheme_type, wrapper.variant) in registry.list_schemes(
+        capabilities=(registry.ML_SERVERS, registry.THRESHOLD))
+
+
+def _serves_decentralized(wrapper: "FESchemeWrapper") -> bool:
+    """Whether the wrapper derives the functional keys of its scheme as its
+    clients (capabilities ``ml_servers`` and ``decentralized``)."""
+    return "{}/{}".format(wrapper.scheme_type, wrapper.variant) in registry.list_schemes(
+        capabilities=(registry.ML_SERVERS, registry.DECENTRALIZED))
+
+
+def _server_ids(wrapper: "FESchemeWrapper") -> list:
+    """The decryption servers of a threshold MCFE: the public parameters'
+    ``lst_sid``, or the key generator's where the public parameters have none
+    (``mcfe/ddh_threshold``)."""
+    return list(wrapper.pp.get("lst_sid") or getattr(wrapper.kg, "lst_sid", None) or [])
 
 
 def _client_keyed(mapping: dict, what: str) -> dict:
@@ -135,12 +162,22 @@ def _check_gradient_owners(encrypted: dict) -> None:
             raise ValueError(GRADIENT_UNDER_ANOTHER_CLIENT)
 
 
+#: The threshold MCFE of the separate steps (``partial_decrypt_gradients``,
+#: ``combine_partial_decryptions``): its packed partial decryptions have a wire
+#: form (``ThresholdPartial``). The wrapper runs the servers of the other
+#: threshold MCFE with the capability ``ml_servers`` in
+#: ``aggregate_gradients`` only, whose partial decryptions stay in the process.
+_SEPARATE_STEPS = ("mcfe", "ring_lwe_threshold")
+
+
 def _require_served_threshold(wrapper: "FESchemeWrapper", api: str) -> None:
-    if not _serves_threshold(wrapper):
+    if (wrapper.scheme_type, wrapper.variant) != _SEPARATE_STEPS:
+        others = sorted(set(registry.list_schemes(capabilities=(registry.ML_SERVERS, registry.THRESHOLD)))
+                        - {"{}/{}".format(*_SEPARATE_STEPS)})
         raise NotImplementedError(
-            "{}() is for the threshold MCFE whose servers the wrapper runs ({}), not '{}/{}'".format(
-                api, ", ".join(sorted(registry.list_schemes(capabilities=registry.ML_SERVERS))),
-                wrapper.scheme_type, wrapper.variant))
+            "{}() is for {}/{}, whose partial decryptions have a wire form (ThresholdPartial), not '{}/{}'; "
+            "aggregate_gradients runs the servers of {} in-process".format(
+                api, *_SEPARATE_STEPS, wrapper.scheme_type, wrapper.variant, ", ".join(others) or "no other scheme"))
 
 
 def _require_labelled_aggregation(wrapper: "FESchemeWrapper", api: str) -> None:
@@ -204,6 +241,17 @@ def ndarray_to_tensor(arr: np.ndarray) -> Any:
 # ---------------------------------------------------------------------------
 
 
+#: Schemes the ML adapter refuses, with the reason (single-input schemes whose sizes rule out gradients or features).
+NOT_FOR_ML = {
+    ("sife", "ib_lwe"): "toy parameters only, and at 128 bits a public key of 4.2 to 18 GB and ciphertexts of 3.8 to "
+    "11 MB per vector; for identity-based access control use the identity directory of pyfe4ai.ac",
+    ("sife", "ib_unbounded_lwe"): "toy parameters only and no security proof; with flooding at 2^-128 a "
+    "public key of more than 1.2 TB and ciphertexts of more than 0.3 GB per coordinate; for identity-based access "
+    "control use the identity directory of pyfe4ai.ac",
+    ("sife", "kp_ab_lwe"): "toy parameters only; with flooding at 2^-128 a public key of more than 200 GB and "
+    "ciphertexts of more than 60 MB per attribute label; for attribute-based access control use sife/kp_ab_pairing",
+}
+
 class FESchemeWrapper:
     """Unified wrapper around any PyFE4AI scheme.
 
@@ -212,29 +260,39 @@ class FESchemeWrapper:
     underlying scheme family. The wrapper runs the key generator itself and
     so forms a single trust domain (see :mod:`pyfe4ai.ml`).
 
-    Every registered ``(scheme_type, variant)`` pair is accepted: the
-    schemes of :mod:`pyfe4ai.core.registry` (for example ``("sife", "ddh")``,
+    The wrapper accepts the registered ``(scheme_type, variant)`` pairs of
+    :mod:`pyfe4ai.core.registry` (for example ``("sife", "ddh")``,
     ``("mcfe", "lwe_threshold")``), with their review status in
-    :attr:`status`. The FL helpers are narrower:
+    :attr:`status`, except circuit FE (every ``bcfe/*`` scheme, see
+    :mod:`pyfe4ai.ml.circuit_inference`) and the schemes of ``NOT_FOR_ML``.
+    The FL helpers are narrower:
     :func:`encrypt_gradient` and :func:`aggregate_gradients` refuse MIFE (no
     labels, so a key holder could combine a client's ciphertexts across
     elements or rounds), and :func:`aggregate_gradients` and
     :func:`compute_linear` refuse the ``*_decentralized`` and ``*_threshold``
     variants, whose decryption is a multi-party protocol; use the scheme
-    classes directly for those. The exception is ``mcfe/ring_lwe_threshold``
-    (capability ``ml_servers``), whose ``s`` decryption servers the wrapper runs (see the module
-    docstring): :func:`aggregate_gradients` and :func:`prepare_aggregation`
-    take it, with the enrolled ``servers``.
+    classes directly for those. The exceptions are the MCFE schemes with the
+    capability ``ml_servers``, whose parties the wrapper runs in-process (see
+    the module docstring): :func:`aggregate_gradients` and
+    :func:`prepare_aggregation` take them, running the ``s`` decryption
+    servers of a threshold scheme (with the enrolled ``servers``) and the
+    clients' key derivation of a decentralized one. One process then holds
+    every party's secrets: this shows the protocol's results and costs, not
+    its threshold or decentralization guarantee. The single-input quadratic
+    schemes ``quadratic/sgp`` and ``quadratic/quad`` serve quadratic inference
+    (:func:`compute_quadratic`).
 
-    ``mcfe/kp_ab_pairing`` (capability ``access_control``) takes the
-    ``attributes`` of the round in :func:`encrypt_gradient` and the ``policy``
-    of the key in :func:`aggregate_gradients` and
+    ``mcfe/kp_ab_pairing`` and ``mcfe/ab_uipfe_pairing`` (capability
+    ``access_control``) take the ``attributes`` of the round in
+    :func:`encrypt_gradient` (one set for all clients with the first, a set of
+    each client's own with the second) and the ``policy`` of the key in :func:`aggregate_gradients` and
     :func:`prepare_aggregation`; no other scheme takes either (see
     :mod:`pyfe4ai.ml`).
 
     A wrapper can be pickled and copied (``multiprocessing``, Ray): the copy
-    carries the ``(nid, label)`` pairs used so far and refuses them as the
-    original does. Copies do not learn of labels used later by the original
+    carries the ``(nid, label)`` pairs used so far (and, for the MCFE whose
+    decryption does not depend on the label, the label each encrypted gradient
+    was aggregated under) and refuses them as the original does. Copies do not learn of labels used later by the original
     or by other copies, so encrypt each client's gradient for a label through
     one wrapper. A pickled wrapper carries everything it holds, the master
     secret key and every client's key included: do not ship it to workers
@@ -265,6 +323,7 @@ class FESchemeWrapper:
 
     Raises:
         ValueError: If ``(scheme_type, variant)`` is not registered.
+        NotImplementedError: For a ``bcfe/*`` scheme or one of ``NOT_FOR_ML``.
     """
 
     def __init__(
@@ -289,6 +348,24 @@ class FESchemeWrapper:
                 f"Supported: {supported}"
             )
         scheme = registry.get_scheme(key)
+        # 0.6: circuit FE (bcfe) computes circuits C(w, x) of one data owner's x, not the inner products of many
+        # clients that the FL helpers aggregate. The inference path of the bounded-key schemes is
+        # pyfe4ai.ml.circuit_inference; the bounded-collusion (GVW12) schemes have none
+        if scheme.has(registry.BOUNDED_KEYS):
+            raise NotImplementedError(
+                "{}/{} is not for the FL helpers of FESchemeWrapper: it computes a circuit C(w, x) of one data "
+                "owner's x, aggregates nothing across clients, and needs a key (a slot, at most max_keys) before "
+                "the data it opens. For encrypted inference of a small model use pyfe4ai.ml.CircuitModel with "
+                "issue_model_key, encrypt_model_input and predict (pyfe4ai.ml.circuit_inference)".format(*key))
+        if scheme.has(registry.BOUNDED_COLLUSION):
+            raise NotImplementedError(
+                "{}/{} is not for the FL helpers of FESchemeWrapper, nor for federated learning: it computes a "
+                "circuit C(w, x) of one data owner's x and aggregates nothing across clients (GVW12 bounded "
+                "collusion: secure for coalitions of at most q keys). The encrypted inference of "
+                "pyfe4ai.ml.circuit_inference (CircuitModel) runs bcfe/gc_ristretto255 and bcfe/gc_mlkem only, not "
+                "this scheme; use its classes directly (pyfe4ai.create)".format(*key))
+        if key in NOT_FOR_ML:
+            raise NotImplementedError("the ML adapter refuses {}/{}: {}".format(*key, NOT_FOR_ML[key]))
 
         self.scheme_type, self.variant = key
         self.keygen_config = dict(keygen_config)
@@ -318,6 +395,10 @@ class FESchemeWrapper:
         self._label_lock = threading.Lock()
         forksafe.track(self)  # a forked child: a new lock (_after_fork_in_child)
         self._aggregated: dict[str, dict] = {}
+        # For the MCFE whose decryption does not depend on the label (pyfe4ai.ml.gradients._LABEL_FREE_DECRYPTION):
+        # by a digest of each client gradient, the label of the first call that issued a key for it (under
+        # _label_lock; one entry per client and aggregated round, never pruned)
+        self._aggregated_ciphertexts: dict[bytes, str] = {}
 
     def __getstate__(self) -> dict:
         """Pickling and copying: the state without the lock and the cached
@@ -331,12 +412,14 @@ class FESchemeWrapper:
         state["_servers"] = {}
         with self._label_lock:
             state["_encrypted_labels"] = set(self._encrypted_labels)
+            state["_aggregated_ciphertexts"] = dict(self._aggregated_ciphertexts)
         return state
 
     def __setstate__(self, state: dict) -> None:
         self.__dict__.update(state)
         self.__dict__.setdefault("_servers", {})
         self.__dict__.setdefault("access_control", False)  # a wrapper pickled before the attribute existed
+        self.__dict__.setdefault("_aggregated_ciphertexts", {})
         self._label_lock = threading.Lock()
         forksafe.track(self)
 
@@ -373,8 +456,8 @@ class FESchemeWrapper:
         Raises:
             ValueError: If *sid* is not a server of the public parameters.
         """
-        if sid not in (self.pp.get("lst_sid") or []):
-            raise ValueError("{!r} is not one of the servers {}".format(sid, self.pp.get("lst_sid")))
+        if sid not in _server_ids(self):
+            raise ValueError("{!r} is not one of the servers {}".format(sid, _server_ids(self)))
         with self._label_lock:  # one object per server: the one given its weight key shares
             server = self._servers.get(sid)
             if server is None:

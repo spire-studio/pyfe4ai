@@ -221,6 +221,7 @@ class DecentralizedLWEParameters(MCFELWEParameters):
     n2_mod = Field("decimal string, the DCR modulus of the key derivation")
     lst_nid = Field("the client ids")
     contribution_bound = Field("decimal string")
+    mask_bits = Field("int, the size of the carry masks (1.0 on)")
 
 
 class DecentralizedLWERecord(Record):
@@ -232,11 +233,12 @@ class DecentralizedLWERecord(Record):
 
 
 class MCFELWEEncryptionKey(Record):
-    """Encryption key of an MCFE LWE client (the decentralised MCFE adds ``s2``)."""
+    """Encryption key of an MCFE LWE client (the decentralised MCFE adds ``s2`` and ``mask_key``)."""
 
     z = Field("per slot, ``n0 + m0`` decimal strings")
     label_hash = Field("label hash mode", absent=LEGACY_LABEL_HASH)
     s2 = Field("dMCFE: the client's key of the key derivation (decimal strings)")
+    mask_key = Field("dMCFE: hex key of the carry masks (1.0 on)")
 
 
 class MCFELWEFunctionalKey(Record):

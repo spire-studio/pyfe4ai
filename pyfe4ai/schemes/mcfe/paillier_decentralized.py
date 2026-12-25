@@ -3,11 +3,13 @@ Decentralised multi-client inner-product FE over DCR.
 
 | Abdalla, Bourse, Marival, Pointcheval, Soleimanian, Waldner:
 | "Multi-Client Inner-Product Functional Encryption in the Random-Oracle Model"
-| SCN 2020, https://eprint.iacr.org/2020/788 -- Appendix D.1, Fig. 14
+| SCN 2020, https://inria.hal.science/hal-02948657 -- Appendix D.1, Fig. 14
 | (DMCFE from MCFE) with MCFE1 = their DCR MCFE (Fig. 3,
 | :mod:`pyfe4ai.schemes.mcfe.paillier`) and MCFE2 = the same construction
 | over a larger modulus ``N2`` (:mod:`pyfe4ai.schemes.mcfe.decentralize`) --
 | the instantiation Appendix D.1 discusses.
+| (Figure, theorem and appendix numbers: the HAL version, hal-02948657; ePrint
+| 2020/788 numbers them differently.)
 
 * type:     decentralised multi-client encryption (DMCFE, DCR, random oracle)
 * setting:  Integer based (Z_{N^2}^* for data, Z_{N2^2}^* for key shares)
@@ -31,6 +33,7 @@ import logging
 
 import gmpy2 as gp
 
+from pyfe4ai.schemes.mcfe.decentralize import client_weights
 from pyfe4ai.schemes.mcfe.decentralize import combine_contributions
 from pyfe4ai.schemes.mcfe.decentralize import encrypt_contribution
 from pyfe4ai.schemes.mcfe.decentralize import generate_mcfe2_modulus
@@ -163,7 +166,10 @@ class DecentralizedMCFEPaillier(MCFEPaillier):
 
         Args:
             fusion_weight: The whole weight mapping ``y`` (absent clients
-                contribute zero).
+                contribute zero);
+                its keys must be ids of ``lst_nid``, of their type
+                (``FEValidationError`` otherwise: ``H(y)`` hashes the keys
+                as JSON strings).
 
         Returns:
             Dict with ``c`` (MCFE2 ciphertext), ``nid`` and ``weights_id``.
@@ -172,6 +178,7 @@ class DecentralizedMCFEPaillier(MCFEPaillier):
             raise FEKeyError("need the client's keys to derive a key share")
         if self.id not in self.pp["lst_nid"]:
             raise FESchemeError("unknown client id {}".format(self.id))
+        fusion_weight = client_weights(fusion_weight, self.pp["lst_nid"])  # read once, keyed by the ids
         weights = fusion_weight.get(self.id, [])
         sk = MCFEDDHEncryptionKey(self.sk)
         if len(weights) > len(sk.s):

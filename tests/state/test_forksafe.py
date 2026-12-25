@@ -21,6 +21,7 @@ from pyfe4ai.backend import native_impl
 from pyfe4ai.core import forksafe
 from pyfe4ai.core.one_time import OneTimePrecomputation
 from pyfe4ai.primitives import sampling
+from pyfe4ai.schemes.mcfe import ab_uipfe_pairing, uipfe_pairing_decentralized
 from pyfe4ai.schemes.threshold import store
 
 needs_fork = pytest.mark.skipif(not hasattr(os, "fork") or sys.platform == "win32", reason="needs fork")
@@ -28,7 +29,8 @@ needs_fork = pytest.mark.skipif(not hasattr(os, "fork") or sys.platform == "win3
 fork_warning = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 LIBRARY_LOCKS = [(sampling, "_XOF_LOCK"), (native_impl, "_contexts_lock"), (store, "_SHARE_CACHE_LOCK"),
-                 (store, "_STORE_LOCK")]
+                 (store, "_STORE_LOCK"), (ab_uipfe_pairing, "_LABELS_LOCK"),
+                 (uipfe_pairing_decentralized, "_PAIRS_LOCK")]
 
 
 @pytest.fixture
@@ -158,7 +160,8 @@ def test_registered_functions_and_tracked_objects_run_in_the_child_only(registry
     del gone
     gc.collect()
     assert gone_ref() is None, "tracking kept an object alive"
-    assert len(registry) == 1
+    # this test's objects only: objects of earlier tests may still be tracked (e.g. kept by sys.last_traceback)
+    assert [obj for obj in registry if isinstance(obj, Tracked)] == [kept]
 
     def child():
         assert cache == {}, "the cache was not emptied"

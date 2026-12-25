@@ -28,18 +28,24 @@ _SIDS2, _SIDS3 = ["sid_0", "sid_1"], ["sid_0", "sid_1", "sid_2"]
 MINIMAL = {
     ("sife", "ddh"): {}, ("sife", "ddh_ristretto255"): {}, ("sife", "lwe"): {}, ("sife", "paillier"): {},
     ("sife", "damgard"): {}, ("sife", "ring_lwe"): {}, ("sife", "fullysec_ring_lwe"): {},
-    ("sife", "fullysec_lwe"): {}, ("sife", "ddh_dynamic"): {}, ("sife", "fh_ipe_pairing"): {},
+    ("sife", "fullysec_lwe"): {}, ("sife", "ib_lwe"): {"lwe_n": 8, "eta": 2}, ("sife", "ib_unbounded_lwe"): {"lwe_n": 4, "max_length": 2}, ("sife", "kp_ab_lwe"): {"universe": ["org:A"], "lwe_n": 4, "max_depth": 0, "eta": 2}, ("sife", "ddh_dynamic"): {}, ("sife", "fh_ipe_pairing"): {},
     ("sife", "part_fh_ipe_pairing"): {}, ("sife", "cp_ab_pairing"): {"universe": ["org:A", "role:auditor"]},
-    ("sife", "kp_ab_pairing"): {},
+    ("sife", "kp_ab_pairing"): {}, ("sife", "cp_ab_pairing_adaptive"): {"universe": ["org:A", "role:auditor"]},
+    ("sife", "kp_ab_pairing_adaptive"): {},
     ("mife", "ddh"): {"n": 2}, ("mife", "ddh_ristretto255"): {"n": 2}, ("mife", "lwe"): {"n": 2},
     ("mife", "paillier"): {"n": 2}, ("mife", "damgard"): {"n": 2}, ("mife", "ring_lwe"): {"n": 2},
     ("mife", "fullysec_lwe"): {"n": 2}, ("mife", "fh_ipe_pairing"): {"n": 2},
     ("mife", "fh_multi_ipe_pairing"): {"n": 2}, ("mife", "ddh_threshold"): {"n": 2, "lst_sid": _SIDS2},
     ("mife", "lwe_threshold"): {"n": 2, "lst_sid": _SIDS2},
+    ("mife", "cp_ab_pairing"): {"n": 2, "universe": ["org:A", "role:auditor"], "policies": "org:A"},
     ("mcfe", "ddh"): {"n": 2}, ("mcfe", "ddh_ristretto255"): {"n": 2}, ("mcfe", "lwe"): {"n": 2},
     ("mcfe", "paillier"): {"n": 2}, ("mcfe", "damgard"): {"n": 2}, ("mcfe", "ring_lwe"): {"n": 2},
     ("mcfe", "fullysec_lwe"): {"n": 2}, ("mcfe", "fh_multi_ipe_pairing"): {"n": 2},
     ("mcfe", "kp_ab_pairing"): {"n": 2}, ("mcfe", "kp_ab_pairing_per_client"): {"n": 2},
+    ("sife", "ma_ab_pairing"): {},
+    ("sife", "ib_pairing"): {}, ("sife", "ib_pairing_rom"): {},
+    ("mcfe", "ab_uipfe_pairing"): {"n": 2}, ("mife", "ab_uipfe_pairing"): {"n": 2},
+    ("mcfe", "uipfe_pairing_decentralized"): {"n": 2},
     ("mcfe", "fh_multi_ipe_pairing_threshold"): {"n": 2, "lst_sid": _SIDS2},
     ("mcfe", "fh_multi_ipe_pairing_decentralized"): {"n": 2}, ("mcfe", "ddh_threshold"): {"n": 2},
     ("mcfe", "ddh_decentralized"): {"n": 2}, ("mcfe", "lwe_threshold"): {"n": 2},
@@ -47,6 +53,17 @@ MINIMAL = {
     ("mcfe", "ring_lwe_decentralized"): {"n": 2}, ("mcfe", "paillier_decentralized"): {"n": 2},
     ("quadratic", "quad"): {}, ("quadratic", "sgp"): {}, ("quadratic", "miqfe"): {"n": 2},
 }
+# the bounded-key schemes need their circuit (added here, so that the tests over every scheme below cover them)
+MINIMAL[("bcfe", "gc_ristretto255")] = {"circuit": pyfe4ai.circuits.linear_threshold(n=1, bw=1, bx=1)}
+MINIMAL[("bcfe", "gc_mlkem")] = {"circuit": pyfe4ai.circuits.linear_threshold(n=1, bw=1, bx=1)}
+_PARITY = pyfe4ai.circuits.Builder(1, 1)
+_PARITY.output(_PARITY.and_(_PARITY.key(0), _PARITY.data(0)))
+_PARITY = pyfe4ai.circuits.ParamCircuit(
+    "and1", {}, _PARITY.build(), pyfe4ai.circuits.KeyLayout([pyfe4ai.circuits.Field("w", 1, 1, False)]),
+    pyfe4ai.circuits.DataLayout([pyfe4ai.circuits.Field("x", 1, 1, False)]),
+    pyfe4ai.circuits.OutputLayout([pyfe4ai.circuits.Field("y", 1, 1, False)]))
+MINIMAL[("bcfe", "gvw12_ristretto255")] = {"circuit": _PARITY, "q": 1}
+MINIMAL[("bcfe", "gvw12_ristretto255_adaptive")] = {"circuit": _PARITY, "q": 1}
 
 
 def generator(scheme):
@@ -177,8 +194,7 @@ def test_key_generators_read_declared_options_only(scheme, monkeypatch):
     """The options a key generator reads from its converted config (built from
     a minimal config, then set up) are declared. Reads of a copy (a base
     class given ``dict(config, ...)``) and of branches the minimal config
-    does not take are not seen; the inventory of every option's reads is the
-    config-matrix probe of the batch-3 records."""
+    does not take are not seen."""
     _skip_without_pairing(scheme)
     seen = set()
     original, key_generator = configs.config_class, generator(scheme)
@@ -238,7 +254,7 @@ def test_accepted_values_are_the_codes():
 
 
 # ---------------------------------------------------------------------------
-# options are read with config.get (review item I3-d of batch 3)
+# options are read with config.get
 
 _CONFIG_NAME = re.compile(r"(^|_)(config|cfg|conf|options)$", re.IGNORECASE)
 

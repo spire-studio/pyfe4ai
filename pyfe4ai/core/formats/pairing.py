@@ -179,6 +179,70 @@ class CPABCiphertext(Record):
 
 
 # ---------------------------------------------------------------------------
+# SIFE multi-authority attribute-based IPFE (DP23 Sec. 5 as repaired in Wan26 App. A.3)
+
+
+class MAABParameters(Record):
+    """Global parameters of the multi-authority attribute-based IPFE: the configuration only.
+
+    No secret is drawn: the generators are those of the group description, and the hash functions are fixed by
+    ``ma_ab_hash`` and ``pp_binding``, which every hash input carries.
+    """
+
+    eta = Field("int, the length ``n`` of every vector; the index list is ``I = (1, ..., n)``")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    max_columns = Field("int, the width ``d`` (DP23's ``s_max``) of every ciphertext and key")
+    max_rows = Field("int, the rows a policy's span program may have")
+    pairing_group_param = Field("the pairing group (BLS12-381)")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    ma_ab_hash = Field("version marker, :data:`~pyfe4ai.core.versions.MA_AB_HASH`")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class MAABAuthorityKey(Record):
+    """Public key of one authority, which controls one attribute: ``(g1^alpha, g1^y_2, ..., g1^y_d)``."""
+
+    attribute = Field("the attribute label the authority controls")
+    p = Field("G1, ``g1^alpha``")
+    y = Field("``d - 1`` G1 elements, ``g1^y_j`` for ``j = 2..d``")
+    pp_binding = Field("``pp_binding`` of the global parameters")
+
+
+class MAABFunctionalKey(Record):
+    """Key of one authority for one identity ``(gid, y)``: one G2 element (DP23 Eq. (19) as in Wan26)."""
+
+    gid = Field("the global identifier of the holder (a str in NFC)")
+    attribute = Field("the attribute label of the authority that issued the key")
+    y = Field("``eta`` decimal strings, the weights ``u``")
+    k = Field("G2")
+    pp_binding = Field("``pp_binding`` of the global parameters")
+
+
+class MAABKeySet(Record):
+    """The keys of one identity ``(gid, y)`` from several authorities, as one decryption key."""
+
+    gid = Field("the global identifier of the holder")
+    y = Field("``eta`` decimal strings, the weights ``u``")
+    k = Field("``{attribute: G2}``, one key per authority")
+    pp_binding = Field("``pp_binding`` of the global parameters")
+
+
+class MAABCiphertext(Record):
+    """Ciphertext of the multi-authority attribute-based IPFE (Wan26 Eqs. (20) and (24)), ``l`` rows, width ``d``."""
+
+    policy = Field("the policy, :func:`~pyfe4ai.policy.encoding.canonical_encoding`")
+    policy_digest = Field(":func:`~pyfe4ai.policy.encoding.policy_digest` of the policy")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    c0 = Field("``eta`` GT elements")
+    c1 = Field("``l`` lists of ``eta`` GT elements")
+    c2 = Field("``l`` G1 elements")
+    c3 = Field("``l`` lists of ``d - 1`` lists of ``eta`` GT elements")
+    c4 = Field("``l`` lists of ``d - 1`` G1 elements")
+    pp_binding = Field("``pp_binding`` of the global parameters")
+
+
+# ---------------------------------------------------------------------------
 # SIFE key-policy attribute-based IPFE (NPP22 Sec. 4 Fig. 1)
 
 
@@ -636,3 +700,304 @@ class MIQFEFunctionalKey(Record):
     mg_sk = Field("``n`` rows of G2 elements")
     mg_ct = Field("``n`` rows of G1 elements")
     sigma = Field("``n x n`` matrix of decimal strings")
+
+
+# ---------------------------------------------------------------------------
+# SIFE ciphertext-policy attribute-based IPFE, adaptive (ACGU20 Sec. 3.2 Fig. 7 with App. C.4; experimental)
+
+
+class CPABAdaptiveRecord(Record):
+    """Parameter record of the adaptive attribute-based IPFE (the configuration only)."""
+
+    sec_param = Field("int")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    universe = Field("the attribute universe, :meth:`~pyfe4ai.policy.attributes.Universe.encoding`")
+    max_columns = Field("int, the columns a policy's span program may have")
+    max_rows = Field("int, the rows a policy's span program may have")
+    pairing_group_param = Field("the pairing group")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    function_encoding = Field("version marker of the function encoding")
+
+
+class CPABAdaptiveParameters(Record):
+    """Public parameters of the adaptive attribute-based IPFE (the public key; no generator of G2).
+
+    ``w_a`` has one entry per variable of the function encoding: index 0 is ``w0``, ``1 + k`` is ``v_k``,
+    ``1 + eta + k (max_columns - 1) + t - 1`` is ``U_{k,t}`` and ``1 + eta max_columns + slot eta + k`` is the
+    coordinate ``k`` of ``w_slot``, ``slot`` the index of a label and a copy
+    (:meth:`~pyfe4ai.policy.attributes.Universe.index`).
+    """
+
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    universe = Field("the attribute universe, :meth:`~pyfe4ai.policy.attributes.Universe.encoding`")
+    max_columns = Field("int, the columns a policy's span program may have")
+    max_rows = Field("int, the rows a policy's span program may have")
+    pairing_group_param = Field("the pairing group")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    function_encoding = Field("version marker of the function encoding")
+    universe_digest = Field(":meth:`~pyfe4ai.policy.attributes.Universe.digest` of ``universe``")
+    a = Field("two G1 elements, ``[a]_1``")
+    w_a = Field("triples of G1 elements, ``[W_i^T a]_1``, one per variable")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class CPABAdaptiveFunctionalKey(Record):
+    """Functional key of the adaptive attribute-based IPFE."""
+
+    attributes = Field("the sorted attribute labels of the key")
+    y = Field("``eta`` decimal strings, the weights")
+    k1 = Field("three G2 elements, ``[b r]_2``")
+    k3 = Field("two G2 elements, ``[W_0 b r]_2``")
+    k_attr = Field("``{\"label#copy\": two G2 elements}``, ``[sum_k y_k W_(slot,k) b r]_2`` for every copy of every "
+                   "label of the key")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class CPABAdaptiveCiphertext(Record):
+    """Ciphertext of the adaptive attribute-based IPFE."""
+
+    policy = Field("the policy, :func:`~pyfe4ai.policy.encoding.canonical_encoding`")
+    policy_digest = Field(":func:`~pyfe4ai.policy.encoding.policy_digest` of the policy")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    c1 = Field("two G1 elements, ``[a s]_1``")
+    c_rows = Field("per row of the policy's span program, ``eta`` triples of G1 elements")
+    c_x = Field("``eta`` triples of G1 elements, the columns of ``v + w0 x``")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+# ---------------------------------------------------------------------------
+# MIFE with a ciphertext policy per slot (ACGU20 Sec. 6 Fig. 13 over Sec. 3.1 Fig. 1; experimental)
+
+
+class MIFECPABRecord(Record):
+    """Parameter record of the multi-input attribute-based IPFE (the configuration only)."""
+
+    sec_param = Field("int")
+    n = Field("int, the slots")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    universe = Field("the attribute universe, :meth:`~pyfe4ai.policy.attributes.Universe.encoding`")
+    max_columns = Field("int, the columns a policy's span program may have")
+    max_rows = Field("int, the rows a policy's span program may have")
+    pairing_group_param = Field("the pairing group")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    construction = Field("version marker of the construction")
+
+
+class MIFECPABParameters(Record):
+    """Public parameters of the multi-input attribute-based IPFE: one
+    :class:`CPABParameters` per slot, all with the same ``g1`` and ``g2``."""
+
+    construction = Field("version marker of the construction")
+    n = Field("int, the slots")
+    lst_nid = Field("the ids of the slots, in order")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    policies = Field("per slot, its policy (canonical encoding), fixed at setup")
+    slots = Field("per slot, the :class:`CPABParameters` of its instance")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class MIFECPABEncryptionKey(Record):
+    """Encryption key of one slot: the pad ``u_i``. Secret."""
+
+    nid = Field("the id of the slot")
+    u = Field("``eta`` decimal strings below the group order")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class MIFECPABFunctionalKey(Record):
+    """Functional key of the multi-input attribute-based IPFE for the slots ``nids``."""
+
+    nids = Field("the ids of the slots of the key, in the order of ``lst_nid``")
+    keys = Field("per slot of ``nids``, a :class:`CPABFunctionalKey` of its instance")
+    z = Field("decimal string, ``sum_j <y_j, u_j>`` modulo the group order")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class MIFECPABCiphertext(Record):
+    """Ciphertext of one slot."""
+
+    nid = Field("the id of the slot")
+    ct = Field("a :class:`CPABCiphertext` of the slot's instance, of ``x + u`` modulo the group order")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+# ---------------------------------------------------------------------------
+# SIFE key-policy attribute-based IPFE, adaptive (NPP22 Sec. 4 Fig. 1 with the boxed components; experimental)
+
+
+class KPABAdaptiveRecord(Record):
+    """Parameter record of the adaptive key-policy attribute-based IPFE (the configuration only)."""
+
+    sec_param = Field("int")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    max_rows = Field("int, the rows a policy's span program may have")
+    max_attributes = Field("int, the attributes a ciphertext may carry")
+    pairing_group_param = Field("the pairing group")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    attr_hash = Field("version marker, :data:`~pyfe4ai.policy.attributes.ATTR_HASH`")
+    construction = Field("version marker of the construction (Fig. 1 with the boxed components)")
+    max_copies = Field("int, the copies of a label that a policy may use (each copy is an attribute of its own)")
+
+
+class KPABAdaptiveParameters(Record):
+    """Public parameters of the adaptive key-policy attribute-based IPFE (the public key included).
+
+    As :class:`KPABParameters`, with the bases of the boxed components of NPP22 Fig. 1: ``H`` of ``G1^(eta + 3)``
+    and ``F`` of ``G1^(eta + 7)``.
+    """
+
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    max_rows = Field("int, the rows a policy's span program may have")
+    max_attributes = Field("int, the attributes a ciphertext may carry")
+    pairing_group_param = Field("the pairing group")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    attr_hash = Field("version marker, :data:`~pyfe4ai.policy.attributes.ATTR_HASH`")
+    construction = Field("version marker of the construction (Fig. 1 with the boxed components)")
+    max_copies = Field("int, the copies of a label that a policy may use (each copy is an attribute of its own)")
+    g1 = Field("G1")
+    g2 = Field("G2")
+    h_mask = Field("``eta + 3`` G1 elements, ``h1 + mu h2``")
+    h3 = Field("``eta + 3`` G1 elements, ``h3``")
+    f = Field("three vectors of ``eta + 7`` G1 elements, ``f1, f2, f3``")
+    t = Field("``eta`` G1 elements, ``[s_i + mu u_i]_1``")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class KPABAdaptiveFunctionalKey(Record):
+    """Functional key of the adaptive key-policy attribute-based IPFE: for a policy and a weight vector."""
+
+    policy = Field("the policy, :func:`~pyfe4ai.policy.encoding.canonical_encoding`")
+    policy_digest = Field(":func:`~pyfe4ai.policy.encoding.policy_digest` of the policy")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    y = Field("``eta`` decimal strings, the weights")
+    k_rows = Field("one vector of ``eta + 7`` G2 elements per row of the policy's span program")
+    k_ipfe = Field("``eta + 3`` G2 elements")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class KPABAdaptiveCiphertext(Record):
+    """Ciphertext of the adaptive key-policy attribute-based IPFE: for a set of attributes."""
+
+    attributes = Field("the attribute labels, sorted, each once")
+    attr_hash = Field("version marker, :data:`~pyfe4ai.policy.attributes.ATTR_HASH`")
+    policy_compiler = Field("version marker, :data:`~pyfe4ai.policy.encoding.POLICY_COMPILER`")
+    c_attr = Field("``max_copies`` vectors of ``eta + 7`` G1 elements per label, label by label in the order of "
+                   "``attributes``, copy 1 first")
+    t = Field("``eta`` G1 elements")
+    c_ipfe = Field("``eta + 3`` G1 elements")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+# ---------------------------------------------------------------------------
+# SIFE identity-based IPFE: ET25 Sec. 5 in a type-3 group (random oracle; experimental)
+
+
+class IBPairingROMRecord(Record):
+    """Parameter record of the identity-based IPFE of ET25 Sec. 5 (the configuration only)."""
+
+    sec_param = Field("int")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    pairing_group_param = Field("the pairing group (BLS12-381)")
+    construction = Field("version marker, :data:`~pyfe4ai.core.versions.IB_PAIRING_ROM_CONSTRUCTION`")
+
+
+class IBPairingROMParameters(Record):
+    """Public parameters of the identity-based IPFE of ET25 Sec. 5 (the master public key)."""
+
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    pairing_group_param = Field("the pairing group (BLS12-381)")
+    construction = Field("version marker, :data:`~pyfe4ai.core.versions.IB_PAIRING_ROM_CONSTRUCTION`")
+    g1 = Field("a G1 element, the generator ``g_1``")
+    g2 = Field("a G2 element, the generator ``g_2``")
+    h1 = Field("a G2 element, ``g_2^a``")
+    h2 = Field("a G1 element, ``g_1^b``")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class IBPairingROMFunctionalKey(Record):
+    """Functional key of the identity-based IPFE of ET25 Sec. 5: for an identity and a weight vector."""
+
+    identity = Field("the identity, a str")
+    y = Field("``eta`` decimal strings, the weights")
+    sigma = Field("a G1 element, ``prod_l (H(id)_l h2^(-r_l))^(a y_l)``")
+    kappa = Field("a decimal string, ``<r_id, y> mod p``")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class IBPairingROMCiphertext(Record):
+    """Ciphertext of the identity-based IPFE of ET25 Sec. 5: for an identity."""
+
+    identity = Field("the identity, a str")
+    c = Field("a G2 element, ``g_2^s``")
+    d = Field("a GT element, ``e(h2, h1)^s``")
+    e = Field("``eta`` GT elements, ``e(g1, g2)^(x_l) e(H(id)_l, h1)^s``")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+# ---------------------------------------------------------------------------
+# SIFE identity-based IPFE: ET25 Sec. 3 over ACGU20 Sec. 3.2 Fig. 7 with the encoding of App. C.1 (experimental)
+
+
+class IBPairingRecord(Record):
+    """Parameter record of the identity-based IPFE of ET25 Sec. 3 over ACGU20 Fig. 7 (the configuration only)."""
+
+    sec_param = Field("int")
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    pairing_group_param = Field("the pairing group")
+    construction = Field("version marker, :data:`~pyfe4ai.core.versions.IB_PAIRING_CONSTRUCTION`")
+
+
+class IBPairingParameters(Record):
+    """Public parameters of the identity-based IPFE of ET25 Sec. 3 over ACGU20 Fig. 7 (the public key).
+
+    ``w_a`` has one entry per variable of the function encoding of App. C.1 in dimension ``eta + 1``: index 0 is
+    ``w0``, ``1 + k`` is the coordinate ``k`` of ``w1`` and ``2 + eta + k`` that of ``w2``, for ``k`` in
+    ``0 .. eta``.
+    """
+
+    eta = Field("int")
+    bound_x = Field("decimal string")
+    bound_y = Field("decimal string")
+    pairing_group_param = Field("the pairing group")
+    construction = Field("version marker, :data:`~pyfe4ai.core.versions.IB_PAIRING_CONSTRUCTION`")
+    a = Field("two G1 elements, ``[a]_1``")
+    w_a = Field("triples of G1 elements, ``[W_i^T a]_1``, one per variable")
+    pp_binding = Field(":func:`~pyfe4ai.schemes.common.ac_binding.pp_digest` of the other fields")
+
+
+class IBPairingFunctionalKey(Record):
+    """Functional key of the identity-based IPFE of ET25 Sec. 3 over ACGU20 Fig. 7: for an identity and ``y``."""
+
+    identity = Field("the identity, a str")
+    y = Field("``eta`` decimal strings, the weights")
+    t = Field("a decimal string, the last coordinate of ``y^ = (y, t)``: ``t = <r_id, y> mod p``")
+    k1 = Field("three G2 elements, ``[b r]_2``")
+    k3 = Field("two G2 elements, ``[W_0 b r]_2``")
+    k_id = Field("two G2 elements, ``[r sum_k y^_k (W_(w1,k) + id W_(w2,k)) b]_2``")
+    pp_binding = Field("``pp_binding`` of the public parameters")
+
+
+class IBPairingCiphertext(Record):
+    """Ciphertext of the identity-based IPFE of ET25 Sec. 3 over ACGU20 Fig. 7: for an identity."""
+
+    identity = Field("the identity, a str")
+    c1 = Field("two G1 elements, ``[a s]_1``")
+    c_x = Field("``eta + 1`` triples of G1 elements, the columns of ``w0 x^ + w1 + id w2`` for ``x^ = (x, 0)``")
+    pp_binding = Field("``pp_binding`` of the public parameters")

@@ -144,7 +144,7 @@ def test_decryption_does_not_depend_on_the_sampler(sampler):
         assert np.array_equal(np.asarray(out[0]), xs["a"] + xs["b"])
 
 
-# -- the standard profile and overrides (October 2026 crypto review) ----------------------
+# -- the standard profile and overrides --------------------------------------------------
 
 
 STANDARD_KEYGENS = {

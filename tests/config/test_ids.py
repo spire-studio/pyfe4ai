@@ -41,7 +41,8 @@ def _cwd(tmp_path, monkeypatch):
 def _config(scheme, **ids):
     group = any(token in scheme for token in ("ddh", "damgard", "paillier"))
     config = {"eta": 1, "n": 2, "lst_nid": ["c0", "c1"], "s": 2, "t": 2, "lst_sid": ["s0", "s1"], "ring_n": 16,
-              "lwe_n": 16, "sec_param": 128 if group else 64, "bound_x": 4, "bound_y": 4}
+              "lwe_n": 16, "sec_param": 128 if group else 64, "bound_x": 4, "bound_y": 4,
+              "universe": ["org:A"], "policies": "org:A"}         # the last two: mife/cp_ab_pairing
     config.update(ids)
     return of_scheme(scheme, config)
 

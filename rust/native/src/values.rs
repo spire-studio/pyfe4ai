@@ -58,7 +58,7 @@ pub(crate) fn int_mod_fast<W: Word>(ob: &Bound<'_, PyAny>, m: &Modulus<W>) -> Op
     let mut overflow: std::os::raw::c_int = 0;
     let v = unsafe { pyo3::ffi::PyLong_AsLongLongAndOverflow(i.as_ptr(), &mut overflow) };
     match overflow {
-        0 => Some(m.reduce_i128(v as i128)),
+        0 => Some(m.reduce_i64(v)),
         // fails (and is dropped) only at 2^BITS (2^128 for u64 words) and beyond
         1 if W::BITS <= 128 => i.extract::<u128>().ok().map(|x| m.reduce_u128(x)),
         1 => pyint_word::<W>(i.as_any()).ok().map(|x| m.reduce(x)),
@@ -175,6 +175,7 @@ pub(crate) fn bytes_to_words<W: Word>(b: &[u8], count: usize) -> PyResult<Vec<W>
 }
 
 /// A str of ASCII bytes, without UTF-8 decoding.
+#[cfg(not(Py_LIMITED_API))]
 fn ascii_str<'py>(py: Python<'py>, b: &[u8]) -> PyResult<Bound<'py, PyAny>> {
     debug_assert!(b.is_ascii());
     unsafe {
@@ -187,6 +188,7 @@ fn ascii_str<'py>(py: Python<'py>, b: &[u8]) -> PyResult<Bound<'py, PyAny>> {
     }
 }
 
+#[cfg(not(Py_LIMITED_API))]
 pub(crate) fn dec_list<'py, W: Word>(py: Python<'py>, vals: &[W]) -> PyResult<Bound<'py, PyList>> {
     let mut buf = Vec::with_capacity(80);
     let items = vals
@@ -198,6 +200,11 @@ pub(crate) fn dec_list<'py, W: Word>(py: Python<'py>, vals: &[W]) -> PyResult<Bo
         })
         .collect::<PyResult<Vec<_>>>()?;
     PyList::new(py, items)
+}
+
+#[cfg(Py_LIMITED_API)]
+pub(crate) fn dec_list<'py, W: Word>(py: Python<'py>, vals: &[W]) -> PyResult<Bound<'py, PyList>> {
+    limited::dec_list(py, vals)
 }
 
 /// Pre-formatted decimal strings of one polynomial (offsets into one buffer).
@@ -217,6 +224,7 @@ impl DecBuf {
         off.push(text.len() as u32);
         DecBuf { text, off }
     }
+    #[cfg(not(Py_LIMITED_API))]
     pub(crate) fn list<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let items = self
             .off
@@ -224,6 +232,10 @@ impl DecBuf {
             .map(|w| ascii_str(py, &self.text[w[0] as usize..w[1] as usize]))
             .collect::<PyResult<Vec<_>>>()?;
         PyList::new(py, items)
+    }
+    #[cfg(Py_LIMITED_API)]
+    pub(crate) fn list<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        limited::aligned_list(py, &self.text, &self.off)
     }
 }
 
@@ -269,6 +281,12 @@ pub(crate) const SLOW: u32 = u32::MAX;
 
 /// The values of a list or tuple of n items; ASCII strings of at most max_len
 /// characters are copied for the parser (the rest go to Python).
+#[cfg(Py_LIMITED_API)]
+pub(crate) fn gather<'py>(seq: &Bound<'py, PyAny>, n: usize, max_len: usize) -> Option<Gathered<'py>> {
+    limited::gather(seq, n, max_len)
+}
+
+#[cfg(not(Py_LIMITED_API))]
 pub(crate) fn gather<'py>(seq: &Bound<'py, PyAny>, n: usize, max_len: usize) -> Option<Gathered<'py>> {
     let items: Vec<Bound<'py, PyAny>> = if let Ok(l) = seq.cast::<PyList>() {
         l.iter().collect()
@@ -312,5 +330,170 @@ impl<'py> Gathered<'py> {
                 PyString::new(py, std::str::from_utf8(&self.t.text[a as usize..(a + l) as usize]).unwrap()).into_any()
             }
         }
+    }
+}
+
+/// The stable-ABI versions of the text paths. The version-specific build reads and writes the
+/// characters of a str in place (`PyUnicode_IS_ASCII`, `PyUnicode_1BYTE_DATA`, a filled
+/// `PyUnicode_New`) and fills lists with `PyList_SET_ITEM`, which the stable ABI does not allow; these
+/// give the same values and classify the same strings as plain text, with few C API calls per item.
+/// They make no copy of the digits that the version-specific build does not make, except their
+/// aligned scratch copies, which they wipe. One difference that is not a value: a one-digit value is
+/// CPython's shared one-character str here (as the Python backend's), a new str there; the values
+/// are equal, but `is` and pickle's memo can tell them apart.
+#[cfg(Py_LIMITED_API)]
+mod limited {
+    use super::{GText, Gathered, PyList, PyTuple, Word, SLOW};
+    use pyo3::ffi;
+    use pyo3::prelude::*;
+    use zeroize::Zeroize;
+
+    /// A new str of ASCII bytes (a new reference, or null with an exception set): PyUnicode_DecodeASCII
+    /// makes it with PyUnicode_New and copies the bytes after checking them (one byte: CPython's shared
+    /// one-character str).
+    fn ascii_str(b: &[u8]) -> *mut ffi::PyObject {
+        debug_assert!(b.is_ascii());
+        unsafe { ffi::PyUnicode_DecodeASCII(b.as_ptr().cast(), b.len() as ffi::Py_ssize_t, std::ptr::null()) }
+    }
+
+    /// Room for the longest decimal value (78 digits) at an 8-byte boundary.
+    type Scratch = [u64; 16];
+
+    /// ascii_str of `t` from an 8-byte aligned address: `t` itself if it is aligned, else its copy in
+    /// `scratch`. CPython's ASCII decoder copies a word at a time only from an aligned source (else it
+    /// checks and copies byte by byte).
+    fn ascii_str_aligned(scratch: &mut Scratch, t: &[u8]) -> *mut ffi::PyObject {
+        if t.as_ptr().align_offset(8) == 0 || t.len() > std::mem::size_of::<Scratch>() {
+            return ascii_str(t);
+        }
+        // SAFETY: t.len() bytes of the u64 array, which outlives the slice
+        let b = unsafe { std::slice::from_raw_parts_mut(scratch.as_mut_ptr().cast::<u8>(), t.len()) };
+        b.copy_from_slice(t);
+        ascii_str(b)
+    }
+
+    /// A list of n items, item i the new reference item(i) returns (null: its exception is raised).
+    fn str_list<'py>(py: Python<'py>, n: usize, mut item: impl FnMut(usize) -> *mut ffi::PyObject)
+                     -> PyResult<Bound<'py, PyList>> {
+        unsafe {
+            let list = Bound::from_owned_ptr_or_err(py, ffi::PyList_New(n as ffi::Py_ssize_t))?;
+            for i in 0..n {
+                let s = item(i);
+                // PyList_SetItem steals s, also when it fails; a list freed with items still unset is
+                // fine (they are NULL)
+                if s.is_null() || ffi::PyList_SetItem(list.as_ptr(), i as ffi::Py_ssize_t, s) != 0 {
+                    return Err(PyErr::fetch(py));
+                }
+            }
+            Ok(list.cast_into_unchecked())
+        }
+    }
+
+    /// dec_list: each value formatted into a reused buffer, as the version-specific build does (a heap
+    /// buffer, aligned in practice), and decoded from an aligned address; a copy in `scratch` is wiped
+    /// at the end (the version-specific build has none).
+    pub(super) fn dec_list<'py, W: Word>(py: Python<'py>, vals: &[W]) -> PyResult<Bound<'py, PyList>> {
+        let mut buf = Vec::with_capacity(80);
+        let mut scratch = Scratch::default();
+        let out = str_list(py, vals.len(), |i| {
+            buf.clear();
+            vals[i].format_dec(&mut buf);
+            ascii_str_aligned(&mut scratch, &buf)
+        });
+        scratch.zeroize();
+        out
+    }
+
+    /// DecBuf::list: the strings text[off[i]..off[i + 1]] (ASCII), each decoded from an aligned address
+    /// (`text` holds the values back to back, so most are copied to `scratch`); the copy is wiped at the
+    /// end, as `replicated::secret_list` wipes `text`.
+    pub(super) fn aligned_list<'py>(py: Python<'py>, text: &[u8], off: &[u32]) -> PyResult<Bound<'py, PyList>> {
+        let mut scratch = Scratch::default();
+        let out = str_list(py, off.len().saturating_sub(1), |i| {
+            ascii_str_aligned(&mut scratch, &text[off[i] as usize..off[i + 1] as usize])
+        });
+        scratch.zeroize();
+        out
+    }
+
+    /// The bytes of an exact str that is ASCII and at most `max_len` characters long; None for other
+    /// objects, Err(()) if reading the str raised (the exception is cleared). The length comes first,
+    /// as in the version-specific build: a longer str goes to Python unread (PyUnicode_AsUTF8AndSize
+    /// would encode all of a non-ASCII one and keep the copy in it). For an ASCII str,
+    /// PyUnicode_AsUTF8AndSize returns the str's own bytes without allocating, and the str is ASCII
+    /// exactly when it has as many UTF-8 bytes as characters. Safety: `p` is live; the slice lives as
+    /// long as it does.
+    unsafe fn ascii_text<'a>(p: *mut ffi::PyObject, max_len: usize) -> Result<Option<&'a [u8]>, ()> {
+        if ffi::PyUnicode_CheckExact(p) == 0 {
+            return Ok(None);
+        }
+        let len = ffi::PyUnicode_GetLength(p);
+        if len < 0 {
+            ffi::PyErr_Clear(); // readying a legacy str failed (3.10, 3.11)
+            return Err(());
+        }
+        if len as usize > max_len {
+            return Ok(None);
+        }
+        let mut n: ffi::Py_ssize_t = 0;
+        let d = ffi::PyUnicode_AsUTF8AndSize(p, &mut n);
+        if d.is_null() {
+            ffi::PyErr_Clear();
+            return Err(());
+        }
+        Ok((n == len).then(|| std::slice::from_raw_parts(d as *const u8, n as usize)))
+    }
+
+    /// gather with borrowed references to the items, fetched by index: the sequence holds them, and
+    /// only a failing call in ascii_text (a lone surrogate, a legacy str that cannot be readied) can
+    /// run Python code (on 3.10 and 3.11 the collector, through the exception it creates; CPython holds
+    /// the str meanwhile), after which this and the later items are fetched again from the sequence as
+    /// it is then. Only the items that go to Python are owned.
+    pub(super) fn gather<'py>(seq: &Bound<'py, PyAny>, n: usize, max_len: usize) -> Option<Gathered<'py>> {
+        let py = seq.py();
+        let p = seq.as_ptr();
+        let is_list = if seq.cast::<PyList>().is_ok() {
+            true
+        } else if seq.cast::<PyTuple>().is_ok() {
+            false
+        } else {
+            return None;
+        };
+        let item = |i: usize| unsafe {
+            let ob = if is_list { ffi::PyList_GetItem(p, i as ffi::Py_ssize_t) } else { ffi::PyTuple_GetItem(p, i as ffi::Py_ssize_t) };
+            if ob.is_null() {
+                ffi::PyErr_Clear(); // shorter than n
+            }
+            ob
+        };
+        let len = unsafe { if is_list { ffi::PyList_Size(p) } else { ffi::PyTuple_Size(p) } };
+        if len < 0 || len as usize != n {
+            unsafe { ffi::PyErr_Clear() };
+            return None;
+        }
+        let mut g = Gathered { t: GText { text: Vec::with_capacity(n * 24), pos: Vec::with_capacity(n) }, slow: Vec::new() };
+        for i in 0..n {
+            let mut ob = item(i);
+            if ob.is_null() {
+                return None;
+            }
+            match unsafe { ascii_text(ob, max_len) } {
+                Ok(Some(t)) => {
+                    g.t.pos.push((g.t.text.len() as u32, t.len() as u32));
+                    g.t.text.extend_from_slice(t);
+                    continue;
+                }
+                Ok(None) => {}
+                Err(()) => {
+                    ob = item(i);
+                    if ob.is_null() {
+                        return None;
+                    }
+                }
+            }
+            g.t.pos.push((SLOW, 0));
+            g.slow.push((i, unsafe { Bound::from_borrowed_ptr(py, ob) }));
+        }
+        Some(g)
     }
 }

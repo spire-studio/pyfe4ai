@@ -911,7 +911,7 @@ def test_decrypt_refuses_undecodable_ciphertext_elements(field, item, kp_fixed):
 @pytest.mark.parametrize("row", [0, 1, 2], ids=["org:A", "org:B-no-row-of-the-key", "role:auditor"])
 @pytest.mark.parametrize("item", ["junk", "", 5, None])
 def test_decrypt_decodes_every_vector_of_the_ciphertext_also_the_unused(row, item, kp_fixed):
-    # R1-F07: a ciphertext is refused whichever key opens it
+    # a malformed ciphertext is refused whichever key opens it
     _, crypto, ct, dk, _ = kp_fixed
     c_attr = [list(entry) for entry in ct["c_attr"]]
     c_attr[row][3] = item
@@ -945,7 +945,7 @@ def test_decrypt_refuses_undecodable_key_elements(field, shape, kp_fixed):
 def test_a_malformed_element_in_an_unused_key_row_is_not_decoded(policy, held, make_kp):
     # the reconstruction uses the rows of some of the satisfied children only (`or`: one of them). Of the key's
     # other rows the lengths are checked and no element is decoded, so an element that is no group element changes
-    # nothing there; in a row that is used it is refused. A ciphertext differs: all its vectors are decoded (R1-F07)
+    # nothing there; in a row that is used it is refused. A ciphertext differs: all its vectors are decoded
     kg, crypto = make_kp()
     ct = crypto.encrypt(X, attributes=held)
     dk = kg.get_decryption_keys("s", credentials=creds(policy, Y))

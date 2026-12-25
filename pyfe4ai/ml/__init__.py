@@ -1,6 +1,9 @@
 """ML framework adapter layer for PyFE4AI.
 
-Provides two high-level APIs that hide FE complexity from ML engineers:
+Provides high-level APIs that hide FE complexity from ML engineers: federated
+aggregation, encrypted linear inference (also vertical and multi-authority),
+encrypted quadratic inference, and encrypted inference of small models with
+circuit FE.
 
 **FL aggregation** (``eta=1``, ndarray helpers):
     Encrypt per-element gradients from *n* clients, aggregate with weights.
@@ -33,6 +36,48 @@ Provides two high-level APIs that hide FE complexity from ML engineers:
     >>> float(score)
     -5.0
 
+    The policy-gated (``policy=``, ``attributes=``) and identity-gated
+    (``identity=``) forms of these two calls, for experimental schemes, are
+    described with :func:`encrypt_features` and :func:`compute_linear`.
+    The multi-authority ``sife/ma_ab_pairing`` (experimental), which has no
+    master key, runs through :class:`MultiAuthorityInference` instead (these
+    calls raise ``NotImplementedError`` for a wrapper of it): each party
+    makes its own from public material, and each attribute's authority
+    issues its key part.
+
+**Vertical inference** (MCFE, ``eta`` = the features of a party):
+    Several parties hold disjoint slices of the features of the same
+    samples; each encrypts its slice of every sample under that sample's
+    label, and the decryptor gets the score ``sum_i <x_i, w_i>`` of each
+    sample (see :ref:`vertical-inference`).
+
+    >>> import numpy as np
+    >>> from pyfe4ai.ml import FESchemeWrapper, compute_linear_vertical, encrypt_features_vertical
+    >>> bank, clinic = np.array([[1.5, -2.0], [0.5, 1.0]]), np.array([[3.0], [-1.0]])
+    >>> keygen_cfg = {"eta": 2, "n": 2, "lst_nid": ["bank", "clinic"], "bound_x": 100, "bound_y": 100}
+    >>> wrapper = FESchemeWrapper("mcfe", "lwe", keygen_cfg, precision=1)
+    >>> samples = ["s-1", "s-2"]
+    >>> enc = {"bank": encrypt_features_vertical(bank, wrapper, nid="bank", labels=samples),
+    ...        "clinic": encrypt_features_vertical(clinic, wrapper, nid="clinic", labels=samples)}
+    >>> weights = {"bank": np.array([0.5, 1.0]), "clinic": np.array([2.0])}
+    >>> scores = compute_linear_vertical(enc, wrapper, weights)
+    >>> bool(np.allclose(scores, bank @ weights["bank"] + clinic @ weights["clinic"]))
+    True
+
+**Quadratic inference** (``quadratic/sgp``, ``quadratic/quad``):
+    Encrypt a feature vector, compute ``x^T F x`` for a matrix ``F``.
+
+    >>> import numpy as np
+    >>> from pyfe4ai.ml import FESchemeWrapper, compute_quadratic, encrypt_features
+    >>> feature_vec, second_order = np.array([1.5, -2.0]), np.array([[1.0, 0.5], [0.0, 2.0]])
+    >>> wrapper = FESchemeWrapper("quadratic", "quad", {"n": 2, "bound": 100}, precision=1)
+    >>> enc = encrypt_features(feature_vec, wrapper)
+    >>> float(compute_quadratic(enc, wrapper, second_order))
+    8.75
+
+    ``x`` and ``F`` are quantized with the wrapper's scale and must stay
+    within the scheme's ``bound`` (see :func:`compute_quadratic`).
+
 PyTorch is optional — functions accept both :class:`numpy.ndarray` and
 ``torch.Tensor`` inputs.
 
@@ -47,6 +92,21 @@ server, :func:`combine_partial_decryptions` at the combiner -- whose
 :class:`ThresholdPartial` serialises like :class:`EncryptedGradient`
 (binary ciphertexts and partial decryptions, the scheme's default format, as
 base64).
+
+**Other multi-party MCFE in one process** (capability ``ml_servers``): the
+wrapper runs the servers of ``mcfe/ddh_threshold``, ``mcfe/lwe_threshold``
+and ``mcfe/fh_multi_ipe_pairing_threshold`` inside
+:func:`aggregate_gradients` (``servers=`` as above; their partial
+decryptions stay in the process), and derives the functional key of
+``mcfe/ddh_decentralized``, ``mcfe/lwe_decentralized``,
+``mcfe/ring_lwe_decentralized``, ``mcfe/paillier_decentralized`` and
+``mcfe/fh_multi_ipe_pairing_decentralized`` as their clients (every enrolled
+client's key share, combined by the decryptor), in :func:`aggregate_gradients`
+and :func:`prepare_aggregation`. One process then holds every party's secrets
+(the master key, every client's keys and masks, every server's key share), so
+this shows the protocol's results and costs, not its threshold or
+decentralization guarantee: for experiments. The capability is experimental
+(also for the reviewed schemes among them; :mod:`pyfe4ai.core.stability`).
 
 **Policy-gated aggregation** (``mcfe/kp_ab_pairing``):
     The clients encrypt for a set of attributes, the key is for a policy, and
@@ -129,19 +189,61 @@ isolate that client's gradient: the adapter refuses to aggregate the first
 round with the second round's weights, but the key of a
 :class:`PreparedAggregation` for the second round, handed to the decryptor,
 opens the first round too, and the two values differ by that client's
-gradient times the change in its weight.
+gradient times the change in its weight. For ``mcfe/fh_multi_ipe_pairing``
+and ``mcfe/fh_multi_ipe_pairing_decentralized`` the decryption does not
+depend on the label, so the ciphertexts of one round would aggregate under a
+fresh label with other weights: the wrapper keeps, by a digest of each
+client's encrypted gradient, the label of the first call that issued a key
+for it, and :func:`aggregate_gradients` refuses another (``ValueError``); a
+call refused before its key is issued records nothing. The record grows by
+one entry per client and aggregated round. That is a guard against accidents
+within one wrapper and its copies, not a trust boundary: the wrapper holds
+every secret, and a gradient changed in any byte, cut or rearranged, or
+aggregated through another wrapper, is a new one to it.
 
+
+**Encrypted inference of small models with circuit FE**
+(``bcfe/gc_ristretto255``, experimental): the key is the model. A
+:class:`CircuitModel` (a logistic regression, a linear classifier, or a
+network with one hidden ReLU layer and a decision or an argmax) is a public
+circuit; the model owner gets the key of its weights from an authority
+(:func:`issue_model_key`, :func:`request_model_key`), the data owner encrypts
+its features to the signed slot list with the authority's key pinned
+(:func:`encrypt_model_input`), and the model owner decrypts the predicted
+class and nothing else about the features (:func:`predict`). The parties are
+separate, not the single trust domain below; the limits (sizes of about a
+megabyte per slot for a logistic regression, keys before data, honest
+encryptor, no function privacy) and why this is not for federated
+aggregation are in :mod:`pyfe4ai.ml.circuit_inference`.
 
 The functions and classes are defined in the submodules ``wrapper``,
-``serialization``, ``gradients``, ``threshold`` and ``inference``, and
-imported from here; :mod:`pyfe4ai.ml.quantization` holds the float /
+``serialization``, ``gradients``, ``threshold``, ``inference``, ``vertical``
+and ``circuit_inference``, and imported from here; :mod:`pyfe4ai.ml.quantization` holds the float /
 integer conversion.
 """
 
+from pyfe4ai.ml.circuit_inference import (
+    CircuitModel,
+    EncryptedModelInput,
+    ModelInputEncryptor,
+    encrypt_model_input,
+    issue_model_key,
+    predict,
+    request_model_key,
+)
 from pyfe4ai.ml.gradients import aggregate_gradients, encrypt_gradient, precompute_gradient, prepare_aggregation
-from pyfe4ai.ml.inference import compute_linear, encrypt_features
-from pyfe4ai.ml.serialization import EncryptedFeatures, EncryptedGradient
+from pyfe4ai.ml.inference import (
+    MultiAuthorityInference,
+    compute_linear,
+    compute_linear_batch,
+    compute_quadratic,
+    compute_quadratic_batch,
+    encrypt_features,
+    encrypt_features_batch,
+)
+from pyfe4ai.ml.serialization import EncryptedFeatureSlice, EncryptedFeatures, EncryptedGradient
 from pyfe4ai.ml.threshold import ThresholdPartial, combine_partial_decryptions, partial_decrypt_gradients
+from pyfe4ai.ml.vertical import compute_linear_vertical, encrypt_features_vertical
 from pyfe4ai.ml.wrapper import FESchemeWrapper, PreparedAggregation, ndarray_to_tensor, tensor_to_ndarray
 
 __all__ = [
@@ -158,6 +260,21 @@ __all__ = [
     "combine_partial_decryptions",
     "encrypt_features",
     "compute_linear",
+    "encrypt_features_batch",
+    "compute_linear_batch",
+    "compute_quadratic",
+    "compute_quadratic_batch",
+    "MultiAuthorityInference",
+    "EncryptedFeatureSlice",
+    "encrypt_features_vertical",
+    "compute_linear_vertical",
     "tensor_to_ndarray",
     "ndarray_to_tensor",
+    "CircuitModel",
+    "EncryptedModelInput",
+    "ModelInputEncryptor",
+    "issue_model_key",
+    "request_model_key",
+    "encrypt_model_input",
+    "predict",
 ]

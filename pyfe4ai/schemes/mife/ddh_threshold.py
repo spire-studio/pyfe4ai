@@ -20,6 +20,11 @@ threshold layer of :mod:`pyfe4ai.schemes.mcfe.ddh_threshold`:
 
 Fewer than ``t`` servers learn nothing about the key, and a set of partial
 decryptions reveals no more than the MIFE key holder learns (the sum).
+The argument for the threshold layer is the standard simulation of partial
+decryptions from the combined value and the corrupted shares (static
+corruption of fewer than ``t`` servers, honest-but-curious); there is no
+proof of correctness or robustness, and the theorem of TAPFed (Thm. 1) is
+about another construction.
 Versions <= 0.2.0 used an own IPFE replicated over ``eta`` rows and did not
 bind key shares to their weights.
 """
@@ -54,6 +59,7 @@ from pyfe4ai.core.formats.dl import MIFEDDHParameters
 from pyfe4ai.core.formats.threshold import TMIFEDDHKeyShare
 from pyfe4ai.core.formats.threshold import TMIFEDDHPartial
 from pyfe4ai.core.exceptions import FEKeyError, FESchemeError, FEValidationError, warn_at_caller
+from pyfe4ai.core.exceptions import warn_deprecated
 from pyfe4ai.core.ids import as_id, check_id_list, is_id
 from pyfe4ai._validation import int_vector
 from pyfe4ai._validation import scale_to_int
@@ -87,7 +93,9 @@ class ThresholdMIFEDDHKeyGenerator(MIFEDDHKeyGenerator):
 
     @property
     def lambd(self) -> int:
-        """Alias of ``sec_param`` (name used by versions <= 0.2.0)."""
+        """Alias of ``sec_param`` (name used by versions <= 0.2.0). Deprecated since 1.0.0: it issues
+        :class:`~pyfe4ai.core.exceptions.FEDeprecationWarning` and goes in 2.0; use ``sec_param``."""
+        warn_deprecated("ThresholdMIFEDDHKeyGenerator.lambd", "1.0.0", "sec_param")
         return self.sec_param
 
     def setup(self) -> None:
@@ -153,6 +161,26 @@ class ThresholdMIFEDDH(MIFEDDH):
     def encrypt(self, pt: list) -> dict:
         """Encrypt ``eta`` values, quantised with ``10^precision``."""
         return super().encrypt(self._quantise(pt))
+
+    def decrypt(self, dct_ct: dict, dk: dict, fusion_weight: dict):
+        """Decrypt with a whole functional key, as :meth:`MIFEDDH.decrypt
+        <pyfe4ai.schemes.mife.ddh.MIFEDDH.decrypt>` does.
+
+        A threshold deployment holds no whole key: each server holds a key
+        share, and a result needs :meth:`share_decrypt` on ``t`` servers and
+        :meth:`combine_decrypt`. A key share given here is refused, rather
+        than read as a whole key (which gave ``None``, versions <= 0.5.0).
+
+        Raises:
+            FEKeyError: If *dk* is a key share (it names a server: ``sid``,
+                ``lst_sid``), or is missing.
+        """
+        if isinstance(dk, dict) and ("sid" in TMIFEDDHKeyShare(dk) or "lst_sid" in TMIFEDDHKeyShare(dk)):
+            raise FEKeyError(
+                "decrypt needs a whole functional key, and this is the key share of server {!r}: a threshold key "
+                "decrypts with share_decrypt on t servers and combine_decrypt".format(dk.get("sid"))
+            )
+        return super().decrypt(dct_ct, dk, fusion_weight)
 
     def share_decrypt(
         self, dict_ct: dict, credentials: dict, dk: dict, lst_sid_enrolled: list

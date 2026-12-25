@@ -7,17 +7,23 @@ cargo (``tools/build_rust.py``) when a Rust toolchain is on the ``PATH``. The
 extension is optional: if it does not build, the package installs without it,
 the schemes run their Python implementation, and pairing-based schemes need
 a charm-crypto group (BLS12-381 comes only from the extension). Set
-``PYFE4AI_NO_NATIVE=1`` to skip it. In a source checkout::
+``PYFE4AI_NO_NATIVE=1`` to skip it. ``PYFE4AI_ABI3=1`` builds it for the
+stable ABI instead of this interpreter (``_rust_native.abi3.so``, one library
+for CPython 3.10 and later, and a ``cp310-abi3`` wheel). In a source
+checkout::
 
-    python tools/build_rust.py
+    python tools/build_rust.py [--abi3]
 """
 
 import os
+import re
 import subprocess
 import sys
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 class BuildRust(build_ext):
@@ -25,9 +31,10 @@ class BuildRust(build_ext):
 
     def build_extension(self, ext) -> None:
         dest = os.path.abspath(self.get_ext_fullpath(ext.name))
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "build_rust.py")
+        script = os.path.join(_HERE, "tools", "build_rust.py")
+        cmd = [sys.executable, script, "--dest", dest, "--abi3" if ext.py_limited_api else "--no-abi3"]
         try:
-            subprocess.run([sys.executable, script, "--dest", dest], check=True)
+            subprocess.run(cmd, check=True)
         except (OSError, subprocess.CalledProcessError) as exc:
             self.warn("{} not built ({}); the package uses its Python implementation".format(ext.name, exc))
 
@@ -38,12 +45,28 @@ class BuildRust(build_ext):
         self.inplace = inplace
         if built:
             super().copy_extensions_to_source()
+            # a version-specific library left in the tree (of any Python version) would be loaded
+            # instead of the abi3 one
+            if any(ext.py_limited_api for ext in self.extensions):
+                package = os.path.join(_HERE, "pyfe4ai")
+                for name in os.listdir(package):
+                    if re.match(r"_rust_native\.(cpython-[^.]+|cp3\d+-[^.]+)\.(so|pyd)$", name):
+                        os.remove(os.path.join(package, name))
+
+
+def _abi3() -> bool:
+    """``PYFE4AI_ABI3`` set, and neither empty nor ``0`` (as ``tools/build_rust.py`` reads it)."""
+    return os.environ.get("PYFE4AI_ABI3", "") not in ("", "0")
 
 
 def _extensions() -> list:
     if os.environ.get("PYFE4AI_NO_NATIVE"):
         return []
-    return [Extension("pyfe4ai._rust_native", sources=[], optional=True)]
+    return [Extension("pyfe4ai._rust_native", sources=[], optional=True, py_limited_api=_abi3())]
 
 
-setup(ext_modules=_extensions(), cmdclass={"build_ext": BuildRust})
+_EXTENSIONS = _extensions()
+# a stable-ABI extension makes a cp310-abi3 wheel (one for every CPython from 3.10 on)
+_OPTIONS = {"bdist_wheel": {"py_limited_api": "cp310"}} if any(e.py_limited_api for e in _EXTENSIONS) else {}
+
+setup(ext_modules=_EXTENSIONS, cmdclass={"build_ext": BuildRust}, options=_OPTIONS)

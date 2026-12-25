@@ -53,7 +53,7 @@ draws a binary ``r``) -- enters the proof as LWE with noise ``D_{Z,sigma}``.
 Under ``standard`` it is sampled exactly (``gaussian_sampler = "facct"``; an
 explicit ``"rounded"`` is refused, a ``gaussian_sampler()`` block ignored):
 the double-precision rounded sampler is far from ``D_{Z,sigma}`` over the
-``m eta`` samples of a key (crypto review, October 2026). Under ``toy`` it
+``m eta`` samples of a key (measured in October 2026). Under ``toy`` it
 follows the config's ``gaussian_sampler``, else the library-wide choice. The
 public parameters record the sampler used.
 """

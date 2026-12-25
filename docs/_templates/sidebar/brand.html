@@ -1,0 +1,8 @@
+{#- The wordmark with the version under it, in place of furo's logo over the title. -#}
+<a class="sidebar-brand" href="{{ pathto(master_doc) }}" aria-label="{{ project }} documentation, start page">
+  <span class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="{{ pathto('_static/' + theme_light_logo, 1) }}" alt="PyFE4AI"/>
+    <img class="sidebar-logo only-dark" src="{{ pathto('_static/' + theme_dark_logo, 1) }}" alt="PyFE4AI"/>
+  </span>
+  <span class="sidebar-brand-text">Documentation, version {{ release }}</span>
+</a>

@@ -20,10 +20,10 @@ from pyfe4ai.core.exceptions import FEValidationError
 from pyfe4ai.policy.attributes import clip
 from pyfe4ai.primitives.pairing import bls12_381
 from pyfe4ai.primitives.pairing.bls12_381 import MAX_DLOG_BOUND
-from pyfe4ai.primitives.pairing.pairing_backend import G1, G2, PairingGroup
+from pyfe4ai.primitives.pairing.pairing_backend import G1, G2, GT, PairingGroup
 from pyfe4ai.primitives.pairing.pairing_backend import check_asymmetric, deserialize_many, serialize_many
 
-_GROUP_NAMES = {G1: "G1", G2: "G2"}
+_GROUP_NAMES = {G1: "G1", G2: "G2", GT: "GT"}
 
 # a decimal string of these objects (bound_x, bound_y, the entries of y) has at most 16 digits, so it stands for
 # an integer below 10**16, a little above 2**48; the pattern refuses a longer string before int() reads it

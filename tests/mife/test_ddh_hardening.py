@@ -1,4 +1,4 @@
-"""Regressions from the review of MIFE-DDH (ACFGU18 Fig. 4 + ABDP15)."""
+"""Regressions found while checking MIFE-DDH against ACFGU18 Fig. 4 + ABDP15."""
 
 import gmpy2 as gp
 import pytest

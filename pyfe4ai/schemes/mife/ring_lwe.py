@@ -33,6 +33,13 @@ messages of norm ``3X``: ACFGU18 Fig. 4 needs an IPFE for the class
 ``F_{m,3X,Y}`` (footnote 12; the hybrids of Lemma 3 encrypt
 ``x^j - x^1 + x'^1``), while ``p`` stays sized for ``X``. Versions <= 0.3.0
 used ``X``, which meets that condition only for nine or more clients.
+Since 1.0 ``sigma1`` is also multiplied by the packing factor of
+:func:`ring_lwe_parameters`, so that the proof covers ciphertexts of up to
+``ring_n`` vectors per slot; versions 0.5.0 and earlier derived the widths
+for one vector per ciphertext (their records whose factor exceeds 1 are
+regenerated, and their public parameters of the ``standard`` profile, or of
+none, encrypt one vector per ciphertext only). An RNS modulus has two factors, or
+three or more where two below ``2^62`` cannot hold ``q``.
 Deviation: all slots share ``a`` (secrets and pads are independent per
 slot). A decryption needs ciphertexts of every slot named in
 the key.
@@ -52,6 +59,7 @@ from pyfe4ai.core.base import IPFEAbsKeyGenerator
 from pyfe4ai.core.base import ParameterCacheMixin
 from pyfe4ai.primitives.lattice.lwe_utils import decode_scaled
 from pyfe4ai.core.profiles import STANDARD
+from pyfe4ai.primitives.lattice.ring_lwe_utils import bmms21_packing_factor
 from pyfe4ai.primitives.lattice.ring_lwe_utils import bmms21_selective_parameters
 from pyfe4ai.core.formats.ring_lwe import MIFERingLWEEncryptionKey
 from pyfe4ai.core.formats.ring_lwe import MIFERingLWEFunctionalKey
@@ -69,13 +77,16 @@ from pyfe4ai.primitives.lattice.ring_lwe_utils import poly_mul
 from pyfe4ai.primitives.lattice.ring_lwe_utils import poly_neg
 from pyfe4ai.primitives.lattice.ring_lwe_utils import resolve_ring_n
 from pyfe4ai.primitives.lattice.ring_lwe_utils import RingNTT
+from pyfe4ai.primitives.lattice.ring_lwe_utils import RNS_NATIVE_FACTORS
 from pyfe4ai import backend
 from pyfe4ai.backend.interface import ReferenceKey
 from pyfe4ai.core.constants import CryptoCONST
 from pyfe4ai.primitives.sampling import discrete_gaussian_matrix, scheme_sampler
-from pyfe4ai.core.exceptions import FEKeyError, FESchemeError, FEValidationError
+from pyfe4ai.core.exceptions import FEKeyError, FESchemeError, FEValidationError, warn_at_caller
 from pyfe4ai.core.versions import record_matches
+from pyfe4ai.core.versions import MIFE_RING_LWE_PACKED_RECORD
 from pyfe4ai.core.versions import RING_LWE_RECORD
+from pyfe4ai.schemes.sife.ring_lwe import check_packing_covered
 from pyfe4ai.core.ids import issued_id
 from pyfe4ai.primitives.sampling import rand_uniform_vector
 from pyfe4ai._validation import int_vector
@@ -84,10 +95,54 @@ from pyfe4ai.primitives.lattice.ring_lwe_utils import seeded_polynomial
 logger = logging.getLogger(__name__)
 
 
+def ring_lwe_parameters(sec_param: int, n: int, eta: int, bound_x, bound_y, ring_n: int,
+                        ring_modulus: str = "prime", *, packed: bool = True) -> dict:
+    """The parameters of MIFE Ring-LWE for *n* slots and *ring_n*: BMMS21
+    Sec. 4.2 (:func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_selective_parameters`)
+    for dimension ``n eta``, decoding bound ``X`` and widths for messages of
+    norm ``3X`` (ACFGU18 Fig. 4, see the module docstring), with ``sigma1``
+    times the packing factor
+    :func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_packing_factor`
+    (``clients = n``): ``sqrt(max(1, D* / n))`` for a prime ``q`` and
+    ``sqrt(max(1, F(D*) / n))`` for an RNS one, ``D* = min(eta - 1,
+    ring_n)``. An RNS ``q`` that two factors below ``2^62`` cannot hold gets
+    three or more.
+
+    The IPFE of a slot needs ``sigma1 >= sqrt(2) 2 (3X) sqrt(eta) b sigma'``
+    for ciphertexts of up to ``ring_n`` vectors, with ``b = sqrt(D*)``
+    (differences chosen modulo the prime ``q``) or ``b = sqrt(F(D*))`` (an
+    integer basis of their lattice, for any ``q``); the derivation for
+    ``n eta`` already holds ``sqrt(n eta)``, hence the division by ``n``.
+
+    ``packed=False`` gives the derivation of the MCFE family, unchanged since
+    0.4.0: no packing factor and two RNS factors at most (their security does
+    not use this condition; see :mod:`pyfe4ai.schemes.mcfe.ring_lwe`).
+    """
+    factor = bmms21_packing_factor(eta, ring_n, ring_modulus=ring_modulus, clients=n) if packed else 1.0
+    return bmms21_selective_parameters(
+        sec_param, n * eta, bound_x, bound_y, ring_n,
+        security_bound_x=3 * bound_x if factor == 1.0 else float(3 * bound_x) * factor,
+        ring_modulus=ring_modulus, rns_extend=packed,
+    )
+
+
+def _derived_parameters(pp: dict) -> dict:
+    """:func:`ring_lwe_parameters` of MIFE public parameters *pp*."""
+    return ring_lwe_parameters(
+        pp["sec_param"], int(pp["n"]), int(pp["eta"]), gp.mpz(pp["bound_x"]), gp.mpz(pp["bound_y"]),
+        int(pp["ring_n"]), "rns" if pp.get("q_factors") is not None else "prime",
+    )
+
+
 class MIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
     """Key generator for Ring-LWE-based multi-input inner-product FE."""
 
     _scheme_type = CryptoCONST.TYPE_MIFE_RING_LWE
+    #: Whether the parameters are those of :func:`ring_lwe_parameters` (packing factor, RNS moduli of three or
+    #: more factors where two cannot hold ``q``); ``False`` in the MCFE subclasses, which keep the derivation of
+    #: earlier versions (``packed=False``).
+    _packed_derivation = True
+
     def __init__(self, config: dict, **kwargs) -> None:
         """Initialise the MIFE Ring-LWE key generator.
 
@@ -100,7 +155,8 @@ class MIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
                 ``"auto"`` for the smallest dimension meeting the 128-bit
                 table, the ``standard`` profile's choice); ``ring_modulus``:
                 ``"prime"`` (default) or ``"rns"``, ``q`` the product of two
-                NTT primes (opt-in; see :doc:`/rns_modulus_review`).
+                NTT primes, or of three or more where two below ``2^62``
+                cannot hold it (opt-in; see :doc:`/rns_modulus`).
         """
         super().__init__(config, **kwargs)
         self.eta = config.get("eta", CryptoCONST.MIFE_ETA)
@@ -115,15 +171,32 @@ class MIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         self._load_parameters()
         if self.security_profile == STANDARD:
             check_ring_lwe(self.ring_n, self.q, self._params_for(self.ring_n)[1])
+        if self._packed_derivation and self.q_factors is not None and len(self.q_factors) > RNS_NATIVE_FACTORS:
+            message = (
+                "ring_modulus='rns': q ({} bits) has {} factors, more than the native ring's {}; the kernels run "
+                "on the Python path (the prime modulus is native below 2^253)".format(
+                    int(self.q).bit_length(), len(self.q_factors), RNS_NATIVE_FACTORS)
+            )
+            logger.warning(message)
+            warn_at_caller(message)
 
     def _bmms21(self, ring_n: int) -> dict:
         """BMMS21 Sec. 4.2 parameters for *ring_n*: dimension ``n eta``,
         decoding bound ``X``, widths for messages of norm ``3X`` (ACFGU18
-        Fig. 4, see the module docstring)."""
-        return bmms21_selective_parameters(
-            self.sec_param, self.n * self.eta, self.bound_x, self.bound_y, ring_n,
-            security_bound_x=3 * self.bound_x, ring_modulus=self.ring_modulus,
+        Fig. 4, see the module docstring), times the packing factor of
+        :func:`ring_lwe_parameters` (recomputed for every candidate of
+        ``ring_n="auto"``)."""
+        return ring_lwe_parameters(
+            self.sec_param, self.n, self.eta, self.bound_x, self.bound_y, ring_n, self.ring_modulus,
+            packed=self._packed_derivation,
         )
+
+    def _record_construction(self, ring_n: int) -> str:
+        """The ``construction`` of a parameter record for *ring_n* (:mod:`pyfe4ai.core.versions`)."""
+        if self._packed_derivation and bmms21_packing_factor(
+                self.eta, ring_n, ring_modulus=self.ring_modulus, clients=self.n) != 1.0:
+            return MIFE_RING_LWE_PACKED_RECORD
+        return RING_LWE_RECORD
 
     def _bmms21_tuple(self, ring_n: int) -> tuple:
         """``(p, q, sigma1, sigma2, sigma3)`` of :meth:`_bmms21`."""
@@ -169,7 +242,8 @@ class MIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         from it (``q`` as :meth:`_modulus_for` gives it); only the seed of ``a``
         is random."""
         if not record_matches(param, {
-            "construction": RING_LWE_RECORD, "sec_param": self.sec_param, "eta": self.eta, "n": self.n,
+            "construction": self._record_construction(self.ring_n), "sec_param": self.sec_param, "eta": self.eta,
+            "n": self.n,
             "bound_x": gp.digits(self.bound_x), "bound_y": gp.digits(self.bound_y), "ring_n": self.ring_n,
             "ring_modulus": self.ring_modulus,
         }):
@@ -195,7 +269,7 @@ class MIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         self.a_seed = secrets.token_hex(32)
         self.A = seeded_polynomial(self.a_seed, self.q, self.ring_n)
         record = RingLWERecord.new(
-            construction=RING_LWE_RECORD,
+            construction=self._record_construction(self.ring_n),
             sec_param=self.sec_param,
             eta=self.eta,
             n=self.n,
@@ -530,8 +604,17 @@ class MIFERingLWE(IPFEAbsCrypto):
         Returns:
             Dict with ``ct0`` (one polynomial per row), ``ct1`` and ``k``
             (number of used coefficients).
+
+        Raises:
+            FEKeyError: For several vectors (``k > 1``) under public
+                parameters of the ``standard`` profile (or of none) whose
+                ``sigma1`` was derived for one vector per ciphertext (versions
+                0.5.0 and earlier; see
+                :func:`~pyfe4ai.schemes.sife.ring_lwe.check_packing_covered`).
         """
         rows = self._check_plaintext(matrix_pt)
+        if len(rows[0]) > 1:
+            check_packing_covered(self, self.pp, _derived_parameters)
         return self._encrypt_rows(self._padded_rows(rows), len(rows[0]))
 
     def decrypt(self, dct_ct: dict, dk: dict, fusion_weight: dict):

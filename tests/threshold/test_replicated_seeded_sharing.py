@@ -419,7 +419,7 @@ def test_seeded_sharing_has_its_own_parameter_records_and_small_key_shares():
     assert max(sizes["replicated-seeded"][:2]) < 1500
 
 
-# ------------------------------------------- October 2026 review of the seeded sharing
+# ------------------------------------------- the seeded sharing: transport, checks and attacks
 
 def _as_json(obj):
     return json.loads(json.dumps(obj))

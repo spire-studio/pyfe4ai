@@ -79,10 +79,13 @@ class SchemeStatus:
     ``status``
         ``"reviewed"``: the implementation was checked against the cited
         construction and no security defect is known. ``"experimental"``:
-        implemented and checked here, but the construction or its security
-        argument is our own rather than a published one; no defect is known.
-        ``"unreviewed"``: not yet
-        checked against its paper; no defect is known, but none was looked for
+        implemented and checked here, but either not covered by a published
+        security argument as it stands (the construction, a step of the
+        argument or the parameters are the project's own, the published
+        argument does not cover the construction as printed, or the paper is
+        a preprint), or published and proved with new code that was checked
+        only within the project. ``"unreviewed"``: not yet checked against
+        its paper; no defect is known, but none was looked for
         systematically either. ``"known-insecure"``: a concrete privacy defect is
         known (see ``issue``); the scheme computes correct results but must only
         be used for functionality or performance experiments: its key
@@ -132,7 +135,8 @@ KINDS = {
     DCR: "decisional composite residuosity (Paillier)",
     LWE: "dense LWE without a public matrix (the ABMPSW20 MCFE family)",
     LWE_ABDP15: "LWE with a seeded public matrix (the ABDP15 IPFE)",
-    LWE_MATRIX: "LWE with a public matrix, ALS16",
+    LWE_MATRIX: "LWE with a public matrix, ALS16 (its identity-based forms, ACGU20 Sec. 4 and CT26 Sec. 5, and "
+    "its key-policy attribute-based form, PD21 Sec. 4)",
     RING_LWE: "Ring-LWE",
     PAIRING: "asymmetric pairings",
 }
@@ -145,6 +149,7 @@ ML_SERVERS = "ml_servers"
 BINARY_CT = "binary_ct"
 RNS = "rns"
 ACCESS_CONTROL = "access_control"
+DISTRIBUTED_KEYGEN = "distributed_keygen"
 #: The capabilities a scheme may have, with what they mean. ``labels``,
 #: ``threshold``, ``decentralized`` and ``pairing`` follow from the id and the
 #: kind; the others are declared per scheme.
@@ -155,14 +160,39 @@ CAPABILITIES = {
     DECENTRALIZED: "the clients derive shares of each functional key, which the decryptor combines "
     "(derive_function_decryption_key_share, combine_function_decryption_key_share)",
     PAIRING_GROUP: "runs over a pairing group (pairing_group_param; BLS12-381 by default)",
-    ML_SERVERS: "the ML adapter runs the decryption servers in-process (pyfe4ai.ml: aggregate_gradients, "
-    "prepare_aggregation)",
+    ML_SERVERS: "the ML adapter runs the parties of the multi-party protocol in-process, one process holding every "
+    "party's secrets: the decryption servers of a threshold MCFE, the clients' key derivation of a decentralized one "
+    "(pyfe4ai.ml: aggregate_gradients, prepare_aggregation); experimental, for experiments only: without the threshold "
+    "or decentralization guarantee",
     BINARY_CT: "binary ciphertexts (crypto option ct_format='binary', or the public parameters' format)",
     RNS: "an RNS modulus, a product of NTT primes (key generator option ring_modulus='rns')",
     ACCESS_CONTROL: "the ciphertext or the key carries an access policy or an attribute set (from "
     "pyfe4ai.policy); decryption succeeds only if the attributes satisfy the policy, within the security "
     "proof of the scheme (see its note)",
+    DISTRIBUTED_KEYGEN: "functional keys are issued jointly by key servers, none of which holds the master key after "
+    "setup: t of s for sife/cp_ab_pairing (pyfe4ai.schemes.sife.cp_ab_pairing_keyissue), 2 tau + 1 of s for "
+    "sife/kp_ab_pairing_adaptive (pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue); Dealer, KeyServer, "
+    "KeyCombiner; experimental",
 }
+IDENTITY = "identity"
+CAPABILITIES[IDENTITY] = (
+    "identity-based: ciphertexts are made for an identity (a str) from the public parameters alone, and a functional "
+    "key, issued for an identity, decrypts only the ciphertexts of that identity (encrypt(x, identity=...), "
+    "credentials identity); the key generator holds every identity's keys (key escrow)"
+)
+BOUNDED_KEYS = "bounded_keys"
+CAPABILITIES[BOUNDED_KEYS] = (
+    "the key generator is stateful: every distinct function issued gets a slot of its own, up to max_keys slots in "
+    "all; a ciphertext is encrypted to the slots that exist when it is made, so a key decrypts only ciphertexts made "
+    "after its slot"
+)
+
+BOUNDED_COLLUSION = "bounded_collusion"
+CAPABILITIES[BOUNDED_COLLUSION] = (
+    "the key generator is stateless and issues any number of keys; security holds for a coalition of at most q keys "
+    "(option q), as in GVW12, per coalition (one chosen independently of the key sets of other keys); a coalition of "
+    "more keys may recover the data"
+)
 
 _REFUSED_TMIFE_LWE = (
     "read at the width sigma / (1 + 4 X sqrt(eta)) of its security "
@@ -177,6 +207,25 @@ _REFUSED_ALS16 = (
     "public matrix has 1 to 2*10^10 entries and every ciphertext m = 4 n log2 q = 2.9 to 4.5*10^6 "
     "coordinates of 219 to 258 bits (80 to 145 MB); use sife/fullysec_ring_lwe for adaptive "
     "security, or the Ring-LWE scheme of the same family"
+)
+_REFUSED_IB_LWE = (
+    "toy only: at a 128-bit dimension (lwe_n = 2176 to 3328 for eta = 10 to 1000, X = Y = 16 to 255; "
+    "ib_lwe_params.ib_lwe_standard_point) the trapdoor block G - Abar R of the public key, which no seed can "
+    "replace, has 4.2 to 18 GB, every ciphertext 3.8 to 11 MB and every functional key 1 to 3.3 MB; "
+    "use the identity directory of pyfe4ai.ac (one sife/fullysec_ring_lwe instance per identity)"
+)
+_REFUSED_IB_UNBOUNDED_LWE = (
+    "toy only: with noise flooding at 2^-128 the LWE problem of its proof (q / chi of about 2^357) needs a "
+    "dimension beyond the estimator table (n > 6144; ib_unbounded_lwe_params.ib_unbounded_lwe_standard_point), "
+    "where the trapdoor blocks of the public key would hold more than 1.2 TB and a ciphertext more than 0.3 GB "
+    "per coordinate; it also has no security proof (see docs/security.rst); use the identity directory of "
+    "pyfe4ai.ac"
+)
+_REFUSED_KP_AB_LWE = (
+    "toy only: with noise flooding at 2^-128 the LWE problem of its proof needs lwe_n of 5952 to 6144, the end "
+    "of the estimator table, at depth 0 with small bounds, and a dimension beyond the table (n > 6144) with larger "
+    "bounds and from depth 1 (kp_ab_lwe_params.kp_ab_lwe_standard_point); the trapdoor block of the public key would hold more than "
+    "200 GB and a ciphertext more than 60 MB per label of the universe; use sife/kp_ab_pairing"
 )
 _REFUSED_DMCFE_PAILLIER = (
     "its key shares would be combined under a DCR modulus "
@@ -195,6 +244,22 @@ _WORDS = {
     "paillier": "Paillier", "damgard": "Damgard", "quad": "Quad", "sgp": "SGP", "miqfe": "MIQFE",
     "cp": "CP", "kp": "KP", "ab": "AB", "per": "Per", "client": "Client",
 }
+# ACGU20 Sec. 3.2: the adaptively secure ciphertext-policy scheme
+_WORDS["adaptive"] = "Adaptive"
+# 1.1: the lattice identity-based IPFE
+_WORDS["ib"] = "IB"
+_WORDS["unbounded"] = "Unbounded"
+# 0.6: the bounded-key family (circuit FE with a cap on the keys issued) and the word of its variant
+FAMILIES["bcfe"] = "BCFE"
+_WORDS["gc"] = "GC"
+# 1.x: the multi-authority attribute-based IPFE
+_WORDS["ma"] = "MA"
+_WORDS["uipfe"] = "UIPFE"
+_WORDS["mlkem"] = "MLKEM"
+# the stateless bounded-collusion variants of the family (GVW12 Sec. 5; "adaptive" is above)
+_WORDS["gvw12"] = "GVW12"
+# the pairing identity-based IPFE of ET25 Sec. 5, proved in the random-oracle model
+_WORDS["rom"] = "ROM"
 _MODIFIERS = ("threshold", "decentralized")
 
 
@@ -328,8 +393,13 @@ _FH_IPE_NOTE = (
     "pairing (default BLS12-381); keys carry a random id, never a digest of y"
 )
 _FIG14_NOTE = (
-    "MCFE2 = ABMPSW20 Fig. 3 (DCR); the zero-sum MCFE2 keys (pairwise masks) "
-    "are sampled in-process"
+    "MCFE2 = ABMPSW20 (HAL) Fig. 3 (DCR); the zero-sum MCFE2 keys (pairwise masks) "
+    "are sampled in-process; static corruption only (the model of Thm. 38 of the HAL "
+    "version of ABMPSW20)"
+)
+#: ACFGU18 Thm. 3 composes a many-AD-IND IPFE; with a selectively secure one in the slots.
+_SEL_ANALOGUE = (
+    "so the guarantee is the selective analogue of ACFGU18 Thm. 3 (which assumes a many-AD-IND IPFE; the paper does not state this analogue)"
 )
 
 _R255_NOTE = (
@@ -377,7 +447,9 @@ SCHEMES: tuple[Scheme, ...] = (
         "sife/ring_lwe", RING_LWE, REVIEWED, ADAPTED, "BMMS21 Sec. 4 (selective) + Remark 1 batching",
         note="signed messages and weights (p = 2lXY + 2, centred decoding); widths "
         "from the Sec. 4.2 constraints (the paper's Table 1 misses its smoothing "
-        "conditions); one ciphertext packs up to ring_n vectors; single NTT prime q; "
+        "conditions); one ciphertext packs up to ring_n vectors, covered by sigma1 times sqrt(min(eta - 1, "
+        "ring_n)) for eta >= 3 (unchanged for eta <= 2; this project's derivation of the packed case, Remark 1 "
+        "gives none); single NTT prime q; "
         "ring_n defaults to the toy value 32",
     ),
     _scheme(
@@ -395,6 +467,40 @@ SCHEMES: tuple[Scheme, ...] = (
         "recipe with m = 4 n log2 q (ALS16 Theorem 2); D_{Z,sigma} realised as a "
         "rounded Gaussian",
         refused=_REFUSED_ALS16,
+    ),
+    _scheme(
+        "sife/ib_lwe", LWE_MATRIX, EXPERIMENTAL, ADAPTED, "ACGU20 Sec. 4 (Fig. 11): GPV IBE + ALS (WFL19)",
+        note="identity-based IPFE from LWE, AD-IND in the random-oracle model (ACGU20 Thm. 4.10, loss Q^2), toy "
+        "parameters only; MP12 computational trapdoor, Klein gadget sampling and convolution perturbation "
+        "(pyfe4ai.primitives.lattice.trapdoor) with a constant-time arbitrary-centre sampler; Z_id derived from "
+        "a PRF key of the master key, so every key of an identity uses the same Z_id; widths and min-entropy by "
+        "the project's own estimate (ib_lwe_params); identity in the ciphertext unless "
+        "anonymous=True",
+        refused=_REFUSED_IB_LWE,
+    ),
+    _scheme(
+        "sife/ib_unbounded_lwe", LWE_MATRIX, EXPERIMENTAL, ADAPTED,
+        "CT26 Sec. 5 (Pi_3, strict): identity-based unbounded IPFE, preprint",
+        note="identity-based IPFE from LWE for vectors of any length up to max_length, standard model, no security "
+        "proof (the published security argument does not cover the construction as printed; the authors were "
+        "notified on 2026-12-21); explicit constants for the O(.) and lambda^omega(1) of "
+        "the paper, MP12 computational trapdoors padded to the leftover-hash bound, the Lemma A.4 width for the "
+        "inner ALS layer (ib_unbounded_lwe_params); identities hashed to 256 bits; the coins of the keys derived "
+        "from a PRF key of the master key; toy parameters only; ciphertexts name their identity",
+        refused=_REFUSED_IB_UNBOUNDED_LWE,
+    ),
+    _scheme(
+        "sife/kp_ab_lwe", LWE_MATRIX, EXPERIMENTAL, ADAPTED,
+        "PD21 Sec. 4 (BGG+14 + ALS): key-policy attribute-based IPFE, LATINCRYPT 2021",
+        note="key-policy attribute-based IPFE from LWE; the published security argument (PD21 Thm. 6) does not "
+        "cover the construction as printed (the authors were notified on 2026-12-21); "
+        "by the project's own argument co-selective for one policy that accepts the challenge labels and any "
+        "number of its keys, keys of two or more such policies outside it; MP12 computational trapdoor with "
+        "uniform padding columns for the leftover-hash steps; "
+        "monotone formulas of pyfe4ai.policy compiled to and/or circuits of depth <= max_depth over a fixed "
+        "universe; R_f derived from a PRF key and B_f; noise widths in kp_ab_lwe_params; toy parameters only; "
+        "ciphertexts carry their labels",
+        refused=_REFUSED_KP_AB_LWE, capabilities=(ACCESS_CONTROL,),
     ),
     _scheme(
         "sife/ddh_dynamic", DL, REVIEWED, ADAPTED, "ABDP15 Construction 1, variable length",
@@ -419,7 +525,7 @@ SCHEMES: tuple[Scheme, ...] = (
         note="selective (SEL-SIM, one challenge ciphertext); ciphertexts malleable, not authenticated; "
         "a = (1, a2) for the paper's (a, 1); rows of attributes outside the policy are omitted; a repeated "
         "attribute takes copies (max_copies); the Decode of App. B.2 with its sign corrected",
-        capabilities=(ACCESS_CONTROL,),
+        capabilities=(ACCESS_CONTROL, DISTRIBUTED_KEYGEN),
     ),
     _scheme(
         "sife/kp_ab_pairing", PAIRING, REVIEWED, FAITHFUL, "NPP22 Sec. 4 Fig. 1 (selective version)",
@@ -428,21 +534,85 @@ SCHEMES: tuple[Scheme, ...] = (
         "[y]_2 is computed by the decryptor, not sent in the key",
         capabilities=(ACCESS_CONTROL,),
     ),
+    _scheme(
+        "sife/cp_ab_pairing_adaptive", PAIRING, EXPERIMENTAL, ADAPTED,
+        "ACGU20 Sec. 3.2 Fig. 7 + App. C.4 (read-once MSP)",
+        note="adaptive IND (Thm. 3.6: one challenge ciphertext, several by a hybrid; no simulation security); a "
+        "defect of the published construction is known (the details will be published once the authors have been "
+        "notified); ciphertexts "
+        "not authenticated (CPA) and re-randomisable; ciphertexts of 2 + 3 eta (rows + 1) elements of G1 and public parameters "
+        "linear in eta (max_columns + universe slots), so for small eta; rows of attributes outside the policy "
+        "omitted; a repeated attribute takes copies (max_copies); msk kept as the scalars b, W_i b; the discrete log "
+        "of a decryption has a base of its own (eta bound_x bound_y up to 2^36); no threshold key issuance",
+        capabilities=(ACCESS_CONTROL,),
+    ),
+    _scheme(
+        "sife/kp_ab_pairing_adaptive", PAIRING, EXPERIMENTAL, FAITHFUL,
+        "NPP22 Sec. 4 Fig. 1 with the boxed components (adaptive)",
+        note="the version that NPP22 Thm. 7 proves adaptively IND-CPA from SXDH (one challenge ciphertext, several by "
+        "a hybrid); bases of dimension eta + 7 and eta + 3, so ciphertexts, keys and decryption grow with eta per label "
+        "and per row: for small eta; a label on several rows of a policy takes one copy per row (max_copies, default "
+        "1); only the first three rows of each basis "
+        "are drawn, with their joint distribution in a random dual pair; ciphertexts malleable, not authenticated; "
+        "attributes (label, copy) hashed to Z_q; [y]_2 computed by the decryptor; threshold key issuance by 2 tau + 1 "
+        "of s key servers (tau corrupted tolerated, no t-of-s: the key is quadratic in the master key and the "
+        "randomness)",
+        capabilities=(ACCESS_CONTROL, DISTRIBUTED_KEYGEN),
+    ),
+    _scheme(
+        "sife/ma_ab_pairing", PAIRING, EXPERIMENTAL, ADAPTED,
+        "DP23 Sec. 5 (small universe) with the repair of Wan26 App. A.3 (Thm. 4)",
+        note="DP23 as published is broken (Wan26); this is Wang's repair, from a preprint, its proof re-derived "
+        "here, not peer reviewed; static security only (corruption, policy, challenge and every key request fixed "
+        "first), random oracles, asymmetric DBDH; the identity is (gid, u), both inputs of H3, so keys for two u of "
+        "one gid do not combine; the index list is fixed to (1, ..., eta) and H3 takes it too; one attribute per authority, once in a policy; ciphertexts of eta (1 + l d) GT "
+        "elements, not for FL; malleable, not authenticated; BLS12-381 only",
+        capabilities=(ACCESS_CONTROL,),
+    ),
+    _scheme(
+        "sife/ib_pairing", PAIRING, EXPERIMENTAL, ADAPTED,
+        "ET25 Sec. 3 (IND-to-SIM) over ACGU20 Sec. 3.2 Fig. 7 with the encoding of App. C.1",
+        note="identity-based IPFE, AD-SIM for one challenge ciphertext in the standard model from SXDH and a PRF "
+        "(ET25 Thm. 1 over ACGU20 Thm. 3.6, the scheme of ET25 Sec. 1.2 and Table 1, which state an O(Q) loss; with "
+        "identities hashed to Z_p, Adv <= Adv_PRF + Adv_CR(identity map) + Adv_DDH(G1) + 4 Q Adv_DDH(G2) + (Q + 2) / p "
+        "for Q keys); Fig. 7 in "
+        "dimension eta + 1, encrypting (x, 0), keys for (y, <r_id, y>) with r_id from a PRF; the composition needs "
+        "App. C.1 to meet Def. 3.5 over all of Z_p with w0 revealed (checked here; the papers do not state it); "
+        "identities mapped to Z_p by SHAKE-256; ciphertexts of 2 + 3 (eta + 1) elements of G1 and public parameters "
+        "linear in eta; the discrete log of a decryption has a base of its own (eta bound_x bound_y up to 2^36); "
+        "malleable, not authenticated, naming their identity (not anonymous); key escrow",
+        capabilities=(IDENTITY,),
+    ),
+    _scheme(
+        "sife/ib_pairing_rom", PAIRING, EXPERIMENTAL, ADAPTED, "ET25 Sec. 5 (Pi_DBDH) in a type-3 group",
+        note="identity-based IPFE, AD-SIM for one challenge ciphertext in the random-oracle model, tight (ET25 Thm. 3: "
+        "Adv <= Adv_PRF + Adv_DBDH, up to negligible terms); moved from the paper's symmetric group to BLS12-381 with "
+        "H(id), h2 and the keys in G1 and g2^s, h1 in G2, which needs DBDH-a12 (given g1, g2, g1^a, g2^a, g1^b, g2^c, "
+        "e(g1, g2)^(abc) is pseudorandom; our assumption, implied by DBDH with every exponent in both groups); one RFC 9380 "
+        "hash_to_curve per coordinate of H(id) (coordinates with known relations would leak x without a key); keys "
+        "deterministic per identity and y (r_id from a PRF); ciphertexts of one G2 and eta + 1 GT elements, "
+        "malleable, not authenticated, naming their identity (not anonymous); key escrow; BLS12-381 only",
+        capabilities=(IDENTITY,),
+    ),
     # --- multi-input --------------------------------------------------------
     _scheme(
         "mife/ddh", DL, REVIEWED, ADAPTED, "ACFGU18 Fig. 4 + ABDP15 (DDH)",
         note="ACFGU18 instantiates Fig. 4 with ALS16; here the selectively secure "
-        "ABDP15 IPFE in every slot",
+        "ABDP15 IPFE in every slot, so the guarantee is the selective analogue of "
+        "ACFGU18 Thm. 3 (which assumes a many-AD-IND IPFE; the paper does not state "
+        "this analogue)",
     ),
     _scheme(
         "mife/ddh_ristretto255", EC, UNREVIEWED, UNKNOWN, "ACFGU18 Fig. 4 + ABDP15 (DDH) in ristretto255",
-        note=_R255_NOTE.format(""),
+        note=_R255_NOTE.format("") + "; the ABDP15 IPFE of every slot is selectively secure, " + _SEL_ANALOGUE,
         group="ristretto255", instance_of="ddh",
     ),
     _scheme(
         "mife/lwe", LWE_ABDP15, REVIEWED, ADAPTED, "ACFGU18 Fig. 4 + ABDP15 (LWE)",
         note="ACFGU18 instantiates Fig. 4 with ALS16; here the selectively secure "
-        "ABDP15 IPFE (same two-step decryption; full-version proof, see sife/lwe), with "
+        "ABDP15 IPFE (same two-step decryption; full-version proof, see sife/lwe), so the "
+        "guarantee is the selective analogue of ACFGU18 Thm. 3 (which assumes a many-AD-IND "
+        "IPFE; the paper does not state this analogue), with "
         "parameters for dimension n * eta (footnote 14); the slot challenges of the "
         "ACFGU18 reduction differ by up to 4X, so standard reads the 128-bit table at "
         "sigma / (1 + 4X sqrt(eta)); slots share A, expanded from a public seed (SHAKE-128); "
@@ -460,7 +630,9 @@ SCHEMES: tuple[Scheme, ...] = (
     _scheme(
         "mife/ring_lwe", RING_LWE, REVIEWED, ADAPTED, "BMMS21 Sec. 6 MIFE-compiler (ACFGU18)",
         note="slots share a; parameters sized for dimension n * eta, with the Sec. 4.2 "
-        "widths for bound 3X (ACFGU18 Fig. 4, footnote 12)",
+        "widths for bound 3X (ACFGU18 Fig. 4, footnote 12) and sigma1 times a packing factor for "
+        "ciphertexts of up to ring_n vectors; the IPFE of every slot (BMMS21 "
+        "Sec. 4) is selectively secure, " + _SEL_ANALOGUE,
         capabilities=(BINARY_CT, RNS,),
     ),
     _scheme(
@@ -483,9 +655,19 @@ SCHEMES: tuple[Scheme, ...] = (
         "decryption does not need y",
     ),
     _scheme(
+        "mife/ab_uipfe_pairing", PAIRING, EXPERIMENTAL, FAITHFUL,
+        "DMPT25 App. A.1.1 (weak MI-AB-UIPFE) over Sec. 5.1 with the slotted IPFE of LL20 App. A Constr. 52; k = 1",
+        note="no labels: a key holder combines any ciphertexts of a slot (not for FL: it reads the change of a "
+        "client's input between rounds); Thm. 10 (security against legitimate keys, a proof sketch); the published "
+        "security argument does not cover the construction as printed (the details will be published once the "
+        "authors have been notified); App. A.2 (any keys) not implemented; no ndarray helpers",
+        capabilities=(ACCESS_CONTROL,),
+    ),
+    _scheme(
         "mife/ddh_threshold", DL, REVIEWED, ADAPTED, "ACFGU18 Fig. 4 + ABDP15 + Shamir (TAPFed setting)",
         note="the functional key (d_i, z) is Shamir-shared mod q; any t servers "
-        "interpolate in the exponent (threshold-ElGamal style), as mcfe/ddh_threshold",
+        "interpolate in the exponent (threshold-ElGamal style), as mcfe/ddh_threshold; the "
+        "ABDP15 IPFE of every slot is selectively secure, " + _SEL_ANALOGUE + "; the threshold layer rests on the standard simulation of partial decryptions (static corruption of fewer than t servers, honest-but-curious) and has no proof of correctness or robustness; the theorem of TAPFed (Thm. 1) is about another construction",
     ),
     _scheme(
         "mife/lwe_threshold", LWE_ABDP15, EXPERIMENTAL, AD_HOC, "MIFE-LWE + replicated / Shamir sharing + smudging",
@@ -501,6 +683,18 @@ SCHEMES: tuple[Scheme, ...] = (
         "table, 5888 to 6144, for a few small bounds and more for most others)",
         refused=_REFUSED_TMIFE_LWE,
     ),
+    _scheme(
+        "mife/cp_ab_pairing", PAIRING, EXPERIMENTAL, ADAPTED,
+        "ACGU20 Sec. 6 Fig. 13 over Sec. 3.1 Fig. 1 + App. B.2 (sife/cp_ab_pairing)",
+        note="selective IND (Thm. 6.3 with the SEL-SIM of Thm. 3.2; the paper writes out the adaptive proof only, and "
+        "Sec. 3.2 lacks the fixed decryption base and the Add that the transformation needs), only when every honest "
+        "slot of a key has a ciphertext; one policy per slot, "
+        "fixed at setup; KeyGen refuses attributes that fail a slot's policy (Fig. 13); private-key encryption per "
+        "slot (the pad u_j); no labels: a key opens every combination of its slots' ciphertexts, so ciphertexts of "
+        "different rounds mix and the difference of a client's inputs leaks -- not for federated aggregation "
+        "(the ML adapter refuses MIFE for it); slots share g1, g2; ciphertexts malleable, not authenticated",
+        capabilities=(ACCESS_CONTROL,),
+    ),
     # --- multi-client -------------------------------------------------------
     _scheme(
         "mcfe/ddh", DL, REVIEWED, FAITHFUL, "CDGPP18",
@@ -511,16 +705,16 @@ SCHEMES: tuple[Scheme, ...] = (
         group="ristretto255", instance_of="ddh",
     ),
     _scheme(
-        "mcfe/lwe", LWE, REVIEWED, ADAPTED, "ABMPSW20 Fig. 4, selective parameters",
+        "mcfe/lwe", LWE, REVIEWED, ADAPTED, "ABMPSW20 (HAL) Fig. 4, selective parameters",
         note="signed messages and weights (K = 2nXY + 1, centred decoding); "
         "t <- D_{Z,sigma_t} exactly (FACCT) by default, rounded selectable under toy",
     ),
     _scheme(
-        "mcfe/paillier", DCR, REVIEWED, FAITHFUL, "ABMPSW20 Fig. 3",
+        "mcfe/paillier", DCR, REVIEWED, FAITHFUL, "ABMPSW20 (HAL) Fig. 3",
         note="D_{Z,sigma} realised as a high-precision rounded Gaussian",
     ),
     _scheme(
-        "mcfe/damgard", DL, REVIEWED, FAITHFUL, "ABMPSW20 Fig. 2 (D_k-MDDH)",
+        "mcfe/damgard", DL, REVIEWED, FAITHFUL, "ABMPSW20 (HAL) Fig. 2 (D_k-MDDH)",
         note="k = mddh_k (default 1, where it equals CDGPP18)",
         module="mcfe.damgard_ddh",
     ),
@@ -528,11 +722,11 @@ SCHEMES: tuple[Scheme, ...] = (
         "mcfe/ring_lwe", RING_LWE, REVIEWED, ADAPTED, "BMMS21 Sec. 6 MCFE-compiler (identity-based)",
         note="functional keys are bound to a label; ndarray values are packed into "
         "one ciphertext per chunk, each chunk with its own label pad; parameters as "
-        "mife/ring_lwe (widths for bound 3X)",
+        "mife/ring_lwe (widths for bound 3X) without its packing factor",
         capabilities=(BINARY_CT, RNS,),
     ),
     _scheme(
-        "mcfe/fullysec_lwe", LWE, REVIEWED, ADAPTED, "ABMPSW20 Fig. 4, adaptive parameters",
+        "mcfe/fullysec_lwe", LWE, REVIEWED, ADAPTED, "ABMPSW20 (HAL) Fig. 4, adaptive parameters",
         note="signed messages and weights (K = 2nXY + 1, centred decoding); "
         "t <- D_{Z,sigma_t} exactly (FACCT) by default, rounded selectable under toy; m0 grows with n log2(2X + 1)",
     ),
@@ -545,37 +739,46 @@ SCHEMES: tuple[Scheme, ...] = (
         note="FH-MCFE layer as published; the key exponents Shamir-shared in the "
         "exponent ([e^(k)]_2, [z^(k)]_T), partial decryptions in G_T and labelled, "
         "client-tagged ciphertexts are our own; " + _FH_IPE_NOTE,
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
         "mcfe/fh_multi_ipe_pairing_decentralized", PAIRING, REVIEWED, ADAPTED, "NPS24 Fig. 1 (selective FH-DMCFE)",
         note="explicit tag-f, each client's key depends on (tag-f, y_i) only and is "
         "derived deterministically; one key per client and tag-f (enforced per client "
         "object); " + _FH_IPE_NOTE,
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
         "mcfe/ddh_threshold", DL, REVIEWED, ADAPTED, "CDGPP18 + Shamir (TAPFed setting)",
         note="the aggregated key is Shamir-shared; any t servers interpolate in the "
-        "exponent (threshold-ElGamal style)",
+        "exponent (threshold-ElGamal style); the threshold layer rests on the standard simulation of partial decryptions (static corruption of fewer than t servers, honest-but-curious) and has no proof of correctness or robustness; the theorem of TAPFed (Thm. 1) is about another construction",
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
-        "mcfe/ddh_decentralized", DL, EXPERIMENTAL, AD_HOC, "ABMPSW20 Fig. 14 (MCFE1 = CDGPP18) + carry mask",
+        "mcfe/ddh_decentralized", DL, EXPERIMENTAL, AD_HOC, "ABMPSW20 (HAL) Fig. 14 (MCFE1 = CDGPP18) + carry mask",
         note="Fig. 14 is stated for MCFEs without a discrete log in decryption; "
         "contributions are reduced mod q and masked by q rho_i (rho_i from a per-client "
         "key and H(y)) so that the carry of their sum stays hidden -- our own argument; "
         + _FIG14_NOTE,
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
-        "mcfe/lwe_threshold", LWE, EXPERIMENTAL, AD_HOC, "ABMPSW20 Fig. 4 + replicated / Shamir sharing + flooding",
+        "mcfe/lwe_threshold", LWE, EXPERIMENTAL, AD_HOC, "ABMPSW20 (HAL) Fig. 4 + replicated / Shamir sharing + flooding",
         note="MCFE layer as published; the threshold layer (replicated key sharing "
         "for t < s, Shamir for t = s) and its LWE-based flooding argument are our "
         "own (see the module docstring)"
         "; the opt-in sharing='replicated-seeded' expands all key pieces but one from "
         "secret 256-bit seeds and hides the key shares only computationally (SHAKE-256 "
         "keyed by the seeds as a PRF); full replicated sharing stays the default for t < s",
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
-        "mcfe/lwe_decentralized", LWE, REVIEWED, ADAPTED, "ABMPSW20 Fig. 14 (MCFE1 = Fig. 4)",
-        note=_FIG14_NOTE,
+        "mcfe/lwe_decentralized", LWE, EXPERIMENTAL, AD_HOC, "ABMPSW20 (HAL) Fig. 14 (MCFE1 = Fig. 4) + carry mask",
+        note="selective parameters, as mcfe/lwe; the uniform part s of each contribution is reduced mod q and "
+        "masked by q rho_i (rho_i from a per-client key and H(y)) so that the carry of its integer sum stays "
+        "hidden, the short part t is sent over Z -- our own argument (the shares then tell no more than the "
+        "functional key mod q of mcfe/lwe, up to the PRF of the mask keys and 2^-stat_param); " + _FIG14_NOTE,
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
         "mcfe/ring_lwe_threshold", RING_LWE, EXPERIMENTAL, AD_HOC, "BMMS21 identity-based MCFE + replicated / Shamir sharing + smudging",
@@ -593,29 +796,51 @@ SCHEMES: tuple[Scheme, ...] = (
         "mcfe/ring_lwe_decentralized", RING_LWE, REVIEWED, ADAPTED, "BMMS21 Sec. 6 identity-based DMCFE (ABKW19 + GDSum)",
         note="GDSum realised as pairwise PRF zero-sum masks (its full specification "
         "is only in the ePrint version); pairwise secrets sampled in-process",
-        capabilities=(BINARY_CT, RNS,),
+        capabilities=(ML_SERVERS, BINARY_CT, RNS,),
     ),
     _scheme(
-        "mcfe/paillier_decentralized", DCR, REVIEWED, ADAPTED, "ABMPSW20 Fig. 14 (MCFE1 = Fig. 3)",
+        "mcfe/paillier_decentralized", DCR, REVIEWED, ADAPTED, "ABMPSW20 (HAL) Fig. 14 (MCFE1 = Fig. 3)",
         note=_FIG14_NOTE,
         refused=_REFUSED_DMCFE_PAILLIER,
+        capabilities=(ML_SERVERS,),
     ),
     _scheme(
         "mcfe/kp_ab_pairing", PAIRING, KNOWN_INSECURE, FAITHFUL, "NPP22 Sec. 5.2 Fig. 3",
         note="random oracle (tags hash to G1); one attribute set per tag, shared by all clients; one ciphertext "
         "per client and tag; every client must encrypt, no all-or-nothing layer (Remark 10); ciphertexts not "
         "authenticated; a key covers every tag; kept for functionality and performance experiments",
-        issue="a privacy defect of the published construction is known; the details will be published once the "
-        "authors have been notified",
+        issue="a privacy defect of the published construction is known; the authors were notified on 2026-12-21",
         capabilities=(ACCESS_CONTROL,),
     ),
     _scheme(
         "mcfe/kp_ab_pairing_per_client", PAIRING, KNOWN_INSECURE, ADAPTED, "NPP22 Sec. 5.4",
         note="each client has its own attribute set and the tag alone is hashed; a fifth dimension of H_i; the msk "
         "also holds h*_{i,5}, which the paper's list omits; kept for functionality and performance experiments",
-        issue="privacy defects of the published construction are known; the details will be published once the "
-        "authors have been notified",
+        issue="privacy defects of the published construction are known; the authors were notified on 2026-12-21",
         capabilities=(ACCESS_CONTROL,),
+    ),
+    _scheme(
+        "mcfe/ab_uipfe_pairing", PAIRING, EXPERIMENTAL, FAITHFUL,
+        "DMPT25 Sec. 6.1 (over Sec. 5.1, Sec. 4.1) with the slotted IPFE of LL20 App. A Constr. 52; k = mbar = 1",
+        note="selective IND (Thm. 8), standard model (SXDH and a PRF); the published security argument does not "
+        "cover the construction as printed (the details will be published once the authors have been notified); "
+        "per-client attribute sets, each must satisfy the policy; every client must encrypt (the masks sum to zero "
+        "over all clients); one ciphertext per client and label (a client's crypto object refuses a second); a "
+        "key covers every label; ciphertexts not authenticated; 41 G1 per coordinate and 15 per attribute, 41 G2 "
+        "per weighted index and 15 per policy row and client",
+        capabilities=(ACCESS_CONTROL,),
+    ),
+    _scheme(
+        "mcfe/uipfe_pairing_decentralized", PAIRING, EXPERIMENTAL, FAITHFUL,
+        "DMPT25 Sec. 7.1 (DD-UIPFE) over Sec. 4.1, LL20 App. A Constr. 52, the AoNE of CDSGPP20 Sec. 5.2 and a DH NIKE; "
+        "k = m = 1",
+        note="dynamic decentralized: no functional-key authority, but the setup that makes every party's keys is a "
+        "trusted dealer; user sets chosen per key and per ciphertext among the parties registered at setup (no join "
+        "after setup); the published security argument does not cover the construction as printed (the details "
+        "will be published once the authors have been notified); checked within the project with every ciphertext "
+        "before any key (keys first not covered); random oracles (hash of the key mask to G2, of the AoNE to G1); "
+        "one ciphertext per party and (U, L); AoNE shares checked as BLS signatures on their tags, payloads "
+        "malleable; 20 G1 per coordinate, 20 G2 per weighted index",
     ),
     # --- quadratic ----------------------------------------------------------
     _scheme(
@@ -634,6 +859,53 @@ SCHEMES: tuple[Scheme, ...] = (
         note="cross-user terms only (Def. 2.9); per-user encryption keys made of master "
         "ciphertexts; building blocks TAO20 FH-IPFE, Fig. 9 and Fig. 1 as in the paper; "
         "PRF = HMAC-SHA512; pos-security (every user contributes); k = mddh_k >= 2",
+    ),
+    # --- bounded keys (0.6) ---------------------------------------------------
+    _scheme(
+        "bcfe/gc_ristretto255", EC, EXPERIMENTAL, ADAPTED,
+        "SS10 §3.3 (one single-key instance per issued function) + ZRE15 half-gates",
+        note="total issuance bounded by max_keys (one slot per issued function), not the collusion bound of "
+        "GVW12 / AV19; keys decrypt only ciphertexts made after their slot existed; IND security (not SIM), "
+        "classical only (ristretto255 hashed-ElGamal labels); the key holder learns w (the slot list does not "
+        "show it to encryptors); data bits hardwired into the garbling by default (data_wires = \"labels\" gives SS10's "
+        "input labels); unselected slot public keys hashed to the group (h'), so no unselected secret key exists; "
+        "half-gates with a per-(ciphertext, slot) instance salt; honest encryptor assumed; our own security "
+        "argument, not externally reviewed",
+        capabilities=(BOUNDED_KEYS,),
+    ),
+    _scheme(
+        "bcfe/gc_mlkem", EC, EXPERIMENTAL, ADAPTED,
+        "SS10 §3.3 + ZRE15 half-gates, labels under hashed ElGamal (ristretto255) and ML-KEM-768 (FIPS 203)",
+        note="bcfe/gc_ristretto255 with a hybrid label KEM: every position holds a ristretto255 point and an "
+        "ML-KEM-768 key, the label mask a random oracle of both shared secrets, so labels stay hidden if either "
+        "strong DH or ML-KEM-768 holds (hybrid, not proved post-quantum: the argument is in the classical random "
+        "oracle model and 128-bit labels and slot secrets cap a quantum search at about 2^64 steps; the slot list "
+        "signature stays Ed25519); unselected ML-KEM keys hashed to a uniform t (h'); 1216-byte entries and 1104-byte "
+        "label ciphertexts per position; otherwise as bcfe/gc_ristretto255; our own security argument, not externally "
+        "reviewed",
+        capabilities=(BOUNDED_KEYS,),
+    ),
+    _scheme(
+        "bcfe/gvw12_ristretto255", EC, EXPERIMENTAL, ADAPTED,
+        "GVW12 Sec. 5 (bounded collusions from single-key FE) over SS10 Sec. 3.3 single-key instances + ZRE15 "
+        "half-gates",
+        note="stateless authority, any number of keys, coalitions of at most q keys; (q, many)-NA-SIM: keys before "
+        "the ciphertexts (later keys decrypt older ciphertexts, with no claim for them); circuits of data degree at "
+        "most 16 only (GVW12 Sec. 5; Sec. 6 not implemented), evaluated on shares in GF(2^k); our parameter bounds "
+        "replace Lemma B.1; deterministic keys (PRF on w); sizes grow steeply with q (N instances); classical only; the "
+        "key holder learns w; honest encryptor assumed; reviewed internally, not externally",
+        capabilities=(BOUNDED_COLLUSION,),
+    ),
+    _scheme(
+        "bcfe/gvw12_ristretto255_adaptive", EC, EXPERIMENTAL, ADAPTED,
+        "GVW12 Sec. 5 over GVW12 Sec. 4.3 single-key instances (Sec. 4.1 non-committing bit encryption) + ZRE15 "
+        "half-gates",
+        note="stateless authority, any number of keys, coalitions of at most q keys; (q, one)-AD-SIM and (q, many)-"
+        "AD-IND: keys before or after the ciphertexts; the whole randomized encoding under non-committing bit "
+        "encryption (2 hashed-ElGamal bit ciphertexts per table bit, 512 per key bit); circuits of data degree at "
+        "most 16 only; very large (millions of scalar multiplications per ciphertext for toy circuits); classical "
+        "only; the key holder learns w; honest encryptor assumed; reviewed internally, not externally",
+        capabilities=(BOUNDED_COLLUSION,),
     ),
 )
 

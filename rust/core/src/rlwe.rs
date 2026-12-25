@@ -66,7 +66,7 @@ fn encrypt_chunk_with<W: Word>(
     let (mut r, mut rh, mut t) = (vec![W::ZERO; n], vec![W::ZERO; n], vec![W::ZERO; n]);
     draw(false, &mut smp);
     for i in 0..n {
-        r[i] = m.reduce_i128(smp[i] as i128);
+        r[i] = m.reduce_i64(smp[i]);
     }
     ring.forward(&r, &mut rh);
     for row in 0..key.eta {
@@ -76,14 +76,14 @@ fn encrypt_chunk_with<W: Word>(
         draw(true, &mut smp);
         let wr = &w[row * n..(row + 1) * n];
         for i in 0..n {
-            out[i] = m.add(m.add(out[i], m.reduce_i128(smp[i] as i128)), m.mul(wr[i], key.delta_m));
+            out[i] = m.add(m.add(out[i], m.reduce_i64(smp[i])), m.mul(wr[i], key.delta_m));
         }
     }
     ring.pw_mul(&mut t, &key.a_hat, &rh);
     ring.inverse(&t, ct1);
     draw(false, &mut smp);
     for i in 0..n {
-        ct1[i] = m.add(ct1[i], m.reduce_i128(smp[i] as i128));
+        ct1[i] = m.add(ct1[i], m.reduce_i64(smp[i]));
     }
     for v in smp.iter_mut() {
         unsafe { std::ptr::write_volatile(v, 0) };
@@ -286,7 +286,7 @@ where
         pad_row(ring, u, materials.map(|m| m[j]), key.hash_mode, &mut w);
         let k0 = j * n;
         for i in 0..n.min(x.len() - k0) {
-            w[i] = ring.m.add(w[i], ring.m.reduce_i128(x[k0 + i] as i128));
+            w[i] = ring.m.add(w[i], ring.m.reduce_i64(x[k0 + i]));
         }
         w
     };
@@ -664,7 +664,7 @@ where
             let c1 = &data[2 * n * jj + n..2 * n * (jj + 1)];
             let k0 = j * n;
             for i in 0..n.min(x.len() - k0) {
-                c0[i] = ring.m.add(c0[i], ring.m.mul(ring.m.reduce_i128(x[k0 + i] as i128), key.delta_m));
+                c0[i] = ring.m.add(c0[i], ring.m.mul(ring.m.reduce_i64(x[k0 + i]), key.delta_m));
             }
             emit(j, &c0, c1);
             for v in c0.iter_mut() {

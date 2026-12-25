@@ -122,7 +122,7 @@ def test_other_policies(wrapper, policy, attributes):
     np.testing.assert_allclose(total, weighted(grads), atol=1e-9)
 
 
-def test_attribute_sets_written_differently_agree(wrapper):         # Review Focus 1, through the adapter
+def test_attribute_sets_written_differently_agree(wrapper):
     grads = gradients()
     spellings = {"c0": {"region:EU", "purpose:research"},
                  "c1": ["region:EU", "purpose:research", "region:EU"],
@@ -264,7 +264,7 @@ def test_a_precomputation_is_refused_for_a_scheme_without_an_offline_phase(wrapp
 
 
 # ---------------------------------------------------------------------------
-# one ciphertext of a client under a label (Review Focus 5)
+# one ciphertext of a client under a label
 
 
 def test_one_label_once(wrapper):
@@ -310,7 +310,7 @@ def test_differing_attributes_are_refused_first(wrapper, monkeypatch):
     assert LABEL not in wrapper._aggregated
 
 
-def test_allow_partial_is_refused(wrapper, monkeypatch):    # Review Focus 2
+def test_allow_partial_is_refused(wrapper, monkeypatch):
     encrypted = encrypt_all(wrapper, gradients())
     no_key(wrapper, monkeypatch)
     with pytest.raises(ValueError, match="allow_partial.*mcfe/kp_ab_pairing.*every enrolled client"):
@@ -319,7 +319,7 @@ def test_allow_partial_is_refused(wrapper, monkeypatch):    # Review Focus 2
         prepare_aggregation(wrapper, WEIGHTS, shape=SHAPE, label=LABEL, policy=POLICY, allow_partial=True)
 
 
-def test_missing_client_is_refused(wrapper, monkeypatch):   # Review Focus 2
+def test_missing_client_is_refused(wrapper, monkeypatch):
     grads = gradients()
     encrypted = encrypt_all(wrapper, grads)
     without = {nid: encrypted[nid] for nid in ("c0", "c1")}

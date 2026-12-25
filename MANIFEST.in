@@ -1,5 +1,6 @@
 include README.md
 include LICENSE
+include NOTICE-THIRD-PARTY
 include CITATION.cff
 include pyfe4ai/py.typed
 # the whole test suite (setuptools alone picks only tests/test*.py)
@@ -8,6 +9,7 @@ recursive-exclude * __pycache__
 recursive-exclude * *.pyc
 include CHANGELOG.md
 include tools/build_rust.py
+include tools/third_party_licenses.py
 recursive-include rust *.rs *.toml *.lock
 prune rust/core/target
 prune rust/native/target

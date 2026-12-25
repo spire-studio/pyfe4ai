@@ -21,10 +21,18 @@ client secret ``u'_i``):
 * Decrypt:  ``MIFE.Dec`` with ``z''``.
 
 Functional keys are bound to a label (identity-based MCFE): a key for
-``(y, l)`` only decrypts ciphertexts produced under ``l``. Each client must
-encrypt at most once per label. The ndarray helpers pack values into the
-``ring_n`` coefficients of one ciphertext per chunk; chunk ``c`` of label
-``l`` uses ``H(u'_i, (l, c))``, and a key for ``n_chunks`` chunks carries one
+``(y, l)`` only decrypts ciphertexts produced under ``l``. Security assumes
+two conditions that the scheme classes do not check: each client encrypts
+at most once per label, and, for every label under which keys are derived,
+every client with a nonzero weight in a key has encrypted under that label
+(else two keys of the label that give a silent client the same weight give
+the other clients' partial inner product; see the security documentation,
+"Every client of a key encrypts"). The ML adapter's default policy enforces
+both. The parameters are those of the MIFE without its packing factor
+(``_packed_derivation = False``), which this layer's security does not need.
+The ndarray helpers pack values into the ``ring_n`` coefficients of one
+ciphertext per chunk; chunk ``c`` of label ``l`` uses ``H(u'_i, (l, c))``,
+and a key for ``n_chunks`` chunks carries one
 ``z''`` per chunk. ``H`` is SHAKE-256 over the client secret and the encoded
 label (:func:`~pyfe4ai.primitives.hashing.hash_to_zq_vector`), mapped to
 ``Z_q`` as the key generator's ``label_hash`` says (a public parameter;
@@ -119,6 +127,16 @@ class MCFERingLWEKeyGenerator(MIFERingLWEKeyGenerator):
     """Key generator for BMMS21 identity-based MCFE over Ring-LWE."""
 
     _scheme_type = CryptoCONST.TYPE_MCFE_RING_LWE
+    #: The parameters of earlier versions, without the MIFE's packing factor
+    #: (:func:`~pyfe4ai.schemes.mife.ring_lwe.ring_lwe_parameters` with
+    #: ``packed=False``). With at most one ciphertext per client and label,
+    #: and every client with a nonzero weight in a key having encrypted under
+    #: the key's label, the label pads (random oracle) make the encrypted
+    #: values uniform and the keys reveal only what the inner products
+    #: determine: the security argument of the MCFE layer does not use the
+    #: IPFE's condition on ``sigma1``, packed or not. The threshold and
+    #: decentralized variants take these parameters too.
+    _packed_derivation = False
 
     def __init__(self, config: dict, **kwargs) -> None:
         """As :class:`~pyfe4ai.schemes.mife.ring_lwe.MIFERingLWEKeyGenerator`,

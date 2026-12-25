@@ -32,7 +32,7 @@ Security profiles
      - ``sife/ddh``, ``sife/damgard``, ``sife/ddh_dynamic``, ``mife/ddh``, ``mife/damgard``, ``mife/ddh_threshold``, ``mcfe/ddh``, ``mcfe/damgard``, ``mcfe/ddh_threshold``, ``mcfe/ddh_decentralized``
      - ``sec_param`` >= ``3072``; ``modulus_length`` >= ``3072``; ``stat_param`` >= ``128``
    * - ec
-     - ``sife/ddh_ristretto255``, ``mife/ddh_ristretto255``, ``mcfe/ddh_ristretto255``
+     - ``sife/ddh_ristretto255``, ``mife/ddh_ristretto255``, ``mcfe/ddh_ristretto255``, ``bcfe/gc_ristretto255``, ``bcfe/gc_mlkem``, ``bcfe/gvw12_ristretto255``, ``bcfe/gvw12_ristretto255_adaptive``
      - nothing to set
    * - lwe
      - ``mcfe/lwe``, ``mcfe/fullysec_lwe``, ``mcfe/lwe_threshold``, ``mcfe/lwe_decentralized``
@@ -41,10 +41,10 @@ Security profiles
      - ``sife/lwe``, ``mife/lwe``
      - ``stat_param`` >= ``128``; ``lwe_n = 'auto'``
    * - lwe_matrix
-     - ``sife/fullysec_lwe``, ``mife/fullysec_lwe``
+     - ``sife/fullysec_lwe``, ``sife/ib_lwe``, ``sife/ib_unbounded_lwe``, ``sife/kp_ab_lwe``, ``mife/fullysec_lwe``
      - refused
    * - pairing
-     - ``sife/fh_ipe_pairing``, ``sife/part_fh_ipe_pairing``, ``sife/cp_ab_pairing``, ``sife/kp_ab_pairing``, ``mife/fh_ipe_pairing``, ``mife/fh_multi_ipe_pairing``, ``mcfe/fh_multi_ipe_pairing``, ``mcfe/fh_multi_ipe_pairing_threshold``, ``mcfe/fh_multi_ipe_pairing_decentralized``, ``quadratic/quad``, ``quadratic/sgp``, ``quadratic/miqfe``
+     - ``sife/fh_ipe_pairing``, ``sife/part_fh_ipe_pairing``, ``sife/cp_ab_pairing``, ``sife/kp_ab_pairing``, ``sife/cp_ab_pairing_adaptive``, ``sife/kp_ab_pairing_adaptive``, ``sife/ma_ab_pairing``, ``sife/ib_pairing``, ``sife/ib_pairing_rom``, ``mife/fh_ipe_pairing``, ``mife/fh_multi_ipe_pairing``, ``mife/ab_uipfe_pairing``, ``mife/cp_ab_pairing``, ``mcfe/fh_multi_ipe_pairing``, ``mcfe/fh_multi_ipe_pairing_threshold``, ``mcfe/fh_multi_ipe_pairing_decentralized``, ``mcfe/ab_uipfe_pairing``, ``mcfe/uipfe_pairing_decentralized``, ``quadratic/quad``, ``quadratic/sgp``, ``quadratic/miqfe``
      - ``pairing_group_param = 'BLS12-381'`` only, with a ``FESecurityWarning``
    * - ring_lwe
      - ``sife/ring_lwe``, ``sife/fullysec_ring_lwe``, ``mife/ring_lwe``, ``mcfe/ring_lwe``, ``mcfe/ring_lwe_threshold``, ``mcfe/ring_lwe_decentralized``
@@ -53,10 +53,13 @@ Security profiles
 Refused under ``standard`` (``FEValidationError``):
 
 * ``sife/fullysec_lwe``, ``mife/fullysec_lwe``: at a 128-bit dimension (lwe_n = 3328 to 4352 for X = Y <= 50, eta <= 10) its public matrix has 1 to 2*10^10 entries and every ciphertext m = 4 n log2 q = 2.9 to 4.5*10^6 coordinates of 219 to 258 bits (80 to 145 MB); use sife/fullysec_ring_lwe for adaptive security, or the Ring-LWE scheme of the same family.
+* ``sife/ib_lwe``: toy only: at a 128-bit dimension (lwe_n = 2176 to 3328 for eta = 10 to 1000, X = Y = 16 to 255; ib_lwe_params.ib_lwe_standard_point) the trapdoor block G - Abar R of the public key, which no seed can replace, has 4.2 to 18 GB, every ciphertext 3.8 to 11 MB and every functional key 1 to 3.3 MB; use the identity directory of pyfe4ai.ac (one sife/fullysec_ring_lwe instance per identity).
+* ``sife/ib_unbounded_lwe``: toy only: with noise flooding at 2^-128 the LWE problem of its proof (q / chi of about 2^357) needs a dimension beyond the estimator table (n > 6144; ib_unbounded_lwe_params.ib_unbounded_lwe_standard_point), where the trapdoor blocks of the public key would hold more than 1.2 TB and a ciphertext more than 0.3 GB per coordinate; it also has no security proof (see docs/security.rst); use the identity directory of pyfe4ai.ac.
+* ``sife/kp_ab_lwe``: toy only: with noise flooding at 2^-128 the LWE problem of its proof needs lwe_n of 5952 to 6144, the end of the estimator table, at depth 0 with small bounds, and a dimension beyond the table (n > 6144) with larger bounds and from depth 1 (kp_ab_lwe_params.kp_ab_lwe_standard_point); the trapdoor block of the public key would hold more than 200 GB and a ciphertext more than 60 MB per label of the universe; use sife/kp_ab_pairing.
 * ``mife/lwe_threshold``: read at the width sigma / (1 + 4 X sqrt(eta)) of its security reduction, the LWE of its flooding-enlarged q (stat_param 128) needs a dimension at the very end of the 128-bit table (5888 to 6144, a public matrix of 6.5 to 7.8*10^9 entries) for a few small bounds, e.g. X = Y in {1, 2, 3, 8, 10} at eta = 1, and beyond it for most others (X = Y = 4 to 6, X = Y >= 12, most eta >= 2; about 6500 for X = Y = 50); use mife/ddh_threshold, or mcfe/ring_lwe_threshold with labels.
 * ``mcfe/paillier_decentralized``: its key shares would be combined under a DCR modulus of more than 15000 bits; use mcfe/ddh_decentralized.
-* ``mcfe/kp_ab_pairing``: known to be insecure: a privacy defect of the published construction is known; the details will be published once the authors have been notified.
-* ``mcfe/kp_ab_pairing_per_client``: known to be insecure: privacy defects of the published construction are known; the details will be published once the authors have been notified.
+* ``mcfe/kp_ab_pairing``: known to be insecure: a privacy defect of the published construction is known; the authors were notified on 2026-12-21.
+* ``mcfe/kp_ab_pairing_per_client``: known to be insecure: privacy defects of the published construction are known; the authors were notified on 2026-12-21.
 
 Refused and constrained combinations
 ------------------------------------
@@ -82,8 +85,8 @@ Refused and constrained combinations
    * - ``sife/ring_lwe``, ``sife/fullysec_ring_lwe``
      - ``ring_modulus`` other than ``prime``
      - ``FEValidationError``
-   * - ``mife/ring_lwe``, ``mcfe/ring_lwe``, ``mcfe/ring_lwe_decentralized``
-     - ``ring_modulus = 'rns'`` with a modulus that two NTT primes below 2^62 cannot hold (above about 124 bits; large bounds)
+   * - ``mcfe/ring_lwe``, ``mcfe/ring_lwe_decentralized``
+     - ``ring_modulus = 'rns'`` with a modulus that two NTT primes below 2^62 cannot hold (above about 124 bits; large bounds; ``mife/ring_lwe`` then takes three or more)
      - ``FEValidationError``
    * - ``sife/fullysec_ring_lwe``
      - ``m <= 4``
@@ -151,9 +154,18 @@ Refused and constrained combinations
    * - ``sife/cp_ab_pairing``
      - no ``universe``; ``eta * bound_x * bound_y`` above ``2^48``
      - ``FEConfigError`` (no ``universe``); ``FEValidationError`` (the bound)
+   * - ``sife/cp_ab_pairing_adaptive``
+     - no ``universe``; ``eta * bound_x * bound_y`` above ``2^36`` (the discrete log of each decryption has a base of its own)
+     - ``FEConfigError`` (no ``universe``); ``FEValidationError`` (the bound)
    * - ``sife/kp_ab_pairing``
      - ``eta * bound_x * bound_y`` above ``2^48``
      - ``FEValidationError``
+   * - ``sife/kp_ab_pairing_adaptive``
+     - ``eta * bound_x * bound_y`` above ``2^48``; ``max_copies`` above ``max_rows``
+     - ``FEValidationError``
+   * - ``mife/cp_ab_pairing``
+     - no ``n``, ``universe`` or ``policies``; ``policies`` as a dict that does not name every id of ``lst_nid``; a policy outside the limits; ``n * eta * bound_x * bound_y`` above ``2^48``
+     - ``FEConfigError`` (a missing option); ``FEValidationError`` (the others)
    * - ``mcfe/kp_ab_pairing`` and ``mcfe/kp_ab_pairing_per_client``
      - no ``n``; ``eta`` other than 1; ``n * bound_x * bound_y`` above ``2^48``
      - ``FEConfigError`` (no ``n``); ``FEValidationError`` (the others)
@@ -163,6 +175,15 @@ Refused and constrained combinations
    * - the other pairing and quadratic schemes
      - a discrete-log bound above ``2^48`` (e.g. ``eta bound_x bound_y``, ``n m bound^3``)
      - ``ValueError`` at decryption (quadratic schemes: ``None`` and a warning)
+   * - ``bcfe/gvw12_ristretto255`` and ``bcfe/gvw12_ristretto255_adaptive``
+     - no ``circuit``; a circuit of data degree above 16; ``q``, ``stat_param``, ``max_bytes``, ``max_group_ops`` out of range (``stat_param`` below 128 under ``standard``); public key, ciphertext, key or work above ``max_bytes`` / ``max_group_ops``
+     - ``FEConfigError`` (no ``circuit``); ``FEValidationError`` (the others, with the sizes)
+   * - ``bcfe/gc_ristretto255``
+     - no ``circuit``; a ``circuit`` that is not a ``ParamCircuit``, ``max_keys`` not a positive int, ``keep_issued_keys`` not a bool, an ``issuance_policy`` that is not a formula, or a value of ``data_wires``, ``key_mode``, ``gc_hash``, ``label_bits`` not listed
+     - ``FEConfigError`` (no ``circuit``); ``FEValidationError`` (the others)
+   * - ``bcfe/gc_ristretto255`` (crypto objects)
+     - ``security_profile = 'standard'`` without ``authority_vk``; an unsigned slot list (``bcfe_version`` 1) or one of another key with ``authority_vk``; ``security_profile = 'toy'`` without ``authority_vk``
+     - ``FEConfigError`` at ``encrypt``; ``FEValidationError``; a ``FESecurityWarning`` at ``encrypt``
 
 Options of every key generator
 ------------------------------
@@ -241,7 +262,7 @@ The options of every key generator above, where a scheme changes them, and the s
 ``sife/ddh``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.SIFEDDHConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -289,7 +310,7 @@ Crypto objects also take:
 ``sife/ddh_ristretto255``
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEDDHRistretto255Config`; kind ``ec``.
+:class:`~pyfe4ai.core.config.SIFEDDHRistretto255Config`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -332,7 +353,7 @@ Crypto objects also take:
 ``sife/lwe``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFELWEConfig`; kind ``lwe_abdp15``.
+:class:`~pyfe4ai.core.config.SIFELWEConfig`; kind ``lwe_abdp15``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -400,7 +421,7 @@ Crypto objects also take:
 ``sife/paillier``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEPaillierConfig`; kind ``dcr``.
+:class:`~pyfe4ai.core.config.SIFEPaillierConfig`; kind ``dcr``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -444,7 +465,7 @@ Crypto objects also take:
 ``sife/damgard``
 ~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEDamgardConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.SIFEDamgardConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -483,7 +504,7 @@ Crypto objects also take:
 ``sife/ring_lwe``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFERingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.SIFERingLWEConfig`; kind ``ring_lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -551,7 +572,7 @@ Crypto objects also take:
 ``sife/fullysec_ring_lwe``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEFullySecRingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.SIFEFullySecRingLWEConfig`; kind ``ring_lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -607,7 +628,7 @@ Crypto objects also take:
      - 
      - ``auto`` (the smallest admitting a modulus) or an int >= 5
    * - ndarray_layout
-     - ndarray ciphertexts: one per element, or packed (one per ``ring_n`` elements)
+     - ndarray ciphertexts: one per element, or packed (one per ``ring_n`` elements); **experimental** value: ``packed`` (not covered by the compatibility policy)
      - ``'elementwise'``
      - 
      - ``elementwise``, ``packed``
@@ -629,7 +650,7 @@ Crypto objects also take:
 ``sife/fullysec_lwe``
 ~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEFullySecLWEConfig`; kind ``lwe_matrix``.
+:class:`~pyfe4ai.core.config.SIFEFullySecLWEConfig`; kind ``lwe_matrix``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -665,10 +686,181 @@ Crypto objects also take:
      - 
      - an int >= 2
 
+``sife/ib_lwe``
+~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEIBLWEConfig`; kind ``lwe_matrix``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (``lwe_n`` sets the hardness)
+     - ``128``
+     - 
+     - 
+   * - eta
+     - inputs per client (the length of each inner product)
+     - ``4``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a non-negative int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a non-negative int
+   * - lwe_n
+     - LWE dimension
+     - ``64``
+     - 
+     - an int >= 8
+   * - lwe_sigma
+     - the LWE error width of the security reduction (sizes the ciphertext noise)
+     - ``4``
+     - 
+     - an int >= 1
+
+Crypto objects also take:
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - accepted
+   * - anonymous
+     - leave the identity out of the ciphertexts (anonymous; a key of another identity then decrypts to a meaningless value instead of an error)
+     - ``False``
+     - ``False``, ``True``
+
+``sife/ib_unbounded_lwe``
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEIBUnboundedLWEConfig`; kind ``lwe_matrix``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (``lwe_n`` sets the hardness)
+     - ``128``
+     - 
+     - 
+   * - stat_param
+     - the flooding and leftover-hash slack kappa, in bits (a toy value; 128 gives a modulus of 334 bits at lwe_n = 16 and the other defaults)
+     - ``16``
+     - 
+     - an int >= 8
+   * - eta
+     - inputs per client (the length of each inner product)
+     - ``1``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``8``
+     - 
+     - a non-negative int
+   * - bound_y
+     - bound Y on the weights
+     - ``8``
+     - 
+     - a non-negative int
+   * - lwe_n
+     - LWE dimension
+     - ``16``
+     - 
+     - an int >= 4
+   * - max_length
+     - the longest vector a ciphertext or key may have (sizes q)
+     - ``8``
+     - 
+     - an int >= 1
+   * - lwe_sigma
+     - the LWE error width chi of the security argument (sizes the noise)
+     - ``4``
+     - 
+     - an int >= 1
+
+``sife/kp_ab_lwe``
+~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEKPABLWEConfig`; kind ``lwe_matrix``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (``lwe_n`` sets the hardness)
+     - ``128``
+     - 
+     - 
+   * - stat_param
+     - the flooding and leftover-hash slack kappa, in bits (a toy value; with 128 the 128-bit dimension is at the end of the estimator table at depth 0 with small bounds and beyond it otherwise)
+     - ``16``
+     - 
+     - an int >= 8
+   * - eta
+     - inputs per client (the length of each inner product)
+     - ``4``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``8``
+     - 
+     - a non-negative int
+   * - bound_y
+     - bound Y on the weights
+     - ``8``
+     - 
+     - a non-negative int
+   * - lwe_n
+     - LWE dimension
+     - ``8``
+     - 
+     - an int >= 4
+   * - universe
+     - the attribute labels of the setup (a ciphertext holds one row of m values per label)
+     - --
+     - 
+     - required: 1 to 64 labels, each a ``str`` (see :mod:`pyfe4ai.policy.attributes`)
+   * - max_depth
+     - the largest multiplicative depth of a policy's circuit (sizes q: about log2(4 n k m) bits per level)
+     - ``2``
+     - 
+     - an int from 0 to 8
+   * - lwe_sigma
+     - the LWE error width chi of the security argument (sizes the noise)
+     - ``4``
+     - 
+     - an int from 1 to 2^32
+
 ``sife/ddh_dynamic``
 ~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEDDHDynamicConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.SIFEDDHDynamicConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -716,7 +908,7 @@ Crypto objects also take:
 ``sife/fh_ipe_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEFHIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.SIFEFHIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -755,7 +947,7 @@ Crypto objects also take:
 ``sife/part_fh_ipe_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEPartFHIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.SIFEPartFHIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -804,7 +996,7 @@ Crypto objects also take:
 ``sife/cp_ab_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFECPABPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.SIFECPABPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -863,7 +1055,7 @@ Crypto objects also take:
 ``sife/kp_ab_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.SIFEKPABPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.SIFEKPABPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -909,10 +1101,250 @@ Crypto objects also take:
      - 
      - a positive int
 
+``sife/cp_ab_pairing_adaptive``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFECPABPairingAdaptiveConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - eta
+     - dimension of the vectors (the ciphertext and the public parameters grow linearly in it: keep it small)
+     - ``5``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - universe
+     - the attribute labels of the setup (the labels of every policy and every key)
+     - --
+     - 
+     - required: at least one label, each a ``str`` (see :mod:`pyfe4ai.policy.attributes`)
+   * - max_copies
+     - copies of each label that a policy may use (a repeated attribute takes copies)
+     - ``4``
+     - 
+     - a positive int
+   * - max_columns
+     - columns of a policy's span program, as for ``sife/cp_ab_pairing``; each column takes ``eta`` entries of the public parameters
+     - ``16``
+     - 
+     - a positive int
+   * - max_rows
+     - rows of a policy's span program (the limit on the policy's size)
+     - ``64``
+     - 
+     - a positive int
+
+``sife/kp_ab_pairing_adaptive``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEKPABPairingAdaptiveConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - eta
+     - dimension of the vectors (the bases have eta + 7 and eta + 3 dimensions: ciphertexts, keys and decryption grow with it per label and per row; keep it small)
+     - ``5``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - max_rows
+     - rows of a policy's span program (the limit on the policy's size)
+     - ``64``
+     - 
+     - a positive int
+   * - max_attributes
+     - labels that a ciphertext may carry (the limit on the size of a set of attributes)
+     - ``64``
+     - 
+     - a positive int
+   * - max_copies
+     - rows of a policy that one label may be on: each row takes a copy of the label, an attribute of its own, and a ciphertext carries every copy of each of its labels
+     - ``1``
+     - 
+     - a positive int, at most ``max_rows``
+
+``sife/ma_ab_pairing``
+~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEMAABPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - ``BLS12-381``
+   * - eta
+     - inputs per client (the length of each inner product)
+     - ``4``
+     - 
+     - a positive int, at most 4096
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - max_columns
+     - the width ``d`` of every ciphertext and key (DP23's ``s_max``): the columns a policy's span program may have; a ciphertext holds ``eta (1 + rows d)`` GT elements
+     - ``4``
+     - 
+     - an int from 2 to 64
+   * - max_rows
+     - rows of a policy's span program (the authorities a policy may name)
+     - ``16``
+     - 
+     - a positive int, at most 64
+
+``sife/ib_pairing``
+~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEIBPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - eta
+     - dimension of the vectors (the ciphertext and the public parameters grow linearly in it)
+     - ``5``
+     - 
+     - a positive int, at most 4096
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+
+``sife/ib_pairing_rom``
+~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.SIFEIBPairingROMConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - pairing_group_param
+     - pairing group (RFC 9380 hashing into G1)
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - ``BLS12-381``
+   * - eta
+     - dimension of the vectors (a ciphertext holds eta + 1 GT elements of 576 bytes)
+     - ``5``
+     - 
+     - a positive int, at most 4096
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+
 ``mife/ddh``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.MIFEDDHConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -960,7 +1392,7 @@ Crypto objects also take:
 ``mife/ddh_ristretto255``
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEDDHRistretto255Config`; kind ``ec``.
+:class:`~pyfe4ai.core.config.MIFEDDHRistretto255Config`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1003,7 +1435,7 @@ Crypto objects also take:
 ``mife/lwe``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFELWEConfig`; kind ``lwe_abdp15``.
+:class:`~pyfe4ai.core.config.MIFELWEConfig`; kind ``lwe_abdp15``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1071,7 +1503,7 @@ Crypto objects also take:
 ``mife/paillier``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEPaillierConfig`; kind ``dcr``.
+:class:`~pyfe4ai.core.config.MIFEPaillierConfig`; kind ``dcr``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1115,7 +1547,7 @@ Crypto objects also take:
 ``mife/damgard``
 ~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEDamgardConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.MIFEDamgardConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1154,7 +1586,7 @@ Crypto objects also take:
 ``mife/ring_lwe``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFERingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.MIFERingLWEConfig`; kind ``ring_lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1226,7 +1658,7 @@ Crypto objects also take:
 ``mife/fullysec_lwe``
 ~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEFullySecLWEConfig`; kind ``lwe_matrix``.
+:class:`~pyfe4ai.core.config.MIFEFullySecLWEConfig`; kind ``lwe_matrix``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1265,7 +1697,7 @@ Crypto objects also take:
 ``mife/fh_ipe_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEFHIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.MIFEFHIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1304,7 +1736,7 @@ Crypto objects also take:
 ``mife/fh_multi_ipe_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MIFEFHMultiIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.MIFEFHMultiIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1350,10 +1782,64 @@ Crypto objects also take:
      - 
      - a positive int
 
+``mife/ab_uipfe_pairing``
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.MIFEABUIPFEPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - n
+     - number of clients (slots)
+     - --
+     - 
+     - required: a positive int, the number of slots (``FEConfigError`` without it)
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - max_dim
+     - entries of the longest vector a slot encrypts, and the highest index a key weights
+     - ``4096``
+     - 
+     - a positive int; n * max_dim * bound_x * bound_y at most 2^48
+   * - max_rows
+     - rows of a policy's span program (the limit on the policy's size)
+     - ``64``
+     - 
+     - a positive int
+   * - max_attributes
+     - labels that a ciphertext may carry (the limit on the size of a set of attributes)
+     - ``64``
+     - 
+     - a positive int
+
 ``mife/ddh_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMIFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.ThresholdMIFEDDHConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1416,7 +1902,7 @@ Crypto objects also take:
 ``mife/lwe_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMIFELWEConfig`; kind ``lwe_abdp15``.
+:class:`~pyfe4ai.core.config.ThresholdMIFELWEConfig`; kind ``lwe_abdp15``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1519,10 +2005,79 @@ Crypto objects also take:
      - --
      - a ``PartialDecryptionBudget`` of at most the public parameters' limit
 
+``mife/cp_ab_pairing``
+~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.MIFECPABPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - n
+     - number of clients (slots)
+     - --
+     - 
+     - required: a positive int
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - eta
+     - inputs per client (the length of each inner product)
+     - ``5``
+     - 
+     - a positive int
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - universe
+     - the attribute labels of the setup (the labels of every policy and every key)
+     - --
+     - 
+     - required: at least one label, each a ``str`` (see :mod:`pyfe4ai.policy.attributes`)
+   * - max_copies
+     - copies of each label that a policy may use (a repeated attribute takes copies)
+     - ``4``
+     - 
+     - a positive int
+   * - max_columns
+     - columns of a policy's span program (1 for ``or``, one per child of ``and``, ``t`` for a threshold gate; a gate nested in another adds one less than that); each column takes one entry of the public parameters
+     - ``16``
+     - 
+     - a positive int
+   * - max_rows
+     - rows of a policy's span program (the limit on the policy's size)
+     - ``64``
+     - 
+     - a positive int
+   * - policies
+     - the policy of every slot, fixed at setup (a ``Formula`` or its text): one for all slots, or a dict from each id of ``lst_nid`` to its policy
+     - --
+     - 
+     - required; each policy within ``universe``, ``max_columns``, ``max_rows`` and ``max_copies``
+
 ``mcfe/ddh``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.MCFEDDHConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1570,7 +2125,7 @@ Crypto objects also take:
 ``mcfe/ddh_ristretto255``
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEDDHRistretto255Config`; kind ``ec``.
+:class:`~pyfe4ai.core.config.MCFEDDHRistretto255Config`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1613,7 +2168,7 @@ Crypto objects also take:
 ``mcfe/lwe``
 ~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFELWEConfig`; kind ``lwe``.
+:class:`~pyfe4ai.core.config.MCFELWEConfig`; kind ``lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1667,7 +2222,7 @@ Crypto objects also take:
 ``mcfe/paillier``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEPaillierConfig`; kind ``dcr``.
+:class:`~pyfe4ai.core.config.MCFEPaillierConfig`; kind ``dcr``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1711,7 +2266,7 @@ Crypto objects also take:
 ``mcfe/damgard``
 ~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEDamgardConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.MCFEDamgardConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1755,7 +2310,7 @@ Crypto objects also take:
 ``mcfe/ring_lwe``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFERingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.MCFERingLWEConfig`; kind ``ring_lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1832,7 +2387,7 @@ Crypto objects also take:
 ``mcfe/fullysec_lwe``
 ~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEFullySecLWEConfig`; kind ``lwe``.
+:class:`~pyfe4ai.core.config.MCFEFullySecLWEConfig`; kind ``lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1886,7 +2441,7 @@ Crypto objects also take:
 ``mcfe/fh_multi_ipe_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEFHMultiIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.MCFEFHMultiIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1925,7 +2480,7 @@ Crypto objects also take:
 ``mcfe/fh_multi_ipe_pairing_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMCFEFHMultiIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.ThresholdMCFEFHMultiIPEPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -1979,7 +2534,7 @@ Crypto objects also take:
 ``mcfe/fh_multi_ipe_pairing_decentralized``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.DecentralizedMCFEFHMultiIPEPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.DecentralizedMCFEFHMultiIPEPairingConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2023,7 +2578,7 @@ Crypto objects also take:
 ``mcfe/ddh_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMCFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.ThresholdMCFEDDHConfig`; kind ``dl``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2086,7 +2641,7 @@ Crypto objects also take:
 ``mcfe/ddh_decentralized``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.DecentralizedMCFEDDHConfig`; kind ``dl``.
+:class:`~pyfe4ai.core.config.DecentralizedMCFEDDHConfig`; kind ``dl``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2139,7 +2694,7 @@ Crypto objects also take:
 ``mcfe/lwe_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMCFELWEConfig`; kind ``lwe``.
+:class:`~pyfe4ai.core.config.ThresholdMCFELWEConfig`; kind ``lwe``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2237,7 +2792,7 @@ Crypto objects also take:
 ``mcfe/lwe_decentralized``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.DecentralizedMCFELWEConfig`; kind ``lwe``.
+:class:`~pyfe4ai.core.config.DecentralizedMCFELWEConfig`; kind ``lwe``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2291,7 +2846,7 @@ Crypto objects also take:
 ``mcfe/ring_lwe_threshold``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.ThresholdMCFERingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.ThresholdMCFERingLWEConfig`; kind ``ring_lwe``; tier ``experimental`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2421,7 +2976,7 @@ Crypto objects also take:
 ``mcfe/ring_lwe_decentralized``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.DecentralizedMCFERingLWEConfig`; kind ``ring_lwe``.
+:class:`~pyfe4ai.core.config.DecentralizedMCFERingLWEConfig`; kind ``ring_lwe``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2503,7 +3058,7 @@ Crypto objects also take:
 ``mcfe/paillier_decentralized``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.DecentralizedMCFEPaillierConfig`; kind ``dcr``.
+:class:`~pyfe4ai.core.config.DecentralizedMCFEPaillierConfig`; kind ``dcr``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2552,7 +3107,7 @@ Crypto objects also take:
 ``mcfe/kp_ab_pairing``
 ~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEKPABPairingConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.MCFEKPABPairingConfig`; kind ``pairing``; tier ``known-insecure`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2606,7 +3161,7 @@ Crypto objects also take:
 ``mcfe/kp_ab_pairing_per_client``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.MCFEKPABPairingPerClientConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.MCFEKPABPairingPerClientConfig`; kind ``pairing``; tier ``known-insecure`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2657,10 +3212,108 @@ Crypto objects also take:
      - 
      - a positive int
 
+``mcfe/ab_uipfe_pairing``
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.MCFEABUIPFEPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - n
+     - number of clients (slots)
+     - --
+     - 
+     - required: a positive int (``FEConfigError`` without it)
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - max_dim
+     - entries of the longest vector a client encrypts, and the highest index a key weights
+     - ``4096``
+     - 
+     - a positive int; n * max_dim * bound_x * bound_y at most 2^48
+   * - max_rows
+     - rows of a policy's span program (the limit on the policy's size)
+     - ``64``
+     - 
+     - a positive int
+   * - max_attributes
+     - labels that a ciphertext may carry (the limit on the size of a set of attributes)
+     - ``64``
+     - 
+     - a positive int
+
+``mcfe/uipfe_pairing_decentralized``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.DecentralizedMCFEUIPFEPairingConfig`; kind ``pairing``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - unused (the pairing group fixes the security)
+     - ``128``
+     - 
+     - 
+   * - n
+     - number of clients (slots)
+     - --
+     - 
+     - required: a positive int, the parties registered at setup (``FEConfigError`` without it)
+   * - pairing_group_param
+     - pairing group
+     - ``'BLS12-381'``
+     - ``BLS12-381`` only
+     - an asymmetric pairing group (other than BLS12-381: needs charm-crypto)
+   * - bound_x
+     - bound X on the plaintext entries
+     - ``16``
+     - 
+     - a positive int
+   * - bound_y
+     - bound Y on the weights
+     - ``16``
+     - 
+     - a positive int
+   * - max_dim
+     - entries of the longest vector a party encrypts, and the highest index a key weights
+     - ``4096``
+     - 
+     - a positive int; n * max_dim * bound_x * bound_y at most 2^48
+
 ``quadratic/quad``
 ~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.QuadraticQuadConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.QuadraticQuadConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2699,7 +3352,7 @@ Crypto objects also take:
 ``quadratic/sgp``
 ~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.QuadraticSGPConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.QuadraticSGPConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2738,7 +3391,7 @@ Crypto objects also take:
 ``quadratic/miqfe``
 ~~~~~~~~~~~~~~~~~~~
 
-:class:`~pyfe4ai.core.config.QuadraticMIQFEConfig`; kind ``pairing``.
+:class:`~pyfe4ai.core.config.QuadraticMIQFEConfig`; kind ``pairing``; tier ``stable`` (:doc:`compatibility`).
 
 .. list-table::
    :header-rows: 1
@@ -2783,3 +3436,263 @@ Crypto objects also take:
      - ``2``
      - 
      - an int >= 2
+
+``bcfe/gc_ristretto255``
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.BCFEGCRistretto255Config`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (the group and the 128-bit labels are fixed)
+     - ``128``
+     - 
+     - 
+   * - circuit
+     - the public circuit ``C(w, x)`` with its layouts (a library circuit of :mod:`pyfe4ai.circuits`); the scheme garbles ``guard(C)``
+     - --
+     - 
+     - required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` without it)
+   * - max_keys
+     - the cap on the slots (keys of distinct functions or requesters) the setup issues in all
+     - ``16``
+     - 
+     - an int in ``[1, 2^63)``; ``set_max_keys`` may raise it after setup, never below the slots listed
+   * - data_wires
+     - how the data bits enter the garbling: known to the garbler (folded into the tables), or as input labels in the ciphertext (SS10's form; 1.3 to 1.6 times the size for the library circuits)
+     - ``'hardwired'``
+     - 
+     - ``hardwired``, ``labels``
+   * - key_mode
+     - who makes a slot's selected key pairs: the authority, which keeps or hands out the key (``issue_key``, h1), or the key holder, which sends its public keys (``authorize``, h2)
+     - ``'h1'``
+     - 
+     - ``h1``, ``h2``
+   * - keep_issued_keys
+     - h1: the authority keeps each key it issues and hands it out again on a repeated request of the same requester and function
+     - ``True``
+     - 
+     - a bool
+   * - issuance_policy
+     - who may get a key: a policy over the requester's attributes, checked before any slot is taken (not a cryptographic access control)
+     - --
+     - 
+     - a ``pyfe4ai.policy`` formula, or ``None`` (every requester)
+   * - gc_hash
+     - the gate hash of the garbling
+     - ``'shake128'``
+     - 
+     - ``shake128``
+   * - label_bits
+     - the length of the wire labels in bits
+     - ``128``
+     - 
+     - ``128``
+
+Crypto objects also take:
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - accepted
+   * - authority_vk
+     - the authority's pinned Ed25519 verification key (its ``verification_key``, obtained over a channel the encryptor trusts): ``encrypt`` uses only a slot list signed under it, and never one older than, or diverging from, a list the same object already encrypted to
+     - --
+     - ``None``, 64 lowercase hex digits or 32 bytes of a valid key
+   * - security_profile
+     - the encryptor's rule for a slot list that is not authenticated: ``standard`` refuses to encrypt without a pinned ``authority_vk``, ``toy`` warns
+     - ``'toy'``
+     - ``toy``, ``standard``
+   * - min_slot_list_version
+     - ``encrypt`` refuses a slot list of a lower version (an older list replayed); it binds only with a pinned ``authority_vk`` (a forger signs any version)
+     - ``0``
+     - an int in ``[0, 2^63)``
+
+``bcfe/gc_mlkem``
+~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.BCFEGCMLKEMConfig`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (the group and the 128-bit labels are fixed)
+     - ``128``
+     - 
+     - 
+   * - circuit
+     - the public circuit ``C(w, x)`` with its layouts (a library circuit of :mod:`pyfe4ai.circuits`); the scheme garbles ``guard(C)``
+     - --
+     - 
+     - required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` without it)
+   * - max_keys
+     - the cap on the slots (keys of distinct functions or requesters) the setup issues in all
+     - ``16``
+     - 
+     - an int in ``[1, 2^63)``; ``set_max_keys`` may raise it after setup, never below the slots listed
+   * - data_wires
+     - how the data bits enter the garbling: known to the garbler (folded into the tables), or as input labels in the ciphertext (SS10's form; 1.3 to 1.6 times the size for the library circuits)
+     - ``'hardwired'``
+     - 
+     - ``hardwired``, ``labels``
+   * - key_mode
+     - who makes a slot's selected key pairs: the authority, which keeps or hands out the key (``issue_key``, h1), or the key holder, which sends its public keys (``authorize``, h2)
+     - ``'h1'``
+     - 
+     - ``h1``, ``h2``
+   * - keep_issued_keys
+     - h1: the authority keeps each key it issues and hands it out again on a repeated request of the same requester and function
+     - ``True``
+     - 
+     - a bool
+   * - issuance_policy
+     - who may get a key: a policy over the requester's attributes, checked before any slot is taken (not a cryptographic access control)
+     - --
+     - 
+     - a ``pyfe4ai.policy`` formula, or ``None`` (every requester)
+   * - gc_hash
+     - the gate hash of the garbling
+     - ``'shake128'``
+     - 
+     - ``shake128``
+   * - label_bits
+     - the length of the wire labels in bits
+     - ``128``
+     - 
+     - ``128``
+
+Crypto objects also take:
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - accepted
+   * - authority_vk
+     - the authority's pinned Ed25519 verification key (its ``verification_key``, obtained over a channel the encryptor trusts): ``encrypt`` uses only a slot list signed under it, and never one older than, or diverging from, a list the same object already encrypted to
+     - --
+     - ``None``, 64 lowercase hex digits or 32 bytes of a valid key
+   * - security_profile
+     - the encryptor's rule for a slot list that is not authenticated: ``standard`` refuses to encrypt without a pinned ``authority_vk``, ``toy`` warns
+     - ``'toy'``
+     - ``toy``, ``standard``
+   * - min_slot_list_version
+     - ``encrypt`` refuses a slot list of a lower version (an older list replayed); it binds only with a pinned ``authority_vk`` (a forger signs any version)
+     - ``0``
+     - an int in ``[0, 2^63)``
+
+``bcfe/gvw12_ristretto255``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.BCFEGVW12Ristretto255Config`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (the group and the 128-bit labels are fixed)
+     - ``128``
+     - 
+     - 
+   * - stat_param
+     - sigma: the combinatorial events of GVW12 Sec. 5.2 (key sets that intersect too much, zero-sharings that are not fresh) fail with probability at most ``2^-sigma``; sets the number of instances
+     - 40 (``toy``), 128 (``standard``)
+     - at least 128
+     - an int in ``[1, 256]``
+   * - circuit
+     - the public circuit ``C(w, x)`` with its layouts; its data degree must be at most 16
+     - --
+     - 
+     - required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` without it)
+   * - q
+     - the collusion bound: coalitions of at most ``q`` keys are covered
+     - ``2``
+     - 
+     - an int in ``[1, 16]``
+   * - data_wires
+     - how the shares enter the garbling of each instance
+     - ``'hardwired'``
+     - 
+     - ``hardwired``, ``labels``
+   * - max_bytes
+     - refuse a setting whose public key, ciphertext or key exceeds this many bytes
+     - ``268435456``
+     - 
+     - an int in ``[1, 2^40]``
+   * - max_group_ops
+     - refuse a setting whose setup, encryption or decryption exceeds this many variable-base scalar multiplications
+     - ``16777216``
+     - 
+     - an int in ``[1, 2^40]``
+
+``bcfe/gvw12_ristretto255_adaptive``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~pyfe4ai.core.config.BCFEGVW12Ristretto255AdaptiveConfig`; kind ``ec``; tier ``experimental`` (:doc:`compatibility`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - option
+     - meaning
+     - default
+     - ``standard``
+     - accepted
+   * - sec_param
+     - recorded only (the group and the 128-bit labels are fixed)
+     - ``128``
+     - 
+     - 
+   * - stat_param
+     - sigma: the combinatorial events of GVW12 Sec. 5.2 (key sets that intersect too much, zero-sharings that are not fresh) fail with probability at most ``2^-sigma``; sets the number of instances
+     - 40 (``toy``), 128 (``standard``)
+     - at least 128
+     - an int in ``[1, 256]``
+   * - circuit
+     - the public circuit ``C(w, x)`` with its layouts; its data degree must be at most 16
+     - --
+     - 
+     - required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` without it)
+   * - q
+     - the collusion bound: coalitions of at most ``q`` keys are covered
+     - ``2``
+     - 
+     - an int in ``[1, 16]``
+   * - data_wires
+     - how the shares enter the garbling of each instance
+     - ``'hardwired'``
+     - 
+     - ``hardwired``, ``labels``
+   * - max_bytes
+     - refuse a setting whose public key, ciphertext or key exceeds this many bytes
+     - ``268435456``
+     - 
+     - an int in ``[1, 2^40]``
+   * - max_group_ops
+     - refuse a setting whose setup, encryption or decryption exceeds this many variable-base scalar multiplications
+     - ``16777216``
+     - 
+     - an int in ``[1, 2^40]``

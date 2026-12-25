@@ -482,3 +482,468 @@ class Backend(abc.ABC):
         """The BLS12-381 kernels (:class:`~pyfe4ai.backend.native_impl.Bls12381Kernels`),
         or ``None`` when the extension is not built: the pairing group has no
         Python implementation, so both backends return the extension's."""
+
+    # -- garbled circuits (bcfe) ---------------------------------------------------------
+
+    @abc.abstractmethod
+    def gc_garble(self, circuit: bytes, mode: str, salt: bytes, x: bytes) -> dict:
+        """Half-gates garbling (ZRE15 Fig. 2) of a ``CIRC v1`` circuit for the
+        data bits *x*: :func:`~pyfe4ai.primitives.garbling.garble` with a
+        fresh seed.
+
+        For tests and known-answer vectors only: it returns ``Delta`` and the
+        zero labels. The schemes never call it (``tests/bcfe/test_gc_kat.py``
+        checks their sources); they use
+        :meth:`~pyfe4ai.backend.interface.Backend.bcfe_encrypt_slot`, where
+        ``Delta`` never leaves the implementation. Design choice; the
+        alternative was to drop ``Delta`` from the outputs, which would cost
+        the known-answer tests their direct check of it.
+
+        Args:
+            circuit: The ``CIRC v1`` encoding (usually of ``guard(C)``).
+            mode: ``"hardwired"`` (data wires known to the garbler) or ``"labels"``.
+            salt: The 56-byte instance salt ``pp_digest || ct_nonce ||
+                u64(slot_id)`` of the gate hash, opaque here.
+            x: The ``n`` data bits, packed least significant bit first.
+
+        Returns:
+            ``{"delta": 16 B, "key0": 16 B x m (the zero labels of the key
+            wires, in wire order), "data_active": 16 B x n (mode ``"labels"``)
+            or b"", "tables": 16 B x table entries, "decode": the n_out
+            decoding bits packed}``, all bytes.
+
+        Randomness: one 32-byte seed per call, the whole randomness of the
+        garbling (expanded with the salt by :func:`~pyfe4ai.primitives.garbling.expand_seed`):
+        from the operating system (:func:`os.urandom` in the reference, the
+        extension's OS source natively), or ``override(32)`` when a test set
+        ``pyfe4ai.backend._random_override`` -- read once, before the inputs
+        are checked, by both implementations (:func:`~pyfe4ai.backend.native_impl.random_input`
+        natively). There is no seed parameter: a fixed seed is for the tests
+        only (``_seed_override`` does not apply). The same seed gives the
+        same bytes in both implementations.
+
+        Secrets: *x*, the seed and the returned ``delta``, ``key0`` and
+        ``data_active``; the extension wipes its copies of the seed, ``Delta``
+        and the labels. ``delta`` is returned for the known-answer tests;
+        the encryption path of the schemes keeps it inside the
+        implementation.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For a malformed circuit
+                (:func:`~pyfe4ai.primitives.garbling.parse_circuit`), an
+                unknown mode, a salt of another length than 56 bytes, *x*
+                not ``ceil(n / 8)`` bytes or with nonzero padding bits, an
+                output wire that is not a labelled wire in *mode*, or test
+                bytes of another length than 32.
+        """
+
+    @abc.abstractmethod
+    def gc_evaluate(self, circuit: bytes, mode: str, salt: bytes, tables: bytes, decode: bytes, key_active: bytes,
+                    data_active: bytes) -> bytes:
+        """Evaluate a garbling of :meth:`~pyfe4ai.backend.interface.Backend.gc_garble`:
+        :func:`~pyfe4ai.primitives.garbling.evaluate`. *key_active* holds
+        one 16-byte active label per key wire (``m``), *data_active* one per
+        data wire (``n``) in mode ``"labels"`` and is ``b""`` in mode
+        ``"hardwired"``. Returns the ``n_out`` output bits, packed least
+        significant bit first. Deterministic.
+
+        Secrets: the active key labels (they determine ``w``); the extension
+        wipes its copies.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For a malformed circuit, an unknown mode, a salt of
+                another length than 56 bytes, an output wire that is not a
+                labelled wire, another number of table entries than the
+                circuit has, another number of key or data labels, or
+                decoding bits that are not ``n_out`` packed bits.
+        """
+
+    # -- bounded-key FE: slot public keys and the label KEM (bcfe) -------------------------
+
+    @abc.abstractmethod
+    def bcfe_new_slot(self, setup_digest: bytes, slot_id: int, w: bytes, *, m: int) -> dict:
+        """Issue a slot for the key bits *w* (h1, the center draws the selected
+        keys, with h', the unselected positions derived from ``k``):
+        :func:`~pyfe4ai.primitives.bcfe_kem.new_slot`. The center draws
+        the secret keys of the selected positions ``(j, w_j)`` and of the g
+        bit; the unselected positions are ``H_P(setup_digest, slot_id, j,
+        k)`` (:func:`~pyfe4ai.primitives.bcfe_kem.unselected_pk`), whose
+        discrete logarithms nobody knows.
+
+        Args:
+            setup_digest: The 32-byte setup digest
+                (:func:`~pyfe4ai.primitives.bcfe_kem.setup_digest`).
+            slot_id: The slot number, in ``[0, 2^64)``.
+            w: The ``m`` key bits, packed least significant bit first.
+            m: The number of key bits of ``C`` (``guard(C)`` has ``m + 1``
+                key wires), in ``[1, 2^26 - 1)`` (``guard(C)`` stays below
+                :data:`~pyfe4ai.primitives.garbling.MAX_CIRCUIT_WIRES`): the
+                packed *w* does not determine it.
+
+        Returns:
+            ``{"scalars": 32 B x (m + 1), "pks": 32 B x (2m + 1), "k": 16
+            B}``, all bytes: the secret keys of ``(j, w_j)`` for ``j = 0 ..
+            m - 1`` and then of ``(g, 0)``, canonical little-endian below the
+            group order; the table ``P[j, 0] || P[j, 1]`` for ``j = 0 .. m -
+            1`` and then ``P[m, 0]`` (32-byte encodings); the slot secret
+            ``k``.
+
+        Randomness: one read of ``64 (m + 1) + 16`` bytes per call, after
+        *m* and *w* are checked (*w* must be ``ceil(m / 8)`` bytes with zero
+        padding, so that the bytes drawn are backed by input bytes) and
+        before the other inputs are checked: from the
+        operating system (:func:`os.urandom` in the reference, the
+        extension's OS source natively), or ``override(64 (m + 1) + 16)``
+        when a test set ``pyfe4ai.backend._random_override`` (natively
+        :func:`~pyfe4ai.backend.native_impl.random_input`). In that order:
+        64 bytes per secret key, ``j = 0 .. m - 1`` then the g bit, each read
+        little-endian and reduced mod the group order (a key 0 raises
+        ``ValueError``, there is no redraw: probability 2^-252); then the 16
+        bytes of ``k``. The same bytes give the same output in both
+        implementations.
+
+        Secrets: *w* (the table does not reveal it), the random bytes, the
+        returned ``scalars`` and ``k`` (never published); the extension
+        wipes its copies.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For *m* out of range, a setup digest of another
+                length than 32 bytes, *slot_id* out of range, *w* not
+                ``ceil(m / 8)`` bytes or with nonzero padding bits, test
+                bytes of another length, or a secret key 0.
+        """
+
+    @abc.abstractmethod
+    def bcfe_place_slot(self, setup_digest: bytes, slot_id: int, w: bytes, holder_pks: bytes, *, m: int) -> dict:
+        """Issue a slot from the key holder's public keys (h2 with h'):
+        :func:`~pyfe4ai.primitives.bcfe_kem.place_slot`. The holder's keys go
+        to ``(j, w_j)`` and ``(g, 0)``; each must be the canonical encoding
+        of a group element other than the identity (no proof of
+        knowledge asked); the unselected positions are derived from a fresh
+        ``k``.
+
+        Args:
+            setup_digest, slot_id, w, m: As :meth:`~pyfe4ai.backend.interface.Backend.bcfe_new_slot`.
+            holder_pks: ``32 B x (m + 1)``: the holder's keys for ``(j,
+                w_j)``, ``j = 0 .. m - 1``, then for ``(g, 0)``.
+
+        Returns:
+            ``{"pks": 32 B x (2m + 1), "k": 16 B}`` as
+            :meth:`~pyfe4ai.backend.interface.Backend.bcfe_new_slot`; the
+            center hands ``k`` to the holder for
+            :meth:`~pyfe4ai.backend.interface.Backend.bcfe_unselected_ok`.
+
+        Randomness: the 16 bytes of ``k``, one read per call after *m* and
+        *w* are checked and before the other inputs are (the operating
+        system, or ``override(16)``).
+
+        Secrets: *w*, ``k``; the extension wipes its copies.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For malformed fields as
+                :meth:`~pyfe4ai.backend.interface.Backend.bcfe_new_slot`,
+                *holder_pks* of another length than ``32 (m + 1)`` bytes, a
+                holder key that is not a canonical encoding or is the
+                identity, or test bytes of another length.
+        """
+
+    @abc.abstractmethod
+    def bcfe_unselected_ok(self, setup_digest: bytes, slot_id: int, w: bytes, k: bytes, pks: bytes, *,
+                           m: int) -> bool:
+        """The h' part of the key holder's CheckAuth:
+        :func:`~pyfe4ai.primitives.bcfe_kem.unselected_ok`. ``True`` if the
+        table *pks* has exactly ``2m + 1`` entries (``32 (2m + 1)`` bytes)
+        and every unselected position ``(j, 1 - w_j)`` holds
+        ``H_P(setup_digest, slot_id, j, k)``; a table of another length is
+        ``False``. The caller checks the rest: its own keys at ``(j, w_j)``
+        and ``(g, 0)``. Deterministic.
+
+        Secrets: *w* and *k*; the extension wipes its copies.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For *m* out of range, a setup digest of another
+                length than 32 bytes, *slot_id* out of range, *k* of another
+                length than 16 bytes, *w* not ``ceil(m / 8)`` bytes or with
+                nonzero padding bits.
+        """
+
+    @abc.abstractmethod
+    def bcfe_encrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                          x: bytes, pks: bytes) -> dict:
+        """One slot's component of a ciphertext (garbling and label
+        encryption fused): :func:`~pyfe4ai.primitives.bcfe_kem.encrypt_slot`
+        with a fresh seed. ``guard(C)`` is garbled with the instance salt
+        ``pp_digest || ct_nonce || u64(slot_id)``; the labels of its key
+        wires are encrypted under the table with one ephemeral key ``R``:
+        ``c[j, b] = L_j^b xor H_K(pp_digest, ct_nonce, slot_id, j, b, R, r
+        P[j, b])`` for ``j = 0 .. m - 1``, ``b = 0, 1``, then ``c[m, 0]``
+        alone (``L_g^1`` is never encrypted or sent).
+
+        Args:
+            circuit: The ``CIRC v1`` encoding of ``guard(C)`` (``m + 1`` key
+                wires).
+            mode: ``"hardwired"`` or ``"labels"``.
+            pp_digest: 32 bytes; ct_nonce: 16 bytes; slot_id: in ``[0,
+                2^64)``.
+            x: The ``n`` data bits, packed least significant bit first.
+            pks: The slot's table, ``32 B x (2m + 1)``.
+
+        Returns:
+            ``{"R": 32 B, "label_cts": 16 B x (2m + 1), "tables": 16 B x
+            table entries, "decode": the n_out decoding bits packed,
+            "data_active": 16 B x n (mode ``"labels"``) or b""}``, all bytes.
+
+        Randomness: one 32-byte seed per call, before the inputs are
+        checked (the operating system, or ``override(32)``), the whole
+        randomness of the component, expanded together with the instance
+        salt ``pp_digest || ct_nonce || u64(slot_id)``: the garbling
+        (:func:`~pyfe4ai.primitives.garbling.expand_seed`) and ``r``
+        (:func:`~pyfe4ai.primitives.bcfe_kem.ephemeral_scalar`). There is no
+        seed parameter: a fixed seed is for the tests only. The same
+        seed gives the same bytes in both implementations.
+
+        Secrets: *x*, the seed, ``Delta``, ``r`` and the zero labels: none of
+        them is returned; the extension wipes them. The returned
+        ``data_active`` (mode ``"labels"``) is part of the ciphertext.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For a malformed circuit or one that is not
+                ``guard(C)`` (:func:`~pyfe4ai.primitives.bcfe_kem.guarded_key_bits`),
+                an unknown mode, fields of another length, *slot_id* out of
+                range, *x* not ``ceil(n / 8)`` bytes or with nonzero padding
+                bits, *pks* of another length than ``32 (2m + 1)`` bytes or
+                with an entry that is not a canonical encoding or is the
+                identity, test bytes of another length, or ``r = 0``.
+        """
+
+    @abc.abstractmethod
+    def bcfe_decrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                          R: bytes, label_cts: bytes, tables: bytes, decode: bytes, data_active: bytes,
+                          scalars: bytes, w: bytes) -> bytes:
+        """Decrypt one slot's component with the slot's key:
+        :func:`~pyfe4ai.primitives.bcfe_kem.decrypt_slot`. Opens the ``m +
+        1`` active labels of ``w || 0`` (``c[j, w_j] xor H_K(..., s_j R)``,
+        then ``c[m, 0]``) and evaluates the garbling. Returns the ``n_out``
+        output bits, packed least significant bit first: ``C(w, x)`` for a
+        well-formed component, unrelated bits for one of another slot,
+        ciphertext or key. Deterministic.
+
+        Args:
+            circuit, mode, pp_digest, ct_nonce, slot_id: As
+                :meth:`~pyfe4ai.backend.interface.Backend.bcfe_encrypt_slot`.
+            R, label_cts, tables, decode, data_active: The component.
+            scalars: ``32 B x (m + 1)``: the slot's secret keys.
+            w: The ``m`` key bits, packed.
+
+        Secrets: *scalars*, *w* and the opened labels; the extension wipes
+        its copies.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For a malformed circuit or one that is not
+                ``guard(C)``, an unknown mode, any field of another length,
+                ``R`` not a canonical encoding or the identity, a scalar not
+                below the group order, another number of table entries or
+                data labels, decoding bits that are not ``n_out`` packed
+                bits, *w* with nonzero padding bits.
+        """
+
+    # -- the hybrid label KEM of bcfe/gc_mlkem (ristretto255 and ML-KEM-768) ----------------
+
+    @abc.abstractmethod
+    def bcfe_hybrid_new_slot(self, setup_digest: bytes, slot_id: int, w: bytes, *, m: int) -> dict:
+        """:meth:`~pyfe4ai.backend.interface.Backend.bcfe_new_slot` for the hybrid label KEM:
+        :func:`~pyfe4ai.primitives.bcfe_hybrid_kem.new_slot`. Returns ``{"secrets": 96 B x (m + 1),
+        "pks": 1216 B x (2m + 1), "k": 16 B}``. Randomness: one read of ``128 (m + 1) + 16`` bytes after
+        *m* and *w* are checked (64 bytes per scalar, then 64 bytes per ML-KEM seed, then ``k``), from the
+        operating system or the tests' hook. Secrets: *w*, the random bytes, ``secrets`` and ``k``.
+
+        Raises:
+            TypeError, ValueError: As :meth:`~pyfe4ai.backend.interface.Backend.bcfe_new_slot`.
+        """
+
+    @abc.abstractmethod
+    def bcfe_hybrid_place_slot(self, setup_digest: bytes, slot_id: int, w: bytes, holder_pks: bytes, *,
+                               m: int) -> dict:
+        """:meth:`~pyfe4ai.backend.interface.Backend.bcfe_place_slot` for the hybrid label KEM: the holder's
+        ``m + 1`` entries (1216 bytes each: a point that decodes and is not the identity, and an ML-KEM-768
+        key that passes the modulus check of FIPS 203). ``{"pks", "k"}``; randomness: the 16 bytes of ``k``.
+
+        Raises:
+            TypeError, ValueError: As :meth:`~pyfe4ai.backend.interface.Backend.bcfe_place_slot`, for entries.
+        """
+
+    @abc.abstractmethod
+    def bcfe_hybrid_unselected_ok(self, setup_digest: bytes, slot_id: int, w: bytes, k: bytes, pks: bytes, *,
+                                  m: int) -> bool:
+        """The h' part of CheckAuth for the hybrid table: every unselected entry is the one of
+        :func:`~pyfe4ai.primitives.bcfe_hybrid_kem.unselected_entry` (a table of another length is ``False``).
+        Deterministic. Secrets: *w*, *k*."""
+
+    @abc.abstractmethod
+    def bcfe_hybrid_entries(self, secrets: bytes) -> bytes:
+        """The public entries of secrets (``s || seed``, 96 bytes each):
+        :func:`~pyfe4ai.primitives.bcfe_hybrid_kem.entries_of`. Deterministic. Secrets: *secrets*.
+
+        Raises:
+            TypeError: For *secrets* that are not bytes.
+            ValueError: For a length that is not a positive multiple of 96 or a scalar not below the order.
+        """
+
+    @abc.abstractmethod
+    def bcfe_hybrid_encrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                                 x: bytes, pks: bytes) -> dict:
+        """:meth:`~pyfe4ai.backend.interface.Backend.bcfe_encrypt_slot` with the hybrid label ciphertexts (1104
+        bytes each: an ML-KEM-768 ciphertext and the masked label):
+        :func:`~pyfe4ai.primitives.bcfe_hybrid_kem.encrypt_slot` with a fresh 32-byte seed (the operating
+        system, or the tests' hook), which also yields the ML-KEM randomness of every label.
+
+        Raises:
+            TypeError, ValueError: As :meth:`~pyfe4ai.backend.interface.Backend.bcfe_encrypt_slot`, for entries.
+        """
+
+    @abc.abstractmethod
+    def bcfe_hybrid_decrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                                 R: bytes, label_cts: bytes, tables: bytes, decode: bytes, data_active: bytes,
+                                 secrets: bytes, w: bytes) -> bytes:
+        """:meth:`~pyfe4ai.backend.interface.Backend.bcfe_decrypt_slot` with the hybrid label ciphertexts and
+        the holder's secrets (96 bytes each). Deterministic.
+
+        Raises:
+            TypeError, ValueError: As :meth:`~pyfe4ai.backend.interface.Backend.bcfe_decrypt_slot`.
+        """
+
+    @abc.abstractmethod
+    def mlkem768_keygen(self, seed: bytes) -> bytes:
+        """The ML-KEM-768 encapsulation key of the 64-byte seed ``d || z`` (FIPS 203 KeyGen_internal)."""
+
+    @abc.abstractmethod
+    def mlkem768_encaps(self, ek: bytes, m: bytes) -> tuple:
+        """``(shared key, ciphertext)`` of ML-KEM-768 Encaps_internal(ek, m) (*ek* checked: modulus check)."""
+
+    @abc.abstractmethod
+    def mlkem768_decaps(self, seed: bytes, ct: bytes) -> bytes:
+        """The shared key of ML-KEM-768 Decaps with the key of the 64-byte seed (implicit rejection)."""
+
+    # -- Ed25519 signatures (the slot list of bcfe) -------------------------------------
+
+    @abc.abstractmethod
+    def ed25519_public_key(self, seed: bytes) -> bytes:
+        """The 32-byte Ed25519 public key of the 32-byte secret key *seed*
+        (RFC 8032 Sec. 5.1.5): :func:`~pyfe4ai.primitives.ed25519.public_key`.
+        Deterministic.
+
+        Secrets: *seed* and the scalar derived from it; the extension wipes
+        its copies.
+
+        Raises:
+            TypeError: For a seed that is not bytes.
+            ValueError: For a seed of another length than 32 bytes.
+        """
+
+    @abc.abstractmethod
+    def ed25519_sign(self, seed: bytes, msg: bytes) -> bytes:
+        """The 64-byte Ed25519 signature of *msg* under *seed* (RFC 8032
+        Sec. 5.1.6): :func:`~pyfe4ai.primitives.ed25519.sign`. Deterministic:
+        no random bytes are read (the tests' hook is not either), and both
+        implementations give the same bytes.
+
+        Secrets: *seed*, the scalar, the prefix and the nonce; the extension
+        wipes its copies and uses constant-time arithmetic for them (the
+        reference does not).
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+            ValueError: For a seed of another length than 32 bytes.
+        """
+
+    @abc.abstractmethod
+    def ed25519_verify(self, vk: bytes, msg: bytes, signature: bytes) -> bool:
+        """Whether *signature* is an Ed25519 signature of *msg* under *vk*,
+        with the strict checks of :func:`~pyfe4ai.primitives.ed25519.verify`
+        (``S < L``; a canonical public key of the prime-order subgroup, not of
+        small order; the cofactorless equation, compared on the encoding of
+        ``R``). Any malformed input of the right type is ``False``; both
+        implementations accept exactly the same inputs. Deterministic.
+
+        Raises:
+            TypeError: For inputs that are not bytes.
+        """
+
+    # -- stateless bounded-collusion FE: the GVW12 Sec. 4.3 instance (bcfe/gvw12_ristretto255_adaptive) ---------
+
+    @abc.abstractmethod
+    def bcfe_nc_encrypt_instance(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, instance: int,
+                                 x: bytes, table: bytes) -> dict:
+        """One instance's component of a ciphertext of ``bcfe/gvw12_ristretto255_adaptive``:
+        :func:`~pyfe4ai.primitives.bcfe_nc.encrypt_instance` with a fresh seed (garble ``G``, then the
+        non-committing bit encryption of GVW12 Sec. 4.1 of the whole encoding).
+
+        Args:
+            circuit: The ``CIRC v1`` encoding of ``G``.
+            mode: ``"hardwired"`` or ``"labels"``.
+            pp_digest: 32 bytes; ct_nonce: 16 bytes; instance: in ``[0, 2^32)``.
+            x: The data bits of the instance (its shares), packed.
+            table: The instance's public keys, ``32 B x`` :func:`~pyfe4ai.primitives.bcfe_nc.table_points`.
+
+        Returns:
+            ``{"R": 32 B, "u0": packed bits, "labels": packed bits}``.
+
+        Randomness: one 32-byte seed per call (the operating system, or ``override(32)``), expanded with the
+        instance salt as for :meth:`bcfe_encrypt_slot`. No seed parameter. The Python implementation serves both
+        backends (its scalar multiplications run natively when the extension is active).
+
+        Raises:
+            TypeError, ValueError: For malformed inputs (:func:`~pyfe4ai.primitives.bcfe_nc.encrypt_instance`).
+        """
+
+    @abc.abstractmethod
+    def bcfe_nc_decrypt_instance(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, instance: int,
+                                 R: bytes, u0: bytes, labels: bytes, kappa: list, r_bits: list, scalars: list) -> bytes:
+        """Decrypt one instance's component with its instance key:
+        :func:`~pyfe4ai.primitives.bcfe_nc.decrypt_instance`. Deterministic.
+
+        Raises:
+            ValueError: For malformed inputs.
+        """
+
+    # -- lattice trapdoor sampling ------------------------------------------------------
+
+    def gaussian_center(self, sigma_sq, centers: list, rng) -> list:
+        """The samples of :func:`~pyfe4ai.primitives.sampling_center.discrete_gaussian_center`
+        (``D_{Z,sigma,c}`` per fixed-point centre), drawing one
+        ``getrandbits(TRIAL_BITS)`` per trial from *rng* (``None``: the
+        sampling module's ``_OS_RANDOM``; natively the per-call DRBG)."""
+        from pyfe4ai.primitives import sampling_center
+
+        return sampling_center._gaussian_center_reference(sigma_sq, centers, rng)
+
+    def trapdoor_preimage(self, trapdoor, u: list, rng):
+        """The preimage of :meth:`~pyfe4ai.primitives.lattice.trapdoor.MP12Trapdoor.preimage`
+        for the target *u*, or ``None`` for the caller's reference steps (the
+        Python implementation; the extension where it applies, with the same
+        bit draws and the same integers)."""
+        return None
+
+    # -- the tests' hooks ----------------------------------------------------------------
+
+    def random_override_active(self) -> bool:
+        """Whether a test has set ``pyfe4ai.backend._random_override``: the
+        operations that read it (``gc_garble``, the ``bcfe_*`` operations and
+        every native draw of :func:`~pyfe4ai.backend.native_impl.random_input`,
+        in both implementations) then take their random bytes from the test,
+        not from the operating system. A scheme that must never run on such
+        bytes asks before it draws (``bcfe/gc_ristretto255`` refuses). The
+        other hook, ``_seed_override`` (the DRBG seed of other native kernels,
+        which the ``bcfe_*`` operations do not read), is not reported. The
+        scheme and primitive layers read it through
+        :func:`pyfe4ai.backend.ops`, as every operation."""
+        from pyfe4ai import backend
+
+        return backend._random_override is not None

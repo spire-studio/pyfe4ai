@@ -24,6 +24,7 @@ from __future__ import annotations
 import functools
 import sys
 import threading
+import weakref
 
 import gmpy2 as gp
 
@@ -467,10 +468,12 @@ class Bls12381Kernels:
     ``deserialize(kind, raw)``, ``deserialize_many(items)``,
     ``serialize_many(elements)``, ``hash(kind, msg, dst)``, ``pair``,
     ``multi_pair``, ``prepare_g2(points)``,
-    ``multi_pair_prepared(rows, prepared)``, ``msm``,
+    ``multi_pair_prepared(rows, prepared)``, ``pair_encoded``,
+    ``miller_encoded``, ``miller_mul``, ``miller_final``, ``msm``,
     ``msm_many(bases, scalars)``, ``pow_many``, ``gt_dlog`` and the element
-    type ``Element``. The batches, ``multi_pair``, ``prepare_g2`` and
-    ``multi_pair_prepared`` use :func:`~pyfe4ai.backend.get_threads` threads.
+    type ``Element``. The batches, ``multi_pair``, ``prepare_g2``,
+    ``multi_pair_prepared``, ``pair_encoded``, ``miller_encoded`` and
+    ``miller_final`` use :func:`~pyfe4ai.backend.get_threads` threads.
     Like the extension module, not picklable."""
 
     def __init__(self, ext) -> None:
@@ -504,6 +507,18 @@ class Bls12381Kernels:
 
     def multi_pair_prepared(self, rows, prepared) -> list:
         return self._ext.bls_multi_pair_prepared(rows, prepared, _b._threads)
+
+    def pair_encoded(self, rows, prepared, masks=None, mask_scalars=None, check: bool = True) -> list:
+        return self._ext.bls_pair_encoded(rows, prepared, masks, mask_scalars, _b._threads, check)
+
+    def miller_encoded(self, rows, prepared, start: int, check: bool = True):
+        return self._ext.bls_miller_encoded(rows, prepared, start, _b._threads, check)
+
+    def miller_mul(self, a, b):
+        return self._ext.bls_miller_mul(a, b)
+
+    def miller_final(self, products) -> list:
+        return self._ext.bls_miller_final(products, _b._threads)
 
 
 _bls_kernels = None
@@ -848,3 +863,314 @@ class NativeBackend(PythonBackend):
 
     def bls12_381(self):
         return bls12_381_kernels()
+
+    # -- garbled circuits (bcfe)
+
+    @staticmethod
+    def _gc_mode(mode) -> int:
+        """The extension's code of a garbling mode: 0 ``"hardwired"``, 1 ``"labels"``."""
+        if isinstance(mode, str) and mode in ("hardwired", "labels"):
+            return 0 if mode == "hardwired" else 1
+        raise ValueError("unknown garbling mode {!r}; choose one of hardwired, labels".format(mode))
+
+    @staticmethod
+    def _gc_bytes(data, what: str) -> bytes:
+        """*data* as bytes (the extension takes ``bytes`` only); ``TypeError``
+        for what is not bytes-like, as in the reference."""
+        if isinstance(data, bytes):
+            return data
+        if isinstance(data, (bytearray, memoryview)):
+            return bytes(data)
+        raise TypeError("{} must be bytes, not {}".format(what, type(data).__name__))
+
+    def gc_garble(self, circuit: bytes, mode: str, salt: bytes, x: bytes) -> dict:
+        # the seed first, before the inputs are checked (as the reference reads it): the
+        # tests' 32 bytes, or None and the extension reads the OS source
+        seed = random_input(32)
+        args = (self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(salt, "salt"),
+                self._gc_bytes(x, "x"))
+        delta, key0, data_active, tables, decode = _b._ext.gc_garble(*args, seed=seed)
+        return {"delta": delta, "key0": key0, "data_active": data_active, "tables": tables, "decode": decode}
+
+    def gc_evaluate(self, circuit: bytes, mode: str, salt: bytes, tables: bytes, decode: bytes, key_active: bytes,
+                    data_active: bytes) -> bytes:
+        return _b._ext.gc_evaluate(
+            self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(salt, "salt"),
+            self._gc_bytes(tables, "tables"), self._gc_bytes(decode, "decode"),
+            self._gc_bytes(key_active, "key_active"), self._gc_bytes(data_active, "data_active"),
+        )
+
+    # -- bounded-key FE: slot public keys and the label KEM (bcfe)
+
+    @staticmethod
+    def _bcfe_m(m) -> int:
+        if isinstance(m, bool) or not isinstance(m, int) or not 1 <= m < 2 ** 26 - 1:
+            raise ValueError("m must be an integer in [1, 2^26 - 1), the key bits of the circuit")
+        return m
+
+    @classmethod
+    def _bcfe_m_and_w(cls, m, w) -> tuple:
+        """``(m, w)`` checked before any random byte is drawn: *w* must be the
+        ``ceil(m / 8)`` packed bytes with zero padding, so that the bytes
+        drawn for *m* are backed by input bytes."""
+        m = cls._bcfe_m(m)
+        w = cls._gc_bytes(w, "w")
+        if len(w) != (m + 7) // 8 or (m % 8 and w[-1] >> (m % 8)):
+            raise ValueError("w: {} packed bits take {} bytes, with zero padding bits".format(m, (m + 7) // 8))
+        return m, w
+
+    @staticmethod
+    def _bcfe_slot_id(slot_id) -> int:
+        if isinstance(slot_id, bool) or not isinstance(slot_id, int) or not 0 <= slot_id < 2 ** 64:
+            raise ValueError("slot_id must be an integer in [0, 2^64)")
+        return slot_id
+
+    @staticmethod
+    def _bcfe_draw(nbytes: int):
+        """The tests' *nbytes* random bytes (:func:`random_input`), or ``None``:
+        the extension reads the OS source itself."""
+        data = random_input(nbytes)
+        if data is None:
+            return None
+        if not isinstance(data, (bytes, bytearray)) or len(data) != nbytes:
+            raise ValueError("the random bytes of the call must be {} bytes".format(nbytes))
+        return bytes(data)
+
+    def bcfe_new_slot(self, setup_digest: bytes, slot_id: int, w: bytes, *, m: int) -> dict:
+        m, w = self._bcfe_m_and_w(m, w)  # m and w first: m sets the number of random bytes
+        rnd = self._bcfe_draw(64 * (m + 1) + 16)
+        scalars, pks, k = _b._ext.bcfe_new_slot(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), m, w, rnd=rnd,
+            threads=_b._threads,
+        )
+        return {"scalars": scalars, "pks": pks, "k": k}
+
+    def bcfe_place_slot(self, setup_digest: bytes, slot_id: int, w: bytes, holder_pks: bytes, *, m: int) -> dict:
+        m, w = self._bcfe_m_and_w(m, w)
+        rnd = self._bcfe_draw(16)  # k, after m and w, before the other inputs are checked
+        pks, k = _b._ext.bcfe_place_slot(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), m, w,
+            self._gc_bytes(holder_pks, "holder_pks"), rnd=rnd, threads=_b._threads,
+        )
+        return {"pks": pks, "k": k}
+
+    def bcfe_unselected_ok(self, setup_digest: bytes, slot_id: int, w: bytes, k: bytes, pks: bytes, *,
+                           m: int) -> bool:
+        return _b._ext.bcfe_unselected_ok(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), self._bcfe_m(m),
+            self._gc_bytes(w, "w"), self._gc_bytes(k, "k"), self._gc_bytes(pks, "pks"), threads=_b._threads,
+        )
+
+    def bcfe_encrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                          x: bytes, pks: bytes) -> dict:
+        seed = self._bcfe_draw(32)  # one fresh seed per (ciphertext, slot), before the checks
+        big_r, label_cts, tables, decode, data_active = _b._ext.bcfe_encrypt_slot(
+            self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(pp_digest, "pp_digest"),
+            self._gc_bytes(ct_nonce, "ct_nonce"), self._bcfe_slot_id(slot_id), self._gc_bytes(x, "x"),
+            self._gc_bytes(pks, "pks"), seed=seed, threads=_b._threads,
+        )
+        return {"R": big_r, "label_cts": label_cts, "tables": tables, "decode": decode, "data_active": data_active}
+
+    def bcfe_decrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                          R: bytes, label_cts: bytes, tables: bytes, decode: bytes, data_active: bytes,
+                          scalars: bytes, w: bytes) -> bytes:
+        return _b._ext.bcfe_decrypt_slot(
+            self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(pp_digest, "pp_digest"),
+            self._gc_bytes(ct_nonce, "ct_nonce"), self._bcfe_slot_id(slot_id), self._gc_bytes(R, "R"),
+            self._gc_bytes(label_cts, "label_cts"), self._gc_bytes(tables, "tables"),
+            self._gc_bytes(decode, "decode"), self._gc_bytes(data_active, "data_active"),
+            self._gc_bytes(scalars, "scalars"), self._gc_bytes(w, "w"), threads=_b._threads,
+        )
+
+    # -- the hybrid label KEM of bcfe/gc_mlkem
+
+    def bcfe_hybrid_new_slot(self, setup_digest: bytes, slot_id: int, w: bytes, *, m: int) -> dict:
+        m, w = self._bcfe_m_and_w(m, w)
+        rnd = self._bcfe_draw(128 * (m + 1) + 16)
+        secrets, pks, k = _b._ext.bcfe_hybrid_new_slot(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), m, w, rnd=rnd,
+            threads=_b._threads,
+        )
+        return {"secrets": secrets, "pks": pks, "k": k}
+
+    def bcfe_hybrid_place_slot(self, setup_digest: bytes, slot_id: int, w: bytes, holder_pks: bytes, *,
+                               m: int) -> dict:
+        m, w = self._bcfe_m_and_w(m, w)
+        rnd = self._bcfe_draw(16)
+        pks, k = _b._ext.bcfe_hybrid_place_slot(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), m, w,
+            self._gc_bytes(holder_pks, "holder_pks"), rnd=rnd, threads=_b._threads,
+        )
+        return {"pks": pks, "k": k}
+
+    def bcfe_hybrid_unselected_ok(self, setup_digest: bytes, slot_id: int, w: bytes, k: bytes, pks: bytes, *,
+                                  m: int) -> bool:
+        return _b._ext.bcfe_hybrid_unselected_ok(
+            self._gc_bytes(setup_digest, "setup_digest"), self._bcfe_slot_id(slot_id), self._bcfe_m(m),
+            self._gc_bytes(w, "w"), self._gc_bytes(k, "k"), self._gc_bytes(pks, "pks"), threads=_b._threads,
+        )
+
+    def bcfe_hybrid_entries(self, secrets: bytes) -> bytes:
+        return _b._ext.bcfe_hybrid_entries(self._gc_bytes(secrets, "secrets"), threads=_b._threads)
+
+    def bcfe_hybrid_encrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                                 x: bytes, pks: bytes) -> dict:
+        seed = self._bcfe_draw(32)
+        big_r, label_cts, tables, decode, data_active = _b._ext.bcfe_hybrid_encrypt_slot(
+            self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(pp_digest, "pp_digest"),
+            self._gc_bytes(ct_nonce, "ct_nonce"), self._bcfe_slot_id(slot_id), self._gc_bytes(x, "x"),
+            self._gc_bytes(pks, "pks"), seed=seed, threads=_b._threads,
+        )
+        return {"R": big_r, "label_cts": label_cts, "tables": tables, "decode": decode, "data_active": data_active}
+
+    def bcfe_hybrid_decrypt_slot(self, circuit: bytes, mode: str, pp_digest: bytes, ct_nonce: bytes, slot_id: int,
+                                 R: bytes, label_cts: bytes, tables: bytes, decode: bytes, data_active: bytes,
+                                 secrets: bytes, w: bytes) -> bytes:
+        return _b._ext.bcfe_hybrid_decrypt_slot(
+            self._gc_bytes(circuit, "circuit"), self._gc_mode(mode), self._gc_bytes(pp_digest, "pp_digest"),
+            self._gc_bytes(ct_nonce, "ct_nonce"), self._bcfe_slot_id(slot_id), self._gc_bytes(R, "R"),
+            self._gc_bytes(label_cts, "label_cts"), self._gc_bytes(tables, "tables"),
+            self._gc_bytes(decode, "decode"), self._gc_bytes(data_active, "data_active"),
+            self._gc_bytes(secrets, "secrets"), self._gc_bytes(w, "w"), threads=_b._threads,
+        )
+
+    def mlkem768_keygen(self, seed: bytes) -> bytes:
+        return _b._ext.mlkem768_keygen(self._gc_bytes(seed, "the seed"))
+
+    def mlkem768_encaps(self, ek: bytes, m: bytes) -> tuple:
+        return _b._ext.mlkem768_encaps(self._gc_bytes(ek, "ek"), self._gc_bytes(m, "m"))
+
+    def mlkem768_decaps(self, seed: bytes, ct: bytes) -> bytes:
+        return _b._ext.mlkem768_decaps(self._gc_bytes(seed, "the seed"), self._gc_bytes(ct, "ct"))
+
+    # -- Ed25519 signatures (the slot list of bcfe)
+
+    def ed25519_public_key(self, seed: bytes) -> bytes:
+        return _b._ext.ed25519_public_key(self._gc_bytes(seed, "the seed"))
+
+    def ed25519_sign(self, seed: bytes, msg: bytes) -> bytes:
+        return _b._ext.ed25519_sign(self._gc_bytes(seed, "the seed"), self._gc_bytes(msg, "the message"))
+
+    def ed25519_verify(self, vk: bytes, msg: bytes, signature: bytes) -> bool:
+        return _b._ext.ed25519_verify(self._gc_bytes(vk, "the public key"), self._gc_bytes(msg, "the message"),
+                                      self._gc_bytes(signature, "the signature"))
+
+    # -- lattice trapdoor sampling
+
+    def gaussian_center(self, sigma_sq, centers: list, rng) -> list:
+        """:func:`~pyfe4ai.primitives.sampling_center.discrete_gaussian_center`
+        natively where it applies: the extension (``rust/core/src/gauss_center.rs``)
+        draws one ``getrandbits(249)`` per trial, as the reference, from *rng*
+        if it is an :class:`~pyfe4ai.primitives.sampling.XofRandom` (its counter
+        then advanced by the calls used), else, for ``rng=None`` with the
+        module's OS source, from the per-call DRBG (or ``_random_override`` in
+        the tests); centres below ``2^127`` in absolute value (an integer part
+        within 63 bits). So for a given XofRandom the samples are the
+        reference's. Other inputs: the reference."""
+        out = self._gaussian_center(sigma_sq, centers, rng)
+        return super().gaussian_center(sigma_sq, centers, rng) if out is None else out
+
+    def _gaussian_center(self, sigma_sq, centers: list, rng):
+        ext = _b._ext
+        if not hasattr(ext, "center_draw"):
+            return None
+        from pyfe4ai.primitives import sampling as su
+        from pyfe4ai.primitives import sampling_center as sc
+
+        table = sc.center_table(sigma_sq)  # refuses a width as the reference does
+        try:
+            values = [int(c) for c in centers]
+        except (TypeError, ValueError):
+            return None
+        if len(values) > MAX_NATIVE_BIGINT_COUNT or any(not -(1 << 127) <= c < 1 << 127 for c in values):
+            return None
+        cdt = list(sc.base_cdt())
+        if rng is None:
+            if su._OS_RANDOM is not su._OS_SOURCE:
+                return None
+            kwargs = {}
+            rnd = random_input(64 * len(values) + 4096)  # tests: a byte stream
+            if rnd is not None:
+                kwargs["rnd"] = rnd
+            kwargs.update(seed_kwargs())
+            out, _ = ext.center_draw(table.c, table.log_ratio, cdt, values, **kwargs)
+        elif type(rng) is su.XofRandom:
+            if rng._counter >= 2 ** 63:  # near the 64-bit counters: the reference's behaviour there
+                return None
+
+            def draw(start):
+                res, end = ext.center_draw(table.c, table.log_ratio, cdt, values, xof_head=rng._seed,
+                                           xof_counter=start)
+                return res, end - start
+
+            out = rng._claim_dynamic(draw)
+        else:
+            return None
+        return [int(v) for v in out]
+
+    def trapdoor_preimage(self, trapdoor, u: list, rng):
+        """:meth:`~pyfe4ai.primitives.lattice.trapdoor.MP12Trapdoor.preimage`
+        natively (``rust/core/src/mp12.rs``) for an
+        :class:`~pyfe4ai.primitives.sampling.XofRandom` *rng* and a trapdoor
+        within the kernel's range (``q < 2^63``, ``n k <= 2^16``, Cholesky
+        entries below ``2^88``): the same draws in the same order and the same
+        integers as the reference, the counter advanced by the calls used.
+        Otherwise ``None`` (the reference)."""
+        ext = _b._ext
+        if not hasattr(ext, "mp12_preimage"):
+            return None
+        from pyfe4ai.primitives import sampling as su
+        from pyfe4ai.primitives.lattice.trapdoor import CONT_BITS
+
+        if type(rng) is not su.XofRandom or rng._counter >= 2 ** 63:
+            return None
+        obj = _mp12_object(trapdoor)
+        if obj is None:
+            return None
+        try:
+            fp = _facct_table(su._exact(trapdoor.sigma_p))
+            fy = _facct_table(su._exact(1 << CONT_BITS))
+        except (TypeError, ValueError):
+            return None
+
+        def draw(start):
+            res, end = ext.mp12_preimage(obj, fp, fy, [int(v) for v in u], rng._seed, start)
+            return res, end - start
+
+        return [int(v) for v in rng._claim_dynamic(draw)]
+
+
+# ---------------------------------------------------------------------------- MP12 trapdoors
+
+_MP12_OBJECTS = weakref.WeakKeyDictionary()
+
+
+def _mp12_object(trapdoor):
+    """The extension's form of *trapdoor* (``MP12Trapdoor``: R, Ahat, B, the
+    Cholesky factor, the centre ratio, the gadget and centre-sampler tables),
+    built once per trapdoor; ``None`` if the kernel's range does not hold it."""
+    try:
+        return _MP12_OBJECTS[trapdoor]
+    except KeyError:
+        pass
+    from pyfe4ai.primitives import sampling as su
+    from pyfe4ai.primitives import sampling_center as sc
+    from pyfe4ai.primitives.lattice.trapdoor import CONT_BITS, ROUND_SIGMA, gadget_digits
+
+    g = trapdoor.gadget
+    round_table = sc.center_table(ROUND_SIGMA ** 2)
+    try:
+        obj = _b._ext.MP12Trapdoor(
+            trapdoor.q, trapdoor.n, [v for row in trapdoor.R for v in row],
+            [v for row in trapdoor.a_hat for v in row], [v for row in trapdoor.B for v in row],
+            [v for row in trapdoor.L for v in row], trapdoor.kappa_fixed(), (round_table.c, round_table.log_ratio),
+            gadget_digits(trapdoor.q, g.k), [v for row in g.coeffs for v in row],
+            [(t.c, t.log_ratio) for t in g.tables], list(sc.base_cdt()),
+            # FACCT's samples are k x + y with x <= 14 and y < k: below 15 k
+            15 * su._facct_params(su._exact(trapdoor.sigma_p)).k,
+            15 * su._facct_params(su._exact(1 << CONT_BITS)).k,
+        )
+    except (ValueError, OverflowError):
+        obj = None
+    _MP12_OBJECTS[trapdoor] = obj
+    return obj

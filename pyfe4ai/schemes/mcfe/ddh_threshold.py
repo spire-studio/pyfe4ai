@@ -30,7 +30,12 @@ Construction (one coordinate j of client i's vector is one CDGPP18 slot):
 
 The functional key is a single aggregated value, so neither a server nor the
 combiner can decrypt any individual client; fewer than ``t`` shares of ``d``
-are independent of ``d``. Each client must encrypt at most once per label:
+are independent of ``d``. The argument for the threshold layer is the standard simulation of partial
+decryptions from the combined value and the corrupted shares (static
+corruption of fewer than ``t`` servers, honest-but-curious); there is no
+proof of correctness or robustness, and the theorem of TAPFed (Thm. 1) is
+about another construction.
+Each client must encrypt at most once per label:
 two ciphertexts of the same client slot under the same label reveal the
 difference of the plaintexts. The ciphertext carries its (public) label so
 that the servers can evaluate ``H(l)``.
@@ -214,6 +219,8 @@ class ThresholdMCFEDDHKeyGenerator(DDHKeyGeneratorBase):
             warn_at_caller("invalid sid (not one of the key generator's lst_sid)")
             return None
 
+        # the digest first: it refuses keys that are not ids (True, 1.0), which must not leave a sharing behind
+        weights_id = fusion_weight_id(fusion_weight)
         identifier = _fusion_weight_id(fusion_weight)
         entry = self.dict_dk.get(identifier)
         if entry is None:
@@ -224,7 +231,7 @@ class ThresholdMCFEDDHKeyGenerator(DDHKeyGeneratorBase):
             d=[gp.digits(e) for e in d_sid],
             sid=sid,
             lst_sid=list(self.lst_sid),
-            weights_id=fusion_weight_id(fusion_weight),
+            weights_id=weights_id,
         ).to_dict()
 
     def _share_functional_key(self, fusion_weight: dict) -> dict:
@@ -569,7 +576,7 @@ class ThresholdMCFEDDH(IPFEAbsCrypto):
         )
 
     @staticmethod
-    def L(sid, sid_v: dict, lst_sid_enrolled: list, modulus) -> gp.mpz:
+    def _lagrange_at_zero(sid, sid_v: dict, lst_sid_enrolled: list, modulus) -> gp.mpz:
         """Compute the Lagrange coefficient of *sid* at 0 modulo the group order.
 
         Args:

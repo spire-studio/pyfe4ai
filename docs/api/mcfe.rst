@@ -127,8 +127,10 @@ FH-Multi-IPE Threshold (Pairing)
    :members:
    :undoc-members:
 
-Key-Policy Attribute-Based MCFE (Pairing)
------------------------------------------
+.. _key-policy-attribute-based-mcfe-pairing:
+
+Key-Policy Attribute-Based MCFE (Pairing, known-insecure)
+---------------------------------------------------------
 
 .. automodule:: pyfe4ai.schemes.mcfe.kp_ab_pairing
    :members:
@@ -138,6 +140,24 @@ Key-Policy Attribute-Based MCFE with an Attribute Set per Client (Pairing, known
 ------------------------------------------------------------------------------------------
 
 .. automodule:: pyfe4ai.schemes.mcfe.kp_ab_pairing_per_client
+   :members:
+   :undoc-members:
+
+Multi-Client Attribute-Based Unbounded IPFE (Pairing, experimental)
+-------------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.mcfe.ab_uipfe_pairing
+   :members:
+   :undoc-members:
+
+.. automodule:: pyfe4ai.schemes.common.ab_uipfe
+   :members:
+   :undoc-members:
+
+Dynamic Decentralized Unbounded IPFE (Pairing, experimental)
+------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.mcfe.uipfe_pairing_decentralized
    :members:
    :undoc-members:
 

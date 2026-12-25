@@ -17,6 +17,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pyfe4ai.core.exceptions import FEValidationError
+
+#: ``2**63``: the quantized values of :meth:`QuantizationConfig.quantize_array` are int64, so their magnitudes must
+#: stay below it.
+_INT64_LIMIT = 2 ** 63
+
 
 # ---------------------------------------------------------------------------
 # QuantizationConfig
@@ -78,8 +84,33 @@ class QuantizationConfig:
 
         Uses ``np.round`` (banker's rounding) instead of truncation to
         minimise systematic bias.  Returns int64 array.
+
+        Raises:
+            FEValidationError: If an entry is not finite, or its quantized
+                value (the entry times :attr:`scale_factor`) is ``2**63`` or
+                more in absolute value: the cast to int64 would saturate (or
+                wrap) without an error, and a scheme without a plaintext
+                bound (``mcfe/ddh``) would encrypt the wrong number.
         """
-        return np.round(arr * self.scale_factor).astype(np.int64)
+        arr = np.asarray(arr)
+        scale = self.scale_factor
+        if arr.dtype.kind in "biu":
+            # integers: exact. Range-checked first, then cast to int64 and multiplied there: a product in a narrower
+            # dtype (uint8, int32) wraps, and one in int64 would wrap beyond the limit
+            limit = (_INT64_LIMIT - 1) // scale
+            if arr.size and not np.all((arr <= limit) & (arr >= -limit)):
+                raise FEValidationError(
+                    "cannot quantize: an entry times the scale {} is 2**63 or more in absolute value (beyond an "
+                    "int64)".format(scale))
+            if scale >= _INT64_LIMIT:         # only zeros pass the check (limit 0)
+                return np.zeros(arr.shape, dtype=np.int64)
+            return arr.astype(np.int64) * scale
+        scaled = np.round(arr * scale)
+        if not np.all(np.abs(scaled) < float(_INT64_LIMIT)):   # NaN fails the comparison too
+            raise FEValidationError(
+                "cannot quantize: an entry is not finite, or it times the scale {} is 2**63 or more in absolute "
+                "value (beyond an int64)".format(scale))
+        return scaled.astype(np.int64)
 
     def dequantize_array(self, arr: np.ndarray, order: int = 1) -> np.ndarray:
         """De-quantize an integer array back to float64.
@@ -113,6 +144,11 @@ def estimate_bounds(
             eta: Inner-product vector dimension (default: the smaller sample
                 size).
             mode: Quantization mode, ``"decimal"`` or ``"binary"``.
+
+        Raises:
+            FEValidationError: If an entry of *x_data* or *y_weights* is NaN
+                or infinite, or its quantized value is beyond an int64
+                (:meth:`QuantizationConfig.quantize_array`).
     """
     qcfg = QuantizationConfig(precision=precision, mode=mode)
 
@@ -203,6 +239,11 @@ def analyze_precision_loss(
             original: Float data to quantize and restore.
             precision: Quantization precision.
             mode: Quantization mode, ``"decimal"`` or ``"binary"``.
+
+        Raises:
+            FEValidationError: If an entry is NaN or infinite, or its
+                quantized value is beyond an int64
+                (:meth:`QuantizationConfig.quantize_array`).
     """
     qcfg = QuantizationConfig(precision=precision, mode=mode)
     quantized = qcfg.quantize_array(original)

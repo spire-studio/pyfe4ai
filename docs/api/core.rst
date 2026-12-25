@@ -13,10 +13,16 @@ Scheme Registry
 .. automodule:: pyfe4ai.core.registry
    :members:
 
-The registered schemes (``standard``: whether the ``standard`` profile
-gives the scheme parameters; see :doc:`../security`):
+The registered schemes, with their kind and whether the ``standard`` profile
+refuses them (:doc:`../security`):
 
 .. scheme-registry-table::
+
+Stability Tiers
+---------------
+
+.. automodule:: pyfe4ai.core.stability
+   :members:
 
 Base Classes and the Parameter Cache
 ------------------------------------
@@ -52,6 +58,24 @@ Serialized Objects
    :members:
 
 .. automodule:: pyfe4ai.core.formats.threshold
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.ib_lwe
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.ib_unbounded_lwe
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.kp_ab_lwe
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.identity
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.keyissue
+   :members:
+
+.. automodule:: pyfe4ai.core.formats.ab_uipfe
    :members:
 
 Server and Client Ids

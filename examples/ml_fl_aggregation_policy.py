@@ -14,8 +14,8 @@ vectors and statistics, up to about 10^3 elements per aggregate (see
 one wrapper plays every party, for experiments only.
 
 **Known-insecure** (2026-11): a privacy defect of the published construction
-is known, and the details will be published once the authors have been
-notified (``docs/security.rst``). The scheme emits a
+is known, and the authors were notified on 2026-12-21 (``docs/security.rst``).
+The scheme emits a
 ``FESecurityWarning``, and the ``standard`` profile refuses it. Run this to see
 how the scheme is used, not to protect data.
 """

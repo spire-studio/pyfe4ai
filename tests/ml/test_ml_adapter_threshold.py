@@ -283,13 +283,18 @@ def test_label_parts_of_mixed_sharings_are_fetched_again_once(monkeypatch):
         aggregate_gradients(enc, w, label="a", prepared=mixed)
 
 
-def test_other_threshold_variants_are_still_refused():
+def test_the_separate_steps_are_for_this_scheme_only():
+    # the wrapper runs the servers of the other threshold MCFE in aggregate_gradients (test_ml_adapter_multi_party.py),
+    # but their partial decryptions have no wire form (ThresholdPartial)
     w = FESchemeWrapper("mcfe", "ddh_threshold", {"sec_param": 128, "eta": 1, "n": 2, "s": 2, "t": 2,
                                                   "lst_nid": NIDS[:2], "lst_sid": SIDS[:2]})
-    with pytest.raises(NotImplementedError, match="threshold"):
-        prepare_aggregation(w, {"nid_0": 1, "nid_1": 1}, shape=SHAPE, label="r")
+    prepared = prepare_aggregation(w, {"nid_0": 1, "nid_1": 1}, shape=SHAPE, label="r")
+    enc = {nid: encrypt_gradient(np.ones(SHAPE), w, nid=nid, label="r") for nid in NIDS[:2]}
+    with pytest.raises(NotImplementedError, match="ring_lwe_threshold.*ThresholdPartial"):
+        partial_decrypt_gradients(enc, w, prepared, server="sid_0")
     with pytest.raises(NotImplementedError, match="ring_lwe_threshold"):
-        combine_partial_decryptions({}, w, None)
+        combine_partial_decryptions({}, w, prepared)
+    np.testing.assert_allclose(aggregate_gradients(enc, w, label="r", prepared=prepared), 2 * np.ones(SHAPE))
 
 
 def _partial_dict():

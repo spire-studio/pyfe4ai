@@ -34,11 +34,13 @@ helpers in `benchmarks/_common.py`).
 | `fl-compare` | `bench_fl_compare.py` | the FL aggregation round (`encrypt_gradient` + `aggregate_gradients`) per scheme family, with backend, threads, ciphertext format and offline phase as options; appends JSON records for before / after comparisons. Headline results are in [`PERFORMANCE.md`](PERFORMANCE.md) |
 | `fl-aggregation` | | gradient aggregation through the ML adapter (`encrypt_gradient` + `aggregate_gradients`) for every registry entry it supports, each in a fresh parameter cache: wrapper construction, client encryption, functional-key derivation and decryption, ciphertext bytes per element (JSON and compact); `--elements`, `--clients`, `--schemes` |
 | `fl-multiparty` | | the same for the threshold and decentralized MCFE schemes, on their classes: client encryption, the servers' or clients' key shares, one server's partial decryption and the combination (`s = 3` servers, `t = 2`) |
-| `setup-costs` | | key generator construction (parameter generation) and `setup()` of every registry entry in a fresh parameter cache, with the parameters chosen (from the public parameters) and the size of the public parameters |
+| `setup-costs` | | key generator construction (parameter generation) and `setup()` of every registry entry in a fresh parameter cache, with the parameters chosen (from the public parameters) and the size of the public parameters (`bcfe/gc_ristretto255` for the `lr16` circuit of `bcfe`); an entry whose configuration is not accepted is listed as `unusable`, named on stderr, and the command exits with status 1 |
 | `fl-coverage` | `fl_path_coverage.py` | not a timing benchmark: runs the ML-adapter FL path for every registry entry with that variant's own test configuration and reports `usable` / `unusable` (with the reason) / `unverified` (pairing entries without a backend for the default group); `--output json` for machine-readable output |
 | `replicated-sharing` | `bench_replicated_sharing.py` | the replicated key sharing of the LWE threshold layers (`replicated`, `replicated-seeded`): dealing, a server's piece sums and its partial decryption with a cold cache, one JSON line per configuration (positional arguments `KIND S T SHARING [REPS]`) |
 | `offline-potential` | `bench_offline_potential.py` | per-element split of the DDH and DCR MCFE into label-dependent offline work and the online rest |
 | `fullysec-packing` | `bench_fullysec_packing.py` | the elementwise and packed layouts of `sife/fullysec_ring_lwe` |
+| `bcfe` | — | one slot of `bcfe/gc_ristretto255` per library circuit and data-wire mode: gate statistics of `guard(C)`, public-key table and ciphertext-component sizes, median time of issuing (h1), encrypting and decrypting at the given thread counts; one JSON line each |
+| `bcfe-gvw12` | — | the stateless bounded-collusion schemes `bcfe/gvw12_*` on toy circuits of low data degree (selected parities, products of two bits, a 3-bit comparison) for several `q` and `stat_param`: parameters, exact sizes, JSON sizes of a ciphertext and a key, median times of setup, key issuance, encryption and decryption; one JSON line each |
 
 The `fh-family` and `quadratic` commands, and `ndarray --group
 fh|quadratic|all`, need a pairing backend: the Rust extension for BLS12-381
@@ -50,7 +52,7 @@ commands (`sife` to `quadratic`, `ndarray`), `fl-aggregation`,
 `fl-multiparty` and `setup-costs` take `--security-profile standard`, which
 leaves the sizes to the profile and reports the schemes it refuses (they are
 skipped, with the reason on stderr or in the `note` column). Without the Rust
-extension the schemes run their Python implementation (about 5 to 35 times
+extension the schemes run their Python implementation (about 5 to 40 times
 slower on the lattice schemes) and say so once with an `FEWarning`;
 `pyfe4ai.backend_info()` reports what is in use, and `fl-compare` stores
 `pyfe4ai.backend.describe()` with its records.

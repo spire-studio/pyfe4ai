@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import os
 import pytest
+from decimal import Decimal
+from fractions import Fraction
 
 from pyfe4ai.core.exceptions import FEValidationError
 from pyfe4ai.ml import (
@@ -225,11 +227,14 @@ class TestFLAggregationMCFE:
         np.testing.assert_allclose(result, [3.0, 7.0], atol=0.2)
 
 
-# ── Multi-party variants are rejected with a clear error ───────────
+# ── Multi-party variants: run in-process, or rejected with a clear error ──
 
 
-class TestUnsupportedMultiPartyVariants:
-    """Regression (N12): used to fail with an opaque TypeError."""
+class TestMultiPartyVariants:
+    """Regression (N12): used to fail with an opaque TypeError. The decentralized
+    and threshold MCFE with the capability ``ml_servers`` are aggregated
+    in-process (tests/ml/test_ml_adapter_multi_party.py); one without it is
+    refused with a NotImplementedError."""
 
     NIDS = ["nid_0", "nid_1"]
 
@@ -239,7 +244,7 @@ class TestUnsupportedMultiPartyVariants:
             for nid in self.NIDS
         }
 
-    def test_decentralized_rejected(self):
+    def test_decentralized_runs_in_process(self):
         wrapper = FESchemeWrapper(
             "mcfe",
             "lwe_decentralized",
@@ -251,18 +256,16 @@ class TestUnsupportedMultiPartyVariants:
                 "lwe_n": 16,
                 "bound_x": 6,
                 "bound_y": 6,
-                "bound_u": 2,
             },
         )
         enc = self._encrypt_all(wrapper, "round-1")
-        with pytest.raises(NotImplementedError, match="decentralized"):
-            aggregate_gradients(
-                enc, wrapper, {nid: 1 for nid in self.NIDS}, label="round-1"
-            )
+        out = aggregate_gradients(enc, wrapper, {nid: 1 for nid in self.NIDS}, label="round-1")
+        np.testing.assert_allclose(out, [2.0, 4.0])
+        # still no central key: the wrapper derives it as the clients
         with pytest.raises(NotImplementedError, match="derive_function_decryption_key_share"):
             wrapper.get_decryption_keys("sid_0", fusion_weight={nid: [1] for nid in self.NIDS})
 
-    def test_threshold_rejected(self):
+    def test_threshold_runs_in_process(self):
         wrapper = FESchemeWrapper(
             "mcfe",
             "ddh_threshold",
@@ -277,10 +280,190 @@ class TestUnsupportedMultiPartyVariants:
             },
         )
         enc = self._encrypt_all(wrapper, "round-1")
-        with pytest.raises(NotImplementedError, match="threshold"):
-            aggregate_gradients(
-                enc, wrapper, {nid: 1 for nid in self.NIDS}, label="round-1"
-            )
+        out = aggregate_gradients(enc, wrapper, {nid: 1 for nid in self.NIDS}, label="round-1")
+        np.testing.assert_allclose(out, [2.0, 4.0])
+        assert out.dtype == np.float64
+
+    def test_decentralized_without_the_capability_rejected(self):
+        from pyfe4ai.primitives.pairing.pairing_backend import pairing_available
+
+        if not pairing_available():
+            pytest.skip("no pairing backend")
+        wrapper = FESchemeWrapper(
+            "mcfe",
+            "uipfe_pairing_decentralized",
+            {"eta": 1, "n": 2, "lst_nid": self.NIDS, "bound_x": 4, "bound_y": 4},
+        )
+        with pytest.raises(NotImplementedError, match="no ndarray helpers"):
+            encrypt_gradient(np.array([1.0]), wrapper, nid="nid_0", label="round-1")
+        with pytest.raises(NotImplementedError, match="decentralized.*ml_servers"):
+            aggregate_gradients({}, wrapper, {nid: 1 for nid in self.NIDS}, label="round-1")
+
+
+# ── encrypt_gradient: the adapter's one conversion to real floats ────────
+
+
+def _gradient_wrapper(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYFE4AI_CACHE_DIR", os.path.join(tmp_path, "config"))
+    return FESchemeWrapper("mcfe", "ddh", {"sec_param": 128, "eta": 1, "n": 2, "lst_nid": ["c0", "c1"]}, precision=2)
+
+
+def _encrypted_arrays(wrapper, monkeypatch):
+    """What encrypt_gradient hands the scheme, by client and label."""
+    seen = {}
+    cls = wrapper._crypto_cls
+    real = cls.encrypt_lst_ndarray
+
+    def spy(self, lst_ndarray, **kwargs):
+        seen[(self.id, kwargs.get("label"))] = lst_ndarray[0]
+        return real(self, lst_ndarray, **kwargs)
+
+    monkeypatch.setattr(cls, "encrypt_lst_ndarray", spy)
+    return seen
+
+
+_SECRET = "patient-4711"
+
+
+@pytest.mark.parametrize("gradient", [
+    np.array([1.0 + 2.0j, 0.5]),                                 # a complex dtype: numpy kept the real part
+    np.array([0.5, complex(1, 2)], dtype=object),               # a complex entry of an object array
+    np.array([0.5, np.array(1 + 2j)], dtype=object),            # a 0-d complex array in an object array
+    np.array(["0.5", _SECRET], dtype=object),                   # a string that is no number
+    [0.5, _SECRET],                                             # the same in a list
+    np.array([0.5, {"value": _SECRET}], dtype=object),          # a dict entry
+    np.array([0.5, 10 ** 400], dtype=object),                   # an integer beyond a float
+    [[0.5, 1.0], [2.0]],                                        # a ragged list
+], ids=["complex", "complex-entry", "complex-0d", "string", "string-list", "dict", "big-int", "ragged"])
+def test_encrypt_gradient_refuses_entries_that_are_no_real_float(gradient, tmp_path, monkeypatch):
+    wrapper = _gradient_wrapper(tmp_path, monkeypatch)
+    with pytest.raises(FEValidationError, match="encrypt_gradient\\(\\): the entries of the gradient must be real "
+                                                "numbers") as info:
+        encrypt_gradient(gradient, wrapper, nid="c0", label="r1")
+    assert _SECRET not in str(info.value) and "4711" not in str(info.value) and "1e+400" not in str(info.value)
+    assert info.value.__cause__ is None and info.value.__suppress_context__
+    assert wrapper._encrypted_labels == set()  # refused before the label is reserved
+    encrypt_gradient(np.array([0.5, 1.0]), wrapper, nid="c0", label="r1")
+
+
+@pytest.mark.parametrize("gradient", [
+    np.array([0.25, -1.5, 3.0]),
+    np.array([1, -2, 3], dtype=np.int64),
+    np.array([1, 2, 25], dtype=np.uint8),
+    np.array([0.1, -0.7, 2.5], dtype=np.float32),
+    np.array([True, False, True]),
+    np.array(["0.25", "-1.5", "3"], dtype=object),
+    np.array(["0.25", "-1.5", "3"]),
+    [Decimal("0.25"), Fraction(-3, 2), 3],
+    [[0.5, 1.25], [-2.0, 7.0]],
+    [1.75],
+], ids=["float", "int", "uint8", "float32", "bool", "str-object", "str", "decimal-fraction", "nested", "one"])
+def test_encrypt_gradient_encrypts_what_it_encrypted_before(gradient, tmp_path, monkeypatch):
+    wrapper = _gradient_wrapper(tmp_path, monkeypatch)
+    seen = _encrypted_arrays(wrapper, monkeypatch)
+    enc = encrypt_gradient(gradient, wrapper, nid="c0", label="r1")
+    before = np.asarray(gradient).astype(np.float64)  # the conversion of the versions before
+    got = seen[("c0", "r1")]
+    assert got.dtype == np.float64 and got.shape == before.shape and enc.shape == before.shape
+    assert np.array_equal(got, before) and got.tobytes() == before.tobytes()
+    other = encrypt_gradient(np.zeros(before.shape), wrapper, nid="c1", label="r1")
+    out = aggregate_gradients({"c0": enc, "c1": other}, wrapper, {"c0": 1, "c1": 1}, label="r1")
+    np.testing.assert_allclose(out, np.round(before, 2))
+
+
+def test_encrypt_gradient_takes_a_torch_tensor_as_before(tmp_path, monkeypatch):
+    torch = pytest.importorskip("torch")
+    wrapper = _gradient_wrapper(tmp_path, monkeypatch)
+    seen = _encrypted_arrays(wrapper, monkeypatch)
+    tensor = torch.tensor([0.25, -1.5, 3.0], dtype=torch.float32, requires_grad=True)
+    encrypt_gradient(tensor, wrapper, nid="c0", label="r1")
+    assert seen[("c0", "r1")].tobytes() == tensor.detach().cpu().numpy().astype(np.float64).tobytes()
+    with pytest.raises(FEValidationError, match="real numbers"):
+        encrypt_gradient(torch.tensor([1 + 2j]), wrapper, nid="c1", label="r1")
+
+
+# ── 0-d gradients: refused by every scheme of the FL helpers ─────────────
+
+
+_POLICY_ATTRIBUTES = ["org:A", "role:auditor"]
+_T = {"s": 3, "t": 2, "lst_sid": ["s0", "s1", "s2"]}
+_FH = {"sec_param": 64, "bound_x": 4, "bound_y": 4}
+_LWE = {"sec_param": 64, "lwe_n": 16, "bound_x": 6, "bound_y": 6}
+_RING = {"sec_param": 64, "ring_n": 16, "bound_x": 4, "bound_y": 3, "bound_u": 1}
+#: The schemes of the rows "aggregation (adapter)" of docs/api/ml.rst, with small configurations (3 clients).
+ZERO_D_CONFIGS = {
+    "mcfe/ddh": {"sec_param": 128},
+    "mcfe/ddh_ristretto255": {},
+    "mcfe/lwe": dict(_LWE),
+    "mcfe/paillier": {"sec_param": 64, "bit_length": 64, "bound_x": 10, "bound_y": 10},
+    "mcfe/damgard": {"sec_param": 64, "modulus_length": 64, "bound": 10},
+    "mcfe/ring_lwe": {"sec_param": 64, "ring_n": 16, "bound_x": 2, "bound_y": 2},
+    "mcfe/fullysec_lwe": {"sec_param": 64, "lwe_n": 24, "bound_x": 8, "bound_y": 8},
+    "mcfe/fh_multi_ipe_pairing": dict(_FH),
+    "mcfe/fh_multi_ipe_pairing_threshold": dict(_FH, **_T),
+    "mcfe/fh_multi_ipe_pairing_decentralized": dict(_FH),
+    "mcfe/ddh_threshold": dict({"sec_param": 128}, **_T),
+    "mcfe/ddh_decentralized": {"sec_param": 128},
+    "mcfe/lwe_threshold": dict(_LWE, **_T),
+    "mcfe/lwe_decentralized": dict(_LWE),
+    "mcfe/ring_lwe_threshold": dict(_RING, **_T),
+    "mcfe/ring_lwe_decentralized": dict(_RING),
+    "mcfe/paillier_decentralized": {"sec_param": 64, "bit_length": 64, "bound_x": 10, "bound_y": 10},
+    "mcfe/kp_ab_pairing": dict(_FH),
+    "mcfe/ab_uipfe_pairing": dict(_FH),
+}
+ZERO_D_NIDS = ["c0", "c1", "c2"]
+
+
+def test_the_0d_configurations_cover_the_aggregation_schemes():
+    from tests.ml.test_ml_scheme_table import _table
+
+    assert set(ZERO_D_CONFIGS) == {sid for sid, use in _table().items() if use == "aggregation (adapter)"}
+
+
+@pytest.mark.parametrize("scheme_id", sorted(ZERO_D_CONFIGS))
+def test_every_aggregation_scheme_refuses_a_0d_gradient(scheme_id, tmp_path, monkeypatch):
+    import warnings
+
+    from pyfe4ai.core import registry
+    from pyfe4ai.ml import precompute_gradient
+    from pyfe4ai.primitives.pairing.pairing_backend import pairing_available
+
+    scheme = registry.get_scheme(scheme_id)
+    if scheme.has(registry.PAIRING_GROUP) and not pairing_available():
+        pytest.skip("no pairing backend for the default group")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYFE4AI_CACHE_DIR", os.path.join(tmp_path, "config"))
+    config = dict(ZERO_D_CONFIGS[scheme_id], eta=1, n=3, lst_nid=ZERO_D_NIDS)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # mcfe/kp_ab_pairing is known-insecure and says so
+        wrapper = FESchemeWrapper(*scheme_id.split("/"), config)
+    gated = scheme.has(registry.ACCESS_CONTROL)
+    extra = {"attributes": _POLICY_ATTRIBUTES} if gated else {}
+    for scalar in (np.float64(1.0), np.array(1.0), 1, [[[1.0]]][0][0][0]):
+        with pytest.raises(ValueError, match="encrypt_gradient\\(\\): the gradient is a 0-d array .*np.atleast_1d"):
+            encrypt_gradient(scalar, wrapper, nid="c0", label="r1", **extra)
+    if hasattr(wrapper._crypto_cls, "precompute"):
+        with pytest.raises(ValueError, match="precompute_gradient\\(\\): shape \\(\\) .*np.atleast_1d"):
+            precompute_gradient((), wrapper, nid="c0", label="r1")
+    assert wrapper._encrypted_labels == set()  # nothing reserved: label r1 is still free
+    # a gradient of one element, under the label of the refused calls
+    enc = {nid: encrypt_gradient(np.array([1.0]), wrapper, nid=nid, label="r1", **extra) for nid in ZERO_D_NIDS}
+    out = aggregate_gradients(enc, wrapper, {nid: 1 for nid in ZERO_D_NIDS}, label="r1",
+                              **({"policy": "and(org:A, role:auditor)"} if gated else {}))
+    np.testing.assert_allclose(out, [3.0])
+    assert np.shape(out) == (1,)
+
+
+def test_a_single_input_scheme_refuses_a_0d_gradient(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYFE4AI_CACHE_DIR", os.path.join(tmp_path, "config"))
+    wrapper = FESchemeWrapper("sife", "lwe", {"sec_param": 64, "eta": 1, "lwe_n": 16, "bound_x": 20, "bound_y": 20})
+    with pytest.raises(ValueError, match="0-d array"):
+        encrypt_gradient(np.array(2.0), wrapper)
+    enc = encrypt_gradient(np.array([2.0]), wrapper)
+    np.testing.assert_allclose(aggregate_gradients({"nid_default": enc}, wrapper, {"nid_default": 3}), [6.0])
 
 
 # ── EncryptedGradient serialization ───────────────────────────────
@@ -325,7 +508,7 @@ def test_mife_refused_for_gradient_aggregation(variant):
         aggregate_gradients({}, wrapper, {"nid_0": 1, "nid_1": 1})
 
 
-# ── single-trust-domain policy (regressions of the pre-PR review) ──
+# ── single-trust-domain policy (regressions) ──
 
 
 def _mcfe_wrapper(precision=1):

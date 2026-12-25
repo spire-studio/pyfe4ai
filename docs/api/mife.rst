@@ -84,3 +84,17 @@ FH-Multi-IPE (Pairing)
 .. automodule:: pyfe4ai.schemes.mife.fh_multi_ipe_pairing
    :members:
    :undoc-members:
+
+Ciphertext Policy per Slot (Pairing, experimental)
+--------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.mife.cp_ab_pairing
+   :members:
+   :undoc-members:
+
+Weak Multi-Input Attribute-Based Unbounded IPFE (Pairing, experimental, not for FL)
+-----------------------------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.mife.ab_uipfe_pairing
+   :members:
+   :undoc-members:

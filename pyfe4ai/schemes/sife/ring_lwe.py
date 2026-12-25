@@ -16,9 +16,16 @@ is ``sk_y = sum y_i s_i``. A plaintext is an ``eta x k`` matrix (``k <= ring_n``
 column ``j`` in coefficient ``j``): ``ct0 = a r + f0``,
 ``ct_i = pk_i r + f_i + Delta x_i`` with ``r, f0 <- D_sigma2``,
 ``f_i <- D_sigma3``; decryption rounds ``sum y_i ct_i - ct0 sk_y``. Parameters
-come from :func:`pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_parameters`; ``ring_n``
-defaults to the toy value ``DEFAULT_RING_N`` (versions <= 0.2.0 claimed to
-derive it but always chose 32).
+come from :func:`pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_selective_parameters`
+with ``sigma1`` times
+:func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_packing_factor`
+(``sqrt(min(eta - 1, ring_n))``, 1 for ``eta <= 2``), so that the proof covers
+a ciphertext of up to ``ring_n`` vectors (:func:`ring_lwe_parameters`).
+Versions 0.5.0 and earlier derived the widths for one vector per
+ciphertext: their parameter records with ``eta >= 3`` are regenerated, and
+their public parameters of the ``standard`` profile (or of no profile,
+versions <= 0.3.0) encrypt one vector per ciphertext only. ``ring_n`` defaults to the toy value ``DEFAULT_RING_N``
+(versions <= 0.2.0 claimed to derive it but always chose 32).
 """
 
 from __future__ import annotations
@@ -33,9 +40,10 @@ from pyfe4ai.core.base import IPFEAbsCrypto
 from pyfe4ai.core.base import IPFEAbsKeyGenerator
 from pyfe4ai.core.base import ParameterCacheMixin
 from pyfe4ai.core.profiles import STANDARD
+from pyfe4ai.core.profiles import TOY
 from pyfe4ai.core.constants import CryptoCONST
 from pyfe4ai.primitives.lattice.ring_lwe_utils import (
-    bmms21_parameters,
+    bmms21_packing_factor,
     bmms21_selective_parameters,
     center_matrix,
     check_key_rows,
@@ -61,6 +69,7 @@ from pyfe4ai.core.formats.ring_lwe import SIFERingLWEFunctionalKey
 from pyfe4ai.core.formats.ring_lwe import SIFERingLWEParameters
 from pyfe4ai.core.formats.ring_lwe import SIFERingLWERecord
 from pyfe4ai.core.versions import record_matches
+from pyfe4ai.core.versions import SIFE_RING_LWE_PACKED_RECORD
 from pyfe4ai.core.versions import SIFE_RING_LWE_RECORD
 from pyfe4ai._validation import int_vector
 from pyfe4ai.primitives.lattice.ring_lwe_utils import seeded_polynomial
@@ -78,6 +87,35 @@ _transpose = transpose
 _mat_vec_mul = mat_vec_mul
 _center_matrix = center_matrix
 _decode_vector = decode_vector
+
+
+def ring_lwe_parameters(sec_param: int, eta: int, bound_x, bound_y, ring_n: int) -> dict:
+    """The parameters of SIFE Ring-LWE for *ring_n*: those of
+    :func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_selective_parameters`
+    with ``sigma1`` times
+    :func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_packing_factor`,
+    ``sqrt(D*)`` with ``D* = min(eta - 1, ring_n)`` (1 for ``eta <= 2``), so
+    that a ciphertext may hold up to ``ring_n`` vectors (BMMS21 Remark 1).
+
+    The proof of BMMS21 Sec. 4 rewrites the keys along one plaintext
+    difference ``alpha`` (step G3 -> G4, Lemma 1, ``||alpha|| <= 2 X
+    sqrt(eta)``). With ``k`` packed vectors it rewrites them along ``d``
+    of the differences instead, ``d`` their rank, chosen after the challenge
+    so that every difference is an integer combination of them modulo the
+    prime ``q``; their spectral norm is at most ``2 X sqrt(eta) sqrt(d)``,
+    and ``d = eta`` needs only the identity (no key but ``y = 0`` is legal),
+    hence ``d <= D*``.
+    """
+    factor = bmms21_packing_factor(eta, ring_n)
+    return bmms21_selective_parameters(
+        sec_param, eta, bound_x, bound_y, ring_n,
+        security_bound_x=None if factor == 1.0 else float(bound_x) * factor,
+    )
+
+
+def _record_version(eta: int, ring_n: int) -> str:
+    """The ``param_version`` of a record of these parameters (:mod:`pyfe4ai.core.versions`)."""
+    return SIFE_RING_LWE_RECORD if bmms21_packing_factor(eta, ring_n) == 1.0 else SIFE_RING_LWE_PACKED_RECORD
 
 
 class SIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
@@ -112,9 +150,14 @@ class SIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         if self.security_profile == STANDARD:
             check_ring_lwe(self.ring_n, self.q, self._params_for(self.ring_n)[1])
 
+    def _bmms21(self, ring_n: int) -> dict:
+        """The parameters of :func:`ring_lwe_parameters` for *ring_n* (packing
+        factor included, recomputed for every candidate of ``ring_n="auto"``)."""
+        return ring_lwe_parameters(self.sec_param, self.eta, self.bound_x, self.bound_y, ring_n)
+
     def _params_for(self, ring_n: int) -> tuple:
         """``(q, rlwe_width)`` that :meth:`_generate_and_save` derives for *ring_n*."""
-        P = bmms21_selective_parameters(self.sec_param, self.eta, self.bound_x, self.bound_y, ring_n)
+        P = self._bmms21(ring_n)
         return P["q"], P["rlwe_width"]
 
     def _apply_parameters(self, param: dict) -> None:
@@ -132,28 +175,27 @@ class SIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         """The cached record must match the config and the parameters derived
         from it; only the seed of ``a`` is random."""
         if not record_matches(param, {
-            "param_version": SIFE_RING_LWE_RECORD, "sec_param": self.sec_param, "eta": self.eta,
-            "bound_x": gp.digits(self.bound_x), "bound_y": gp.digits(self.bound_y), "ring_n": self.ring_n,
+            "param_version": _record_version(self.eta, self.ring_n), "sec_param": self.sec_param,
+            "eta": self.eta, "bound_x": gp.digits(self.bound_x), "bound_y": gp.digits(self.bound_y),
+            "ring_n": self.ring_n,
         }):
             return False
-        p, q, sigma1, sigma2, sigma3 = bmms21_parameters(
-            self.sec_param, self.eta, self.bound_x, self.bound_y, self.ring_n
-        )
+        P = self._bmms21(self.ring_n)
         return record_matches(param, {
-            "p": gp.digits(p), "q": gp.digits(q), "sigma1": sigma1, "sigma2": sigma2, "sigma3": sigma3,
+            "p": gp.digits(P["p"]), "q": gp.digits(P["q"]), "sigma1": P["sigma1"], "sigma2": P["sigma2"],
+            "sigma3": P["sigma3"],
         })
 
     def _generate_and_save(self, param_file: str) -> None:
-        self.p, self.q, self.sigma1, self.sigma2, self.sigma3 = bmms21_parameters(
-            self.sec_param, self.eta, self.bound_x, self.bound_y, self.ring_n
-        )
+        P = self._bmms21(self.ring_n)
+        self.p, self.q, self.sigma1, self.sigma2, self.sigma3 = P["p"], P["q"], P["sigma1"], P["sigma2"], P["sigma3"]
         self.a_seed = secrets.token_hex(32)
         self.A = seeded_polynomial(self.a_seed, self.q, self.ring_n)
 
         with open(param_file, "w", encoding="utf-8") as f:
             json.dump(
                 SIFERingLWERecord.new(
-                    param_version=SIFE_RING_LWE_RECORD,
+                    param_version=_record_version(self.eta, self.ring_n),
                     sec_param=self.sec_param,
                     eta=self.eta,
                     ring_n=self.ring_n,
@@ -223,6 +265,51 @@ class SIFERingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         return SIFERingLWEFunctionalKey.new(sk_y=[gp.digits(v) for v in sk_y], y=y).to_dict()
 
 
+#: Relative tolerance of :func:`check_packing_covered`: a ``sigma1`` written with 15 significant digits stays
+#: within it, while the smallest packing factor above 1 (``sqrt(1 + 1/(4 n))`` for ``n`` MIFE slots and an RNS
+#: ``q``, ``F`` being a multiple of 1/4) exceeds 1 by far more for any realistic ``n``.
+_SIGMA1_RTOL = 1e-9
+#: The public-parameter fields :func:`check_packing_covered` derives from (its verdict is kept for these values).
+_PACKING_FIELDS = ("sigma1", "sec_param", "eta", "n", "bound_x", "bound_y", "ring_n", "q_factors", "security_profile")
+
+
+def check_packing_covered(crypto, pp: dict, derive=None) -> None:
+    """Refuse to pack several vectors into one ciphertext under public
+    parameters *pp* whose ``sigma1`` is below the one this version derives for
+    them (:func:`ring_lwe_parameters`, or *derive*, a function of *pp* that
+    returns the derived parameters; up to a relative ``1e-9``): those of
+    versions 0.5.0 and earlier with ``eta >= 3``, derived for one vector per
+    ciphertext. This applies to public parameters of the ``standard`` profile
+    and to those without a ``security_profile`` (versions <= 0.3.0, taken as
+    ``standard``); under ``toy`` (no security claim) nothing is refused.
+    Their ciphertexts of one vector stay within that derivation's proof, and
+    their records still decrypt. The verdict is kept on *crypto* for the
+    values of the public-parameter fields it depends on.
+
+    Raises:
+        FEKeyError: For such public parameters (set up new keys with this
+            version to pack).
+    """
+    if pp.get("security_profile") == TOY or int(pp.get("eta", 1)) <= 2:
+        return
+    key = tuple(str(pp.get(field)) for field in _PACKING_FIELDS)
+    cached = crypto.__dict__.get("_packing_covered")
+    if cached is None or cached[0] != key:
+        if derive is None:
+            derived = ring_lwe_parameters(
+                pp["sec_param"], int(pp["eta"]), gp.mpz(pp["bound_x"]), gp.mpz(pp["bound_y"]), int(pp["ring_n"]))
+        else:
+            derived = derive(pp)
+        cached = crypto._packing_covered = (key, float(pp["sigma1"]) >= derived["sigma1"] * (1 - _SIGMA1_RTOL))
+    if not cached[1]:
+        raise FEKeyError(
+            "these public parameters (eta = {}; standard profile, or versions <= 0.3.0, which record none) have the "
+            "widths that versions 0.5.0 and earlier derived for one vector per ciphertext, which do not cover "
+            "several vectors in one ciphertext: encrypt one vector per ciphertext, or set up new keys with this "
+            "version to pack".format(pp["eta"])
+        )
+
+
 class SIFERingLWE(IPFEAbsCrypto):
     """Crypto operations for Ring-LWE-based single-input inner-product FE."""
 
@@ -288,6 +375,24 @@ class SIFERingLWE(IPFEAbsCrypto):
         return cached[2]
 
     def encrypt(self, matrix_pt: list[list[int]]) -> dict:
+        """Encrypt up to ``ring_n`` vectors at once (BMMS21 Remark 1): a matrix
+        of ``eta`` rows, one per coordinate, whose ``k`` columns are the
+        vectors.
+
+        Returns:
+            The ciphertext (``SIFERingLWECiphertext``: ``ct0``, ``ct1`` and the
+            number of vectors ``k``).
+
+        Raises:
+            FEKeyError: If the public parameters or the encryption key are
+                missing, or for several vectors under public parameters of the
+                ``standard`` profile (or of none) whose ``sigma1`` was derived
+                for one vector per ciphertext (versions 0.5.0 and earlier,
+                ``eta >= 3``; see :func:`check_packing_covered`).
+            FEValidationError: If the matrix is not a list of ``eta`` rows of
+                ``k`` integers (``1 <= k <= ring_n``), or an entry exceeds
+                ``bound_x``.
+        """
         if not self._has_public_parameters():
             raise FEKeyError("no public parameters provided for encryption")
         if not self._has_private_keys():
@@ -299,6 +404,8 @@ class SIFERingLWE(IPFEAbsCrypto):
         k = len(matrix_pt[0])
         if not 0 < k <= self.pp["ring_n"]:
             raise FEValidationError("plaintext column count must be 1..ring_n")
+        if k > 1:
+            check_packing_covered(self, self.pp)
         matrix_pt = [
             int_vector(row, "plaintext row", length=k, bound=int(self.pp["bound_x"]))
             for row in matrix_pt

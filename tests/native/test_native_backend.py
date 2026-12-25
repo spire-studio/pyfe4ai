@@ -321,6 +321,13 @@ def test_decrypt_identical_honest_and_random(cfg):
     assert py == nat and nat[1] is None and nat[3] is None and nat.count(None) == 2
 
 
+class _OwnStr(str):
+    """A str whose str() is not its characters: the native readers must take it to Python (int(str(v)))."""
+
+    def __str__(self):
+        return "1" + str.__str__(self)
+
+
 def test_decrypt_value_formats_and_errors():
     kg, pp, clients, agg = _setup(1, 16, 64, 2, 2)
     weights = {nid: [1] for nid in clients}
@@ -341,12 +348,17 @@ def test_decrypt_value_formats_and_errors():
         lambda c: c.__setitem__("ct1", tuple(c["ct1"])),
         lambda c: c.__setitem__("ct0", (c["ct0"][0],)),
         lambda c: c["ct1"].__setitem__(4, "٣"),                            # non-ASCII digit
+        lambda c: c["ct1"].__setitem__(5, _OwnStr(c["ct1"][5])),            # a str subclass: its str()
+        lambda c: c["ct1"].__setitem__(6, "0" * 90 + c["ct1"][6]),          # longer than the native reader takes
+        lambda c: c["ct1"].__setitem__(7, "7"),                             # one character
     ]
     for f in ok_variants:
         py, nat = _decrypt_both(agg, variant(f), dk["sk_y"], dk["z"], weights, 16)
         assert py == nat
     bad_variants = [
         lambda c: c["ct1"].__setitem__(0, "12a"),
+        lambda c: c["ct1"].__setitem__(0, "1\ud8002"),                     # a lone surrogate (no UTF-8 form)
+        lambda c: c["ct1"].__setitem__(0, "12\x0034"),
         lambda c: c["ct1"].__setitem__(0, 1.5),
         lambda c: c["ct1"].__setitem__(0, None),
         lambda c: c["ct1"].pop(),
@@ -575,6 +587,8 @@ def test_threshold_value_formats_and_errors_identical(cfg, native_calls):
         (lambda c: c["ct1"].__setitem__(1, "+" + c["ct1"][1]), False, True),
         (lambda c: c["ct1"].__setitem__(4, "٣"), False, False),                       # non-ASCII digit
         (lambda c: c["ct1"].__setitem__(5, str(2 ** 300)), False, False),             # beyond 2^256
+        (lambda c: c["ct1"].__setitem__(6, _OwnStr(c["ct1"][6])), False, False),       # a str subclass: its str()
+        (lambda c: c["ct1"].__setitem__(7, "0" * 90 + c["ct1"][7]), False, True),      # longer than the reader takes
     ]
     for f, native, same in variants:
         native_calls.clear()
@@ -584,6 +598,7 @@ def test_threshold_value_formats_and_errors_identical(cfg, native_calls):
         assert (nat["w"] == reference["w"]) == same  # same values: the same noise
     bad_variants = [
         lambda c: c["ct1"].__setitem__(0, "12a"),
+        lambda c: c["ct1"].__setitem__(0, "1\ud8002"),                     # a lone surrogate (no UTF-8 form)
         lambda c: c["ct1"].__setitem__(0, 1.5),
         lambda c: c["ct1"].__setitem__(0, None),
         lambda c: c["ct1"].pop(),

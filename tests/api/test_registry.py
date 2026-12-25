@@ -18,6 +18,7 @@ from pyfe4ai.core import config as configs
 from pyfe4ai.core import profiles, registry
 from pyfe4ai.core import status as st
 from pyfe4ai.core.base import IPFEAbsCrypto, IPFEAbsKeyGenerator
+from pyfe4ai.core.circuit_base import CircuitFEAbsCrypto, CircuitFEAbsKeyGenerator
 from pyfe4ai.core.exceptions import FESecurityWarning, FEValidationError
 from pyfe4ai.ml import wrapper as ml_wrapper
 
@@ -26,7 +27,8 @@ SCHEMES = registry.SCHEMES
 IDS = [s.id for s in SCHEMES]
 
 #: Base classes of several schemes, defined outside the registered modules.
-SHARED_BASES = {"DDHKeyGeneratorBase", "DamgardDDHKeyGeneratorBase", "ECDDHKeyGeneratorBase", "ECDDHCryptoBase"}
+SHARED_BASES = {"DDHKeyGeneratorBase", "DamgardDDHKeyGeneratorBase", "ECDDHKeyGeneratorBase", "ECDDHCryptoBase",
+                "GVW12KeyGeneratorBase", "GVW12CryptoBase"}
 
 
 @pytest.fixture(autouse=True)
@@ -35,8 +37,13 @@ def _cache(tmp_path, monkeypatch):
     monkeypatch.setenv("PYFE4AI_CACHE_DIR", os.path.join(str(tmp_path), "config"))
 
 
+#: The abstract bases of a registered key generator and crypto class: inner-product FE, or circuit FE (bcfe).
+KEY_GENERATOR_BASES = (IPFEAbsKeyGenerator, CircuitFEAbsKeyGenerator)
+CRYPTO_BASES = (IPFEAbsCrypto, CircuitFEAbsCrypto)
+
+
 def test_entries_are_unique_and_complete():
-    assert len(SCHEMES) == len(set(IDS)) == 46
+    assert len(SCHEMES) == len(set(IDS)) == 62
     assert {s.family for s in SCHEMES} == set(registry.FAMILIES)
     for s in SCHEMES:
         assert s.kind in registry.KINDS
@@ -53,7 +60,9 @@ def test_classes_are_named_after_the_id(scheme):
     assert (kg.__name__, crypto.__name__) == (registry.class_name(scheme.id, "KeyGenerator"),
                                               registry.class_name(scheme.id))
     assert kg.__module__ == crypto.__module__ == module.__name__
-    assert issubclass(kg, IPFEAbsKeyGenerator) and issubclass(crypto, IPFEAbsCrypto)
+    assert issubclass(kg, KEY_GENERATOR_BASES) and issubclass(crypto, CRYPTO_BASES)
+    circuit_fe = issubclass(kg, CircuitFEAbsKeyGenerator)
+    assert circuit_fe == issubclass(crypto, CircuitFEAbsCrypto) == (scheme.family == "bcfe")
     assert scheme.config.__name__ == registry.class_name(scheme.id, "Config") and scheme.config.SCHEME == scheme.key
 
 
@@ -74,7 +83,7 @@ def test_every_scheme_class_is_registered():
         module = importlib.import_module(info.name)
         for name, obj in vars(module).items():
             if (inspect.isclass(obj) and obj.__module__ == module.__name__ and not name.startswith("_")
-                    and issubclass(obj, (IPFEAbsKeyGenerator, IPFEAbsCrypto)) and name not in SHARED_BASES):
+                    and issubclass(obj, KEY_GENERATOR_BASES + CRYPTO_BASES) and name not in SHARED_BASES):
                 found.add(obj)
     assert found == registered
 
@@ -163,7 +172,7 @@ def test_structural_capabilities(scheme):
         crypto, "combine_function_decryption_key_share")
     assert (registry.DECENTRALIZED in caps) == decentralized
     assert (registry.PAIRING_GROUP in caps) == ("pairing_group_param" in scheme.config.OPTIONS)
-    assert (registry.ML_SERVERS in caps) <= (registry.THRESHOLD in caps)
+    assert (registry.ML_SERVERS in caps) <= (registry.THRESHOLD in caps or registry.DECENTRALIZED in caps)
 
 
 #: Ring-LWE configs small enough to set up quickly (every scheme of the kind).
@@ -225,7 +234,9 @@ def test_the_ml_adapter_serves_the_registered_schemes():
         return types.SimpleNamespace(scheme_type=scheme.family, variant=scheme.variant)
 
     for s in SCHEMES:
-        assert ml_wrapper._serves_threshold(stub(s)) == s.has(registry.ML_SERVERS)
+        assert ml_wrapper._serves_multi_party(stub(s)) == s.has(registry.ML_SERVERS)
+        assert ml_wrapper._serves_threshold(stub(s)) == s.has(registry.ML_SERVERS, registry.THRESHOLD)
+        assert ml_wrapper._serves_decentralized(stub(s)) == s.has(registry.ML_SERVERS, registry.DECENTRALIZED)
     with pytest.raises(ValueError, match=r"Unknown scheme 'mcfe/nope'. Supported: \[") as info:
         ml_wrapper.FESchemeWrapper("mcfe", "nope", {})
     assert str(sorted(IDS)) in str(info.value)
@@ -298,7 +309,7 @@ def test_every_benchmark_command_has_a_module_and_help(capsys, monkeypatch):
     run = _load(ROOT / "benchmarks" / "run.py")
     modules = {c.module for c in run.COMMANDS.values()}
     files = {p.stem for p in (ROOT / "benchmarks" / "commands").glob("*.py")} - {"__init__"}
-    assert modules == files and len(run.COMMANDS) == 20
+    assert modules == files and len(run.COMMANDS) == 22
     for name in run.COMMANDS:
         with pytest.raises(SystemExit) as stop:
             run.main([name, "--help"])
@@ -307,3 +318,59 @@ def test_every_benchmark_command_has_a_module_and_help(capsys, monkeypatch):
     with pytest.raises(SystemExit) as stop:
         run.main(["nope"])
     assert stop.value.code == 2
+
+
+# ---------------------------------------------------------------------------
+# 0.6: the bounded-key family bcfe
+
+
+def test_the_bounded_key_entry():
+    scheme = registry.get_scheme("bcfe/gc_ristretto255")
+    assert registry.FAMILIES["bcfe"] == "BCFE" and registry.class_name(scheme.id) == "BCFEGCRistretto255"
+    assert (scheme.key_generator_name, scheme.config_name) == ("BCFEGCRistretto255KeyGenerator",
+                                                               "BCFEGCRistretto255Config")
+    assert scheme.kind == registry.EC and scheme.refused == ""
+    assert (scheme.status.status, scheme.status.fidelity) == (registry.EXPERIMENTAL, registry.ADAPTED)
+    assert scheme.status.reference == "SS10 §3.3 (one single-key instance per issued function) + ZRE15 half-gates"
+    for text in ("max_keys", "GVW12 / AV19", "after their slot existed", "IND", "the key holder learns w",
+                 "hardwired", "(h')"):
+        assert text in scheme.status.note, text
+    assert scheme.capabilities == {registry.BOUNDED_KEYS}
+    assert registry.BOUNDED_KEYS == "bounded_keys" and "max_keys" in registry.CAPABILITIES[registry.BOUNDED_KEYS]
+    four = [scheme.id, "bcfe/gc_mlkem", "bcfe/gvw12_ristretto255", "bcfe/gvw12_ristretto255_adaptive"]
+    assert registry.list_schemes(capabilities="bounded_keys") == [scheme.id, "bcfe/gc_mlkem"]
+    assert registry.list_schemes("bcfe") == four
+    assert registry.list_schemes(kind=registry.EC)[-4:] == four
+    # the bounded-key scheme is built through the profile like the others: standard sets nothing for its kind
+    config = scheme.config({"security_profile": "standard"})
+    assert configs.resolve(config, scheme.key) == config
+    assert not scheme.has(registry.LABELS, registry.THRESHOLD) and not ml_wrapper._serves_threshold(
+        types.SimpleNamespace(scheme_type="bcfe", variant="gc_ristretto255"))
+
+
+def test_the_ml_adapter_refuses_the_bounded_key_family():
+    from pyfe4ai import circuits
+
+    with pytest.raises(NotImplementedError, match="bcfe"):
+        ml_wrapper.FESchemeWrapper("bcfe", "gc_ristretto255", {"circuit": circuits.linear_threshold(1, 1, 1)})
+
+
+# ---------------------------------------------------------------------------
+# the stateless bounded-collusion schemes (GVW12 Sec. 5)
+
+
+@pytest.mark.parametrize("scheme_id,crypto", [("bcfe/gvw12_ristretto255", "BCFEGVW12Ristretto255"),
+                                              ("bcfe/gvw12_ristretto255_adaptive", "BCFEGVW12Ristretto255Adaptive")])
+def test_the_bounded_collusion_entries(scheme_id, crypto):
+    scheme = registry.get_scheme(scheme_id)
+    assert registry.class_name(scheme.id) == crypto
+    assert (scheme.key_generator_name, scheme.config_name) == (crypto + "KeyGenerator", crypto + "Config")
+    assert scheme.kind == registry.EC and scheme.refused == ""
+    assert (scheme.status.status, scheme.status.fidelity) == (registry.EXPERIMENTAL, registry.ADAPTED)
+    assert scheme.status.reference.startswith("GVW12 Sec. 5")
+    for text in ("stateless", "at most q keys", "data degree at most 16", "the key holder learns w"):
+        assert text in scheme.status.note, text
+    assert ("NA-SIM" in scheme.status.note) != ("AD-SIM" in scheme.status.note)
+    assert scheme.capabilities == {registry.BOUNDED_COLLUSION}
+    assert registry.list_schemes(capabilities="bounded_collusion") == ["bcfe/gvw12_ristretto255",
+                                                                        "bcfe/gvw12_ristretto255_adaptive"]

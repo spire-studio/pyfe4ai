@@ -81,9 +81,10 @@ The native path applies to moduli below ``2^253`` with a ``2 ring_n``-th root
 of unity (all moduli the parameter generators derive, including the flooded
 moduli of ``mcfe/ring_lwe_threshold``), in 64-bit words below ``2^63``,
 128-bit words below ``2^125`` and 256-bit words above -- and to the RNS
-moduli of ``ring_modulus="rns"``: ``q = q1 q2`` (MIFE / MCFE Ring-LWE), in two
-64-bit residues per coefficient, and the products of up to four primes of
-the threshold MCFE, whose 256-bit ring runs one 64-bit NTT per prime --, and samples natively
+moduli of ``ring_modulus="rns"``: ``q = q1 q2`` below ``2^124`` (MIFE / MCFE
+Ring-LWE), in two 64-bit residues per coefficient, and the products of three
+or four primes (the threshold MCFE, and MIFE moduli that two primes cannot
+hold), whose 256-bit ring runs one 64-bit NTT per prime --, and samples natively
 Gaussians of widths up to ``2^40`` inside its encryption calls (wider ones
 come from :func:`~pyfe4ai.primitives.sampling.discrete_gaussian_bigint`)
 with the scheme's sampler (its recorded ``gaussian_sampler``, FACCT by

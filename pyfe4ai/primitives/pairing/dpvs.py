@@ -171,3 +171,81 @@ def vector_pair(xs: list, ys: list):
     if not xs:
         raise FEValidationError("vector_pair needs at least one coordinate")
     return multi_pair(xs, ys)
+
+
+def dual_rows(dim: int, count: int, order: int, draw) -> tuple[list[list[int]], list[list[int]]]:
+    """The first *count* rows ``A`` of ``B`` and ``C`` of ``B*`` of a uniformly random dual pair (``mu = 1``), drawn
+    without the other rows: ``O(count dim)`` draws and no ``dim x dim`` inversion.
+
+    For a uniformly random invertible ``B`` and ``B* = (B^-1)^T``, ``A`` is uniform among the ``count x dim`` matrices
+    of rank *count*, and given ``A``, ``C`` is uniform on the affine space ``{C : A C^T = I}`` (the other rows of ``B``
+    span a uniformly random complement of the rows of ``A``, and ``C`` is the dual basis of its annihilator; the
+    stabiliser of the rows of ``A`` acts transitively on the complements). So ``A`` is drawn uniformly until it has
+    full rank, and ``C`` by drawing its coordinates outside a set of pivot columns ``P`` of ``A`` uniformly and solving
+    ``A_P C_P^T = I - A_rest C_rest^T`` for the rest. The pair has exactly the distribution of the first rows of a
+    uniformly random dual pair (``tests/primitives/test_dpvs_rows.py`` checks it by enumeration over small fields).
+
+    Args:
+        dim: Vector dimension, at least *count*.
+        count: Number of rows.
+        order: The prime modulus.
+        draw: A function of no argument that returns a uniformly random integer in ``[0, order)``.
+
+    Returns:
+        ``(A, C)``, two lists of *count* rows of *dim* integers in ``[0, order)``, with ``A C^T = I``.
+
+    Raises:
+        FEValidationError: For ``dim < count`` or ``count < 1``.
+    """
+    if count < 1 or dim < count:
+        raise FEValidationError("dual_rows needs 1 <= count <= dim, got count {} and dim {}".format(count, dim))
+    while True:
+        a = [[draw() for _ in range(dim)] for _ in range(count)]
+        pivots = _pivot_columns(a, order)
+        if len(pivots) == count:
+            break
+    rest = [col for col in range(dim) if col not in pivots]
+    c = [[0] * dim for _ in range(count)]
+    for row in c:
+        for col in rest:
+            row[col] = draw()
+    # A_P C_P^T = I - A_rest C_rest^T, entry (i, j): sum over the pivot columns of a[i][p] c[j][p]
+    rhs = [[((1 if i == j else 0) - sum(a[i][col] * c[j][col] for col in rest)) % order for j in range(count)]
+           for i in range(count)]
+    a_p = [[gp.mpz(a[i][p]) for p in pivots] for i in range(count)]
+    a_p_inv, _ = matrix_inverse_mod(a_p, gp.mpz(order))
+    # C_P^T = A_P^-1 rhs
+    for j in range(count):
+        for k, p in enumerate(pivots):
+            c[j][p] = int(sum(a_p_inv[k][i] * rhs[i][j] for i in range(count)) % order)
+    return [[int(v) % order for v in row] for row in a], c
+
+
+def _pivot_columns(rows: list[list[int]], order: int) -> list[int]:
+    """The pivot columns of *rows* (Gaussian elimination modulo *order*): ``len(rows)`` of them iff the rows have full
+    rank."""
+    m = [[value % order for value in row] for row in rows]
+    pivots, r = [], 0
+    for col in range(len(m[0])):
+        if r == len(m):
+            break
+        found = next((i for i in range(r, len(m)) if m[i][col]), None)
+        if found is None:
+            continue
+        m[r], m[found] = m[found], m[r]
+        inv = pow(m[r][col], -1, order)
+        m[r] = [v * inv % order for v in m[r]]
+        for i in range(len(m)):
+            if i != r and m[i][col]:
+                factor = m[i][col]
+                m[i] = [(v - factor * w) % order for v, w in zip(m[i], m[r])]
+        pivots.append(col)
+        r += 1
+    return pivots
+
+
+def random_dual_rows(group: PairingGroup, dim: int, count: int, order) -> tuple[list[list[gp.mpz]], list[list[gp.mpz]]]:
+    """:func:`dual_rows` with the draws of ``group.random(ZR)``: the first *count* rows of ``B`` and ``B*`` of a
+    uniformly random dual pair of dimension *dim* (``mu = 1``), as ``mpz``."""
+    a, c = dual_rows(dim, count, int(order), lambda: int(group.random(ZR)))
+    return [[gp.mpz(v) for v in row] for row in a], [[gp.mpz(v) for v in row] for row in c]

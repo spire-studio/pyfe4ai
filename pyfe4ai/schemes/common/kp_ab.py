@@ -241,7 +241,7 @@ def vector_positions(weights: Mapping[int, int], rows: Sequence[str], attributes
 
 def attribute_pairs(weights: Mapping[int, int], rows: Sequence[str], attributes: Sequence[str],
                     c_attr: Sequence[list], k_rows: Mapping[int, list], group: PairingGroup,
-                    order) -> tuple[list, list]:
+                    order, dim: int = F_DIM) -> tuple[list, list]:
     """The pairings of a decryption that pay the rows of a satisfied policy: the two vectors ``(lhs, rhs)`` for
     ``multi_pair``, :data:`F_DIM` pairs for each used row.
 
@@ -258,25 +258,27 @@ def attribute_pairs(weights: Mapping[int, int], rows: Sequence[str], attributes:
         k_rows: The vector of :data:`F_DIM` ``G2`` elements of each used row, by the index of the row.
         group: Pairing group instance.
         order: The group order.
+        dim: The dimension of ``F``: :data:`F_DIM`, or ``eta + 7`` for the boxed components of Fig. 1
+            (``sife/kp_ab_pairing_adaptive``).
 
     Returns:
-        ``len(weights) * F_DIM`` elements of ``G1`` and as many of ``G2``.
+        ``len(weights) * dim`` elements of ``G1`` and as many of ``G2``.
 
     Raises:
         FEValidationError: For a used row whose label is not in *attributes*, and a vector of another length than
-            :data:`F_DIM`.
+            *dim*.
     """
     order = int(order)
     positions = vector_positions(weights, rows, attributes)
     lhs, rhs, powered, exponents = [], [], [], []
     for (row, weight), at in zip(weights.items(), positions):
         c, k = c_attr[at], k_rows[row]
-        if len(c) != F_DIM or len(k) != F_DIM:
-            raise FEValidationError("the vectors of row {} must have {} elements".format(row, F_DIM))
+        if len(c) != dim or len(k) != dim:
+            raise FEValidationError("the vectors of row {} must have {} elements".format(row, dim))
         weight %= order
         if weight != 1:
-            powered.extend(range(len(lhs), len(lhs) + F_DIM))
-            exponents.extend([weight] * F_DIM)
+            powered.extend(range(len(lhs), len(lhs) + dim))
+            exponents.extend([weight] * dim)
         lhs.extend(c)
         rhs.extend(k)
     if powered:

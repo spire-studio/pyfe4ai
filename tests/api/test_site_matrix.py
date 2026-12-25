@@ -75,3 +75,17 @@ def test_the_page_review_status_is_the_registry_status(page):
                       r"(\d+) known-insecure", page)
     assert label is not None
     assert [int(g) for g in label.groups()] == [sum(expected.values())] + [expected[s] for s in registry.STATUSES]
+
+
+def test_the_page_descriptions_count_the_registry_schemes(page):
+    """The description and og:description tags, which link previews show, said 60 schemes when the registry
+    held 62 (regression test)."""
+    descriptions = re.findall(r'<meta (?:name="description"|property="og:description") content="([^"]*)"', page)
+    assert len(descriptions) == 2
+    for text in descriptions:
+        assert [int(n) for n in re.findall(r"\b(\d+) SIFE\b", text)] == [len(_schemes())], text
+
+
+def test_the_page_says_the_library_is_not_externally_audited(page):
+    """As the README and SECURITY.md do; the review status is internal."""
+    assert "not externally audited" in re.sub(r"<[^>]+>", "", page)

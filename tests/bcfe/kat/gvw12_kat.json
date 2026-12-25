@@ -1,0 +1,30 @@
+{
+  "ad_parity1_q1": {
+    "ct": "331babec38f47caf8419dce59c9e1bd681adfcf578c62387e9aac4b0d7fe68d6",
+    "key": "827bf156938c81f2ce318bb5aee164cc84a1079e75ad50efd5dc2d67ea1df047",
+    "pp_digest": "5d7a8ecb71a011aaea7445eb0dfd726a2be565e8914dd1aef5a9cb13bb26d3c5",
+    "y": {
+      "y": 1
+    }
+  },
+  "na_mixed_q2_s4_labels": {
+    "ct": "c6543adaa4b94906b76819e41af266422ac7f7a8bb8f35084e0bbc92fd3202aa",
+    "key": "790312b80fe802424287f182b5437f4007f7fe4cb89565bfd5674e3a30a2b90f",
+    "pp_digest": "2579ad2a0b6ddd919c7fcd6bdb5ccd3d6a0a7bf9360ee518a30c39fba096802f",
+    "y": {
+      "y": [
+        1,
+        0,
+        1
+      ]
+    }
+  },
+  "na_parity3_q2_s4_hardwired": {
+    "ct": "746b976180603d7cb217d9201fb705a39efc379ad28763236219757b08fec282",
+    "key": "a05954caa47adf691861898ed7bce9b0871295f45e0ea7eb3e69b7db18367bdd",
+    "pp_digest": "a64259133c959a25c7221e875d96ab2c2c621302f9c1cbf3ffd4e9b3712f3ecb",
+    "y": {
+      "y": 0
+    }
+  }
+}

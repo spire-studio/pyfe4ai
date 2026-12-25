@@ -48,7 +48,7 @@ Scheme taxonomy
      - Functional keys also hide the weights *y*
    * - CP-AB / KP-AB
      - Ciphertext-policy / key-policy attribute-based IPFE
-     - as the family (SIFE, MCFE)
+     - as the family (SIFE, MIFE, MCFE)
      - Decryption succeeds only if the attributes satisfy the policy: the
        policy sits in the ciphertext (CP) or in the functional key (KP), the
        attributes in the other (see :doc:`choosing`)
@@ -67,11 +67,11 @@ Configuration keys
       **not secure**. ``"standard"`` fills in parameters aiming at 128-bit
       classical security and refuses explicit values below them. Its
       exceptions: pairing-based schemes get BLS12-381 (about 120-126-bit, with a
-      :class:`~pyfe4ai.core.exceptions.FESecurityWarning`), and
-      ``sife/fullysec_lwe``, ``mife/fullysec_lwe``, ``mife/lwe_threshold``
-      and ``mcfe/paillier_decentralized`` are refused, as is the
-      known-insecure ``mcfe/kp_ab_pairing_per_client`` (``standard`` is for
-      security). See :mod:`pyfe4ai.core.profiles` and :doc:`security`.
+      :class:`~pyfe4ai.core.exceptions.FESecurityWarning`), and |n_refused|
+      schemes are refused: |n_refused_size| have no parameter set that is both
+      secure and usable (|refused_size|), and two are known-insecure
+      (|refused_insecure|). See :mod:`pyfe4ai.core.profiles` and
+      :doc:`security`.
 
    ``sec_param``
       **Not a security level.** The bit length of the safe prime ``p`` in
@@ -88,7 +88,8 @@ Configuration keys
    ``stat_param``
       Statistical security parameter: rounding and leftover-hash slack of
       the ABMPSW20 schemes, noise flooding of the threshold schemes, the
-      masks of ``mcfe/ddh_decentralized`` and the Paillier and MCFE2 key
+      carry masks of ``mcfe/ddh_decentralized`` and
+      ``mcfe/lwe_decentralized`` and the Paillier and MCFE2 key
       distributions. Default 64; 128 (and at least 128) under ``standard``.
       With ``flooding_accounting = "kl"`` (``mife/lwe_threshold``,
       ``mcfe/ring_lwe_threshold``) it bounds the Hellinger distance of a
@@ -142,7 +143,7 @@ Configuration keys
       public parameters). ``"rns"`` is the default of
       ``mcfe/ring_lwe_threshold`` and opt-in for ``mife/ring_lwe``,
       ``mcfe/ring_lwe`` and ``mcfe/ring_lwe_decentralized``; the SIFE
-      Ring-LWE schemes take ``"prime"`` only. See :doc:`rns_modulus_review`.
+      Ring-LWE schemes take ``"prime"`` only. See :doc:`rns_modulus`.
 
    ``key_shares``
       Key shares of ``mcfe/ring_lwe_threshold``: ``"split"`` (default) -- a
@@ -375,10 +376,13 @@ For the schemes with the capability ``access_control`` (:doc:`choosing`).
       ciphertexts come from outside, and no universe bounds them.
 
    ``universe`` / ``max_copies`` / ``max_columns``
-      Options of ``sife/cp_ab_pairing`` (:class:`~pyfe4ai.policy.attributes.Universe`):
-      the labels that its public parameters cover, the copies of each (a label
-      on several rows of a policy takes one copy per row, default 4), and the
-      columns of the span programs it accepts (default 16).
+      Options of ``sife/cp_ab_pairing`` and ``sife/cp_ab_pairing_adaptive``
+      (:class:`~pyfe4ai.policy.attributes.Universe`): the labels that the
+      public parameters cover, the copies of each (a label on several rows of
+      a policy takes one copy per row, default 4), and the columns of the span
+      programs accepted (default 16). ``sife/kp_ab_pairing_adaptive`` takes
+      ``max_copies`` too, default 1; :doc:`configuration` lists the options of
+      the other attribute-based schemes.
 
    tag
       The label of an MCFE round as the scheme sees it: ``mcfe/kp_ab_pairing``
@@ -396,8 +400,14 @@ Review status and trust
       deviations).
 
    experimental
-      Implemented and checked here, but the construction or its security
-      argument is our own (fidelity *ad-hoc*); no defect known.
+      Implemented and checked here, but either not covered by a published
+      security argument as it stands (the construction or a step of the
+      argument is the project's own, the published argument does not cover
+      the construction as printed, the parameters are the project's own, or
+      the paper is a preprint), or published and proved with new code that
+      was checked only within the project (``sife/kp_ab_pairing_adaptive``).
+      :doc:`security` says which applies to each scheme. A status says how far
+      the implementation was checked, not how strong the proof is.
 
    unreviewed
       Not yet checked against its paper.
@@ -414,6 +424,64 @@ Review status and trust
       unnoticed.
 
 See :doc:`security` for the status of every scheme.
+
+Terms
+-----
+
+.. glossary::
+
+   IPFE
+      Inner-product functional encryption: a key for the weights ``y``
+      decrypts ``<x, y>`` from a ciphertext of ``x``. Most schemes of the
+      library are IPFE.
+
+   BCFE
+      The ``bcfe`` family: functional encryption for boolean circuits
+      ``C(w, x)``, with a cap on the number of keys issued (bounded-key) or
+      secure against a coalition of at most ``q`` keys (bounded-collusion).
+
+   identity-based
+      A key is for one identity and decrypts only the ciphertexts made for it;
+      an encryptor needs the public parameters and the identity string.
+
+   multi-authority
+      Each attribute has an authority of its own that issues its keys; there
+      is no central key authority (``sife/ma_ab_pairing``).
+
+   key authority
+      The party that runs the setup, holds the master secret key and issues
+      functional keys (the key generator of a scheme).
+
+   slot
+      In MIFE, the input position of one client. In ``bcfe/gc_ristretto255``
+      and ``bcfe/gc_mlkem``, one issued key, an instance of a single-key
+      scheme.
+
+   IND / SIM
+      Indistinguishability: an adversary cannot tell apart the encryptions of
+      two inputs that give the same results under its keys. Simulation: what
+      the adversary sees can be produced from the results alone. SIM is the
+      stronger notion.
+
+   selective / adaptive / static
+      Selective: the challenge inputs (and policies or identities) are fixed
+      before the adversary sees the public parameters or any key. Adaptive:
+      they may be chosen after. Static: the corrupted parties, and in
+      ``sife/ma_ab_pairing`` every key request too, are fixed in advance.
+
+   collusion
+      Several key holders, possibly with corrupted parties, pooling what they
+      hold. A bounded-collusion scheme stays secure up to a coalition of
+      ``q`` keys.
+
+   combiner
+      In the threshold schemes, whoever combines the partial decryptions of
+      at least ``t`` servers into the result (``combine_decrypt``).
+
+   noise flooding
+      Large noise added to a partial decryption of a lattice threshold scheme,
+      to hide the decryption noise, which depends on the keys and the
+      ciphertexts; its width follows ``stat_param``.
 
 Cryptographic variables
 -----------------------

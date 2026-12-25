@@ -80,8 +80,8 @@ def gaussian_sampler(name: str):
 
 #: The default of :func:`scheme_sampler`: the exact ``D_{Z,sigma}`` the proofs of
 #: the Ring-LWE MIFE / MCFE family and of the dense-LWE MCFE keys ``t`` assume
-#: (the crypto review of October 2026 found the double-precision rounded
-#: sampler 2^-25..2^-4 from it per key or ciphertext, against 2^-128 budgets).
+#: (the double-precision rounded sampler was measured 2^-25..2^-4 from it per
+#: key or ciphertext, against 2^-128 budgets).
 #: SIFE FullySec Ring-LWE has the same default (its own ``DEFAULT_SAMPLER``,
 #: passed to :func:`scheme_sampler` with ``use_context=False``), and so has the
 #: public keys' noise of ABDP15 under ``standard`` (under ``toy`` its default is
@@ -231,7 +231,7 @@ def discrete_gaussian_matrix(
     double path has artifacts of its own: the two outputs of a pair share one
     radius (rings that show in the tail), exact half-integer ties round to
     even (about ``2^-53.8 sigma`` per sample), and no value exceeds about
-    ``8.57 sigma``. Per the crypto review of October 2026 one ciphertext's
+    ``8.57 sigma``. As measured in October 2026, one ciphertext's
     noise is then about 2^-12..2^-4 and a key 2^-25..2^-15 from i.i.d.
     ``D_{Z,sigma}``: fine for toy parameters and benchmarks, not for the
     distributions of the security proofs (which is why the Ring-LWE MIFE /
@@ -347,7 +347,7 @@ class XofRandom:
 #: :data:`~pyfe4ai.core.profiles.MAX_STAT_PARAM` = 256) and up to ``2^56``
 #: samples per key: the dozen MPFR roundings of one sample stay below
 #: ``2^-(stat_param + log2 N + 8)`` in statistical distance from the ideal
-#: rounded Gaussian. (It was 128, which the October 2026 crypto review found
+#: rounded Gaussian. (It was 128, which an October 2026 analysis found
 #: 2 to 19 bits short of the ``2^-128`` budgets of the DCR keys and masks and
 #: of the threshold flooding; then 192, which covered stat_param <= 128 only.)
 BIGINT_GUARD_BITS = 320
@@ -567,8 +567,12 @@ def discrete_gaussian_facct(sigma, count: int, rng=None) -> list[gp.mpz]:
     The number of trials does not depend on the returned value, and no step
     branches on secret data except through the comparisons above. CPython
     and big-integer arithmetic still take data-dependent time, so this
-    function is *not* constant-time; it is the reference for a native
-    implementation that can be. It is also several times slower than the
+    function is *not* constant-time; it is the reference for the native
+    implementation (``rust/core/src/facct.rs``), which since 1.0 branches on
+    the values it draws only at its decisions (redraws, rejections, -0 and the
+    rare deferral to the exact threshold), not on the values it returns (the
+    documentation's *Side channels*). It
+    is also several times slower than the
     rounded sampler in Python.
 
     With the native backend (:mod:`pyfe4ai.backend`) the

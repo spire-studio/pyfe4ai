@@ -1,4 +1,4 @@
-API Reference
+API reference
 =============
 
 Top-level package
@@ -35,13 +35,16 @@ Top-level package
   ``ValueError``), :class:`~pyfe4ai.core.exceptions.FESchemeError` (also a
   ``RuntimeError``) and :class:`~pyfe4ai.core.versions.MixedSharingsError`
   (an ``FESchemeError``);
-* the warnings :class:`~pyfe4ai.core.exceptions.FESecurityWarning` and
-  :class:`~pyfe4ai.core.exceptions.FEWarning`;
+* the warnings :class:`~pyfe4ai.core.exceptions.FESecurityWarning`,
+  :class:`~pyfe4ai.core.exceptions.FEWarning` and its subclass
+  :class:`~pyfe4ai.core.exceptions.FEDeprecationWarning` (a deprecated name,
+  option or option value; see :func:`~pyfe4ai.core.exceptions.warn_deprecated`);
 * ``__version__``.
 
 The scheme classes are exported by the family packages
 (:mod:`pyfe4ai.schemes.sife`, :mod:`~pyfe4ai.schemes.mife`,
-:mod:`~pyfe4ai.schemes.mcfe`, :mod:`~pyfe4ai.schemes.quadratic`), named
+:mod:`~pyfe4ai.schemes.mcfe`, :mod:`~pyfe4ai.schemes.quadratic`,
+:mod:`~pyfe4ai.schemes.bcfe`), named
 after their scheme's id (see :mod:`pyfe4ai.core.registry`). The status and
 security-profile modules are documented on :doc:`../security`.
 
@@ -50,12 +53,18 @@ Public and internal modules
 
 **Public** -- what applications use; changes are listed in the
 `changelog <https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md>`__
-(from version 0.3.0: :doc:`../upgrading`):
+(from version 0.3.0: :doc:`../upgrading`). *Public* means meant for
+applications. What stays compatible throughout 1.x is narrower and is listed in
+:doc:`../compatibility`: of the names below it leaves out
+``pyfe4ai.schemes.bcfe``, ``pyfe4ai.circuits``, the functions of
+``pyfe4ai.backend`` (except the keys of ``backend_info()``), and the entry
+points in otherwise internal modules.
 
 * :mod:`pyfe4ai` (above);
 * the family packages :mod:`pyfe4ai.schemes.sife`,
-  :mod:`~pyfe4ai.schemes.mife`, :mod:`~pyfe4ai.schemes.mcfe` and
-  :mod:`~pyfe4ai.schemes.quadratic`: the key generators and crypto classes
+  :mod:`~pyfe4ai.schemes.mife`, :mod:`~pyfe4ai.schemes.mcfe`,
+  :mod:`~pyfe4ai.schemes.quadratic` and :mod:`~pyfe4ai.schemes.bcfe`
+  (experimental): the key generators and crypto classes
   and their documented methods (the scheme modules, e.g.
   :mod:`pyfe4ai.schemes.mcfe.ring_lwe`, document them);
 * :mod:`pyfe4ai.core.registry`, :mod:`pyfe4ai.core.config` (the config
@@ -64,6 +73,7 @@ Public and internal modules
   :mod:`pyfe4ai.core.ids` (the rules for server and client ids, with
   ``is_id`` and ``as_id``);
 * :mod:`pyfe4ai.policy` (policy formulas, attribute universes, span programs);
+* :mod:`pyfe4ai.circuits` (the parameterised circuits of ``bcfe``: builder, layouts, library);
 * :mod:`pyfe4ai.ml` and :mod:`pyfe4ai.ml.quantization`;
 * from :mod:`pyfe4ai.backend`: ``available``, ``get_backend``,
   ``set_backend``, ``backend``, ``active_backend``, ``get_threads``,
@@ -105,10 +115,12 @@ The package is organised in layers:
   security profiles, review status, one-time precomputations, the fork
   handler, exceptions;
 * ``pyfe4ai.schemes`` -- the schemes by family (``sife``, ``mife``,
-  ``mcfe``, ``quadratic``), with the components several families share in
+  ``mcfe``, ``quadratic``, ``bcfe``), with the components several families share in
   :mod:`pyfe4ai.schemes.common` and :mod:`pyfe4ai.schemes.threshold`;
 * :mod:`pyfe4ai.policy` -- monotone access policies and their span programs,
   for the attribute-based schemes (pure Python);
+* :mod:`pyfe4ai.ac` -- the identity directory over ``sife/fullysec_ring_lwe``;
+* :mod:`pyfe4ai.circuits` -- the boolean circuits of the ``bcfe`` schemes;
 * :mod:`pyfe4ai.primitives` -- lattices, Gaussian sampling, hashing, groups
   and pairings;
 * :mod:`pyfe4ai.backend` -- the operations the schemes and primitives take
@@ -127,7 +139,9 @@ The package is organised in layers:
    quadratic
    common
    policy
+   ac
    config
    primitives
    backend
    ml
+   bcfe
