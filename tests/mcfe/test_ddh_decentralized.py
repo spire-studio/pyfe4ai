@@ -181,3 +181,12 @@ def test_shares_for_other_weights_do_not_combine(kg_config):
     mixed["nid_2"] = dict(b["nid_2"], weights_id=a["nid_0"]["weights_id"])  # forged digest
     with pytest.raises(FESchemeError):
         combiner.combine_function_decryption_key_share(mixed)
+
+
+def test_the_carry_mask_bytes_are_unchanged():
+    """The mask derivation is shared with mcfe/lwe_decentralized (another domain); dMCFE-DDH keeps its values."""
+    from pyfe4ai.schemes.mcfe import ddh_decentralized as dd
+    from pyfe4ai.schemes.mcfe.decentralize import carry_mask
+
+    assert carry_mask("00" * 31 + "01", "label-x", 1, 70, dd.CARRY_MASK_DOMAIN) == 1002636718822978460019
+    assert carry_mask("ab" * 32, "H(y)", 0, 66, dd.CARRY_MASK_DOMAIN) == 31330909669963564987

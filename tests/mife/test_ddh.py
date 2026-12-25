@@ -72,7 +72,7 @@ def test_entire_process(kg_config):
     kg.setup()
 
     # prepare input: full eta-length vectors so the multi-element encrypt
-    # path is exercised (regression for eta >= 2, see C1).
+    # path is exercised (regression for eta >= 2).
     eta = kg_config["eta"]
     dct_x, dct_y = {}, {}
     for nid in lst_nid:

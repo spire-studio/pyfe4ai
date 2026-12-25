@@ -3,8 +3,8 @@ computes, setup and key generation, the fifth coordinate and the splice of two k
 the helpers for arrays, and its status.
 
 The scheme is known-insecure. App. B.5 of the paper states Theorem 25 for it and sketches the proof as changes to that
-of Thm. 14; a privacy defect of the published construction is known, and the details will be published once the
-authors have been notified. The tests check that
+of Thm. 14; a privacy defect of the published construction is known, and the authors were notified on 2026-12-21. The
+tests check that
 the scheme computes what Sec. 5.4 writes, that the objects have the shape the module documents, that the splice of
 Sec. 5.4 does not work on the keys, and the refusals it shares with ``mcfe/kp_ab_pairing`` (which has tests
 of its own). They are no evidence of security. The scheme is kept for functionality and performance experiments.
@@ -150,7 +150,7 @@ def test_every_client_can_aggregate(pc_fixed):
     assert all(crypto.decrypt(cts, dk) == EXPECTED for crypto in clients.values())
 
 
-def test_attribute_sets_in_any_form(make_pc):           # Review Focus 1
+def test_attribute_sets_in_any_form(make_pc):
     kg, clients, agg = make_pc()
     spellings = {"nid_0": {"region:EU", "purpose:research"},
                  "nid_1": ["region:EU", "purpose:research", "region:EU"],
@@ -215,7 +215,7 @@ def test_a_policy_that_only_some_clients_satisfy_is_refused_naming_the_first_tha
         agg.decrypt(cts, dk)
 
 
-def test_each_client_has_its_own_root(make_pc):         # decision 1 of this plan, for the per-client scheme
+def test_each_client_has_its_own_root(make_pc):
     kg, _, _ = make_pc()
     group = PairingGroup(GROUP)
     order = int(group.order())
@@ -278,7 +278,7 @@ def test_bases_are_dual(make_pc):
         assert [vector_pair(theta_h5, vector) for vector in h_star[nid]] == [gt ** 0, gt ** 0, gt ** 0, gt ** theta]
 
 
-def test_master_key_holds_group_elements(make_pc):      # D-2 and decision 2 of this plan
+def test_master_key_holds_group_elements(make_pc):
     kg, _, _ = make_pc()
     assert set(kg.msk) == {"s", "u", "theta", "f_star", "h_star"}
     assert set(kg.msk["s"]) == set(kg.msk["u"]) == set(kg.msk["theta"]) == set(kg.msk["h_star"]) == set(LST)
@@ -679,7 +679,7 @@ def test_a_ciphertext_of_another_client_with_the_right_nid_gives_no_value(pc_fix
     assert not isinstance(error.value, FEValidationError)
 
 
-def test_a_client_that_hashed_other_points_than_it_says_gives_no_value(pc_fixed):       # Review Focus 3
+def test_a_client_that_hashed_other_points_than_it_says_gives_no_value(pc_fixed):
     _, clients, agg, cts, dk = pc_fixed
     cts["nid_1"] = clients["nid_1"].encrypt([X["nid_1"]], "round-2", attributes=SETS["nid_1"])
     cts["nid_1"]["label"] = cts["nid_0"]["label"]           # it says round-1, the points are those of round-2
@@ -905,7 +905,7 @@ def test_decrypt_checks_the_bindings_before_anything_else(pc_fixed, make_pc, mon
 # what is refused before anything is paired
 
 
-def test_every_client_is_needed(make_pc, monkeypatch):  # Review Focus 2
+def test_every_client_is_needed(make_pc, monkeypatch):
     kg, clients, agg = make_pc()
     cts = encrypt_each(clients)
     dk = kg.get_decryption_keys("agg", credentials=creds(POLICY, dict(Y, nid_0=0)))      # nid_0 has the weight 0

@@ -15,6 +15,7 @@ _CONFIG = {
     "n": 2, "m": 2, "s": 2, "t": 2, "eta": 2,
     "lst_nid": ["nid_0", "nid_1"], "lst_sid": ["sid_0", "sid_1"],
     "bound": 3, "bound_x": 3, "bound_y": 3, "universe": ["org:A", "role:auditor"],
+    "policies": "org:A",        # mife/cp_ab_pairing
 }
 #: The options that a scheme fixes: each client of ``mcfe/kp_ab_pairing`` and of its per-client version encrypts one
 #: scalar under a tag.
@@ -36,8 +37,8 @@ def _config(key, **options):
     return of_scheme(key, dict(_CONFIG, **_FIXED.get(key, {}), **options))
 
 
-def test_registry_has_fourteen_pairing_schemes():
-    assert len(PAIRING_SCHEMES) == 14
+def test_registry_has_twenty_three_pairing_schemes():
+    assert len(PAIRING_SCHEMES) == 23
 
 
 @pytest.mark.parametrize("name", ["SS512", "SS1024"])
@@ -58,7 +59,13 @@ def test_asymmetric_groups_accepted(name):
 @pytest.mark.parametrize("key", PAIRING_SCHEMES, ids="/".join)
 def test_key_generator_rejects_symmetric_group(key):
     _need("SS512")
-    with pytest.raises(FEValidationError, match="symmetric"):
+    # sife/ma_ab_pairing and sife/ib_pairing_rom take BLS12-381 only (RFC 9380 hashing) and say so instead; their key
+    # generators need the BLS12-381 backend before they read the configuration
+    bls_only = key in (("sife", "ma_ab_pairing"), ("sife", "ib_pairing_rom"))
+    if bls_only:
+        _need("BLS12-381")
+    expected = "BLS12-381 only" if bls_only else "symmetric"
+    with pytest.raises(FEValidationError, match=expected):
         _key_generator(key)(_config(key, pairing_group_param="SS512"))
 
 

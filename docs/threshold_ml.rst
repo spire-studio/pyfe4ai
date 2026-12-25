@@ -245,8 +245,9 @@ deployment creates and passes in the server's config:
 The guarantee holds only if a server's count covers all its partial
 decryptions under the setup: a server that runs as several processes or
 restarts must share or persist its count (for instance a subclass with an
-atomic, durable ``consume``). A budget cannot be copied or pickled, and it
-refuses to count in another process than the one that made it (after
+atomic, durable ``consume``). A budget refuses ``copy.copy``,
+``copy.deepcopy`` and pickle (``TypeError``), and it refuses to count in
+another process than the one that made it (after
 ``os.fork()`` parent and child would each count from the copied value).
 ``standard`` refuses ``mife/lwe_threshold`` with either accounting.
 
@@ -328,9 +329,19 @@ different sharings, :func:`~pyfe4ai.ml.aggregate_gradients` fetches them
 again for all servers and decrypts once more; the separate steps raise
 :class:`~pyfe4ai.core.versions.MixedSharingsError` (prepare the round
 again). A :class:`~pyfe4ai.ml.PreparedAggregation` holds key material (the
-servers' label key shares). The adapter refuses ``flooding_accounting="kl"``
-and the other threshold and decentralized variants, which are used through
-their scheme classes as above.
+servers' label key shares). The adapter refuses ``flooding_accounting="kl"``.
+
+In the same way, in one process, the wrapper runs the servers of
+``mcfe/ddh_threshold``, ``mcfe/lwe_threshold`` and
+``mcfe/fh_multi_ipe_pairing_threshold`` (inside
+:func:`~pyfe4ai.ml.aggregate_gradients` only: their partial decryptions have
+no wire form in the adapter) and the clients' key derivation of the
+decentralized MCFE but ``mcfe/uipfe_pairing_decentralized``
+(:doc:`api/ml`, *Multi-party MCFE in one process*). The wrapper then holds
+every party's secrets, so this shows the protocols' results and costs, not
+their threshold or decentralization guarantee. A deployment, and the other
+multi-party variants (``mcfe/uipfe_pairing_decentralized``, the threshold
+MIFE), use the scheme classes as above, each party with its own object.
 
 What fails, and why
 -------------------
@@ -344,8 +355,7 @@ What fails, and why
    * - ``FESchemeError``: partial decryptions disagree on the ciphertexts
        they decrypted
      - the servers of one enrolled set decrypted different ciphertexts (a
-       server answered another round, or deviated); in earlier versions
-       ``combine_decrypt`` returned ``None`` here
+       server answered another round, or deviated)
    * - ``FESchemeError``: insufficient threshold shares
      - fewer than ``t`` partial decryptions, or a partial computed for
        another enrolled set
@@ -385,8 +395,11 @@ What fails, and why
        zero weight without ``allow_partial=True``, a gradient filed under
        another client, or servers or weights keyed by values that are no ids
    * - ``NotImplementedError`` from the ML adapter
-     - MIFE (no labels) for gradients, or a threshold or decentralized
-       variant other than ``mcfe/ring_lwe_threshold``
+     - MIFE (no labels) for gradients, a threshold or decentralized variant
+       without the capability ``ml_servers``
+       (``mcfe/uipfe_pairing_decentralized``), or the separate server steps
+       (``partial_decrypt_gradients``, ``combine_partial_decryptions``) for a
+       threshold MCFE other than ``mcfe/ring_lwe_threshold``
    * - ``None``
      - the result is outside the decoding range (bounds too small for the
        data; with an :class:`~pyfe4ai.core.exceptions.FEWarning`), or a key

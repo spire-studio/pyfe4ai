@@ -23,9 +23,17 @@
 //! a four-term Straus product over 64-bit exponents (64 cyclotomic squarings
 //! instead of 255).
 //!
-//! Every input is an element of the prime-order group (the GLV and Frobenius
-//! identities hold there only); the elements of `pairing.rs` are, by
-//! construction and by the checks on deserialisation. Not constant-time.
+//! The inputs are elements of the prime-order group (the GLV and Frobenius
+//! identities hold there only): the elements of `pairing.rs` are, by
+//! construction and by the checks on deserialisation. One exception:
+//! `bls_pair_encoded` with `check = false` gives `curve_msm` points of E(Fq)
+//! that may have a part of order dividing the cofactor of G1. For those,
+//! `curve_msm` gives the right G1 part plus some point of E(Fq)[h1] (the
+//! endomorphism keeps E(Fq)[h1]), which the pairing that follows removes; the
+//! tables, the projective additions and `normalize_batch` (it skips the
+//! identity) handle such points without panicking, on the Straus and on the
+//! Pippenger path (the tests take both). Keep it so when changing the GLV code.
+//! Not constant-time.
 
 use ark_bls12_381::{Fq, Fq12, Fq2, Fr, G2Affine, G2Projective};
 use ark_ec::scalar_mul::glv::GLVConfig;

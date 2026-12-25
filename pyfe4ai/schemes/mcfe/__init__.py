@@ -20,6 +20,9 @@ from pyfe4ai.schemes.mcfe.ring_lwe_decentralized import DecentralizedMCFERingLWE
 from pyfe4ai.schemes.mcfe.paillier_decentralized import DecentralizedMCFEPaillier, DecentralizedMCFEPaillierKeyGenerator
 from pyfe4ai.schemes.mcfe.kp_ab_pairing import MCFEKPABPairing, MCFEKPABPairingKeyGenerator
 from pyfe4ai.schemes.mcfe.kp_ab_pairing_per_client import MCFEKPABPairingPerClient, MCFEKPABPairingPerClientKeyGenerator
+from pyfe4ai.schemes.mcfe.ab_uipfe_pairing import MCFEABUIPFEPairing, MCFEABUIPFEPairingKeyGenerator
+from pyfe4ai.schemes.mcfe.uipfe_pairing_decentralized import DecentralizedMCFEUIPFEPairing
+from pyfe4ai.schemes.mcfe.uipfe_pairing_decentralized import DecentralizedMCFEUIPFEPairingKeyGenerator
 
 __all__ = [
     "MCFEDDH",
@@ -60,4 +63,8 @@ __all__ = [
     "MCFEKPABPairingKeyGenerator",
     "MCFEKPABPairingPerClient",
     "MCFEKPABPairingPerClientKeyGenerator",
+    "MCFEABUIPFEPairing",
+    "MCFEABUIPFEPairingKeyGenerator",
+    "DecentralizedMCFEUIPFEPairing",
+    "DecentralizedMCFEUIPFEPairingKeyGenerator",
 ]

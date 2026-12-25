@@ -1,0 +1,13 @@
+{
+ "kat": "pyfe4ai mcfe/uipfe_pairing_decentralized hashes, known answers",
+ "generator": "python -m tests.mcfe.test_uipfe_pairing_decentralized",
+ "values": {
+  "dd_hashes": "PYFE4AI-V10-MCFE-UIPFE-DD-SHAKE256-RFC9380",
+  "instance_sha256": "c26677816928cb5aac6cd6e973bdadc9d83f330cb4d6e615e9ffcdb393443ce6",
+  "prf1": [
+   "0x95f701ccc831bb0db7ae54428b6c790fa5db0c5ceb463dda1ee23da12b74628",
+   "0x3bc07bb70e6763c40fceb62fceb32dadd71e049db42fa4bd35f36a0318b2cbd2",
+   "0xaa9caf8fae93491796cf834c336233cfd375ccc7f6a0862f2ae2624276f5170"
+  ]
+ }
+}

@@ -7,6 +7,7 @@ import math
 import numpy as np
 import pytest
 
+from pyfe4ai.core.exceptions import FEValidationError
 from pyfe4ai.ml.quantization import (
     QuantizationConfig,
     analyze_precision_loss,
@@ -97,6 +98,81 @@ class TestQuantizeArray:
         arr = np.array([10000, 20000])
         result = qc.dequantize_array(arr, order=2)
         np.testing.assert_allclose(result, [1.0, 2.0])
+
+    @pytest.mark.parametrize("arr", [
+        np.array([1e30]), np.array([-1e30]), np.array([2.0 ** 63 / 10]), np.array([np.nan]), np.array([np.inf]),
+        np.array([2 ** 62], dtype=np.int64), np.array([-2 ** 63], dtype=np.int64),
+        np.array([2 ** 63], dtype=np.uint64),
+    ])
+    def test_values_beyond_an_int64_are_refused(self, arr):
+        """The cast to int64 saturated (floats) or the product wrapped (integers), silently."""
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            QuantizationConfig(precision=1, mode="decimal").quantize_array(arr)
+
+    @pytest.mark.parametrize("dtype, value", [(np.uint8, 200), (np.int8, -100), (np.int16, 30000),
+                                              (np.int32, 10 ** 9), (np.uint32, 4 * 10 ** 9), (np.bool_, True)])
+    def test_narrow_integer_dtypes_do_not_wrap(self, dtype, value):
+        """The product was computed in the array's own dtype: uint8 200 at precision 1 gave 208, int32 10**9 gave
+        1410065408."""
+        for precision, mode in ((1, "decimal"), (3, "decimal"), (4, "binary")):
+            qc = QuantizationConfig(precision=precision, mode=mode)
+            got = qc.quantize_array(np.array([value, 0], dtype=dtype))
+            assert got.dtype == np.int64 and got.tolist() == [int(value) * qc.scale_factor, 0]
+
+    def test_narrow_integer_dtypes_through_estimate_bounds_and_analyze_precision_loss(self):
+        bounds = estimate_bounds(np.array([200], dtype=np.uint8), np.array([10 ** 9], dtype=np.int32), precision=1)
+        assert (bounds["bound_x"], bounds["bound_y"]) == (2000, 10 ** 10)
+        assert analyze_precision_loss(np.array([200, -3], dtype=np.int16), precision=2)["max_abs_error"] == 0.0
+
+    def test_estimate_bounds_refuses_values_beyond_an_int64(self):
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            estimate_bounds(np.array([np.nan]), np.array([1.0]), precision=1)
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            estimate_bounds(np.array([1.0]), np.array([1e30]), precision=1)
+
+    def test_a_scale_beyond_an_int64_quantizes_zeros_only(self):
+        qc = QuantizationConfig(precision=19, mode="decimal")
+        assert qc.quantize_array(np.array([0, 0], dtype=np.int64)).tolist() == [0, 0]
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            qc.quantize_array(np.array([1], dtype=np.int64))
+
+    def test_values_just_below_the_int64_limit_are_quantized(self):
+        qc = QuantizationConfig(precision=1, mode="decimal")
+        top = (2 ** 63 - 1) // 10
+        assert qc.quantize_array(np.array([top, -top], dtype=np.int64)).tolist() == [top * 10, -top * 10]
+        assert qc.quantize_array(np.array([9.2e17])).tolist() == [9200000000000000000]
+        assert qc.quantize_array(np.array([], dtype=float)).size == 0
+
+
+class TestQuantizationInTheAdapter:
+    """The adapter's callers of quantize_array: features and weights that do not fit an int64 are refused, where the
+    DDH schemes, which bound no plaintext, encrypted the saturated value and gave a wrong result without an error."""
+
+    @pytest.fixture(autouse=True)
+    def _cache(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("PYFE4AI_CACHE_DIR", str(tmp_path))
+
+    def test_vertical_inference(self):
+        from pyfe4ai.ml import FESchemeWrapper, compute_linear_vertical, encrypt_features_vertical
+
+        parties = ["bank", "clinic"]
+        wrapper = FESchemeWrapper("mcfe", "ddh", {"sec_param": 128, "n": 2, "lst_nid": parties, "eta": 1},
+                                  precision=2, crypto_options={"dlog_bound": 10 ** 6})
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            encrypt_features_vertical(np.array([[1e17]]), wrapper, nid="bank", labels=["a"])
+        enc = {nid: encrypt_features_vertical(np.array([[1.0]]), wrapper, nid=nid, labels=["b"]) for nid in parties}
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            compute_linear_vertical(enc, wrapper, {"bank": [1e30], "clinic": [1.0]})
+
+    def test_linear_inference(self):
+        from pyfe4ai.ml import FESchemeWrapper, compute_linear, encrypt_features
+
+        wrapper = FESchemeWrapper("sife", "ddh", {"sec_param": 128, "eta": 2}, precision=2)
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            encrypt_features(np.array([1e17, 0.0]), wrapper)
+        enc = encrypt_features(np.array([1.0, 0.0]), wrapper)
+        with pytest.raises(FEValidationError, match="cannot quantize"):
+            compute_linear(enc, wrapper, np.array([1.0, 1e30]))
 
 
 # ── estimate_bounds ────────────────────────────────────────────────

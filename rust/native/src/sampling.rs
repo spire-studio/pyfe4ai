@@ -111,17 +111,80 @@ pub(crate) fn facct_sample(py: Python<'_>, table: &Bound<'_, FacctObj>, count: u
     Ok(PyList::new(py, out)?.unbind())
 }
 
-/// int.from_bytes(b, "little") (a new reference, or null with an exception set).
+/// int.from_bytes(b, "little") (a new reference, or null with an exception set). The caller is attached.
 unsafe fn long_from_le(b: &[u8]) -> *mut pyo3::ffi::PyObject {
-    #[cfg(Py_3_13)]
+    #[cfg(all(Py_3_13, not(Py_LIMITED_API)))]
     {
         // Py_ASNATIVEBYTES_LITTLE_ENDIAN
         pyo3::ffi::PyLong_FromUnsignedNativeBytes(b.as_ptr().cast(), b.len(), 1)
     }
-    #[cfg(not(Py_3_13))]
+    #[cfg(all(not(Py_3_13), not(Py_LIMITED_API)))]
     {
         pyo3::ffi::_PyLong_FromByteArray(b.as_ptr(), b.len(), 1, 0)
     }
+    #[cfg(Py_LIMITED_API)]
+    {
+        limited::long_from_le(b)
+    }
+}
+
+/// The stable ABI has neither call: long_from_le calls int.from_bytes, bound once at import.
+#[cfg(Py_LIMITED_API)]
+mod limited {
+    use pyo3::ffi;
+    use pyo3::prelude::*;
+    use pyo3::sync::PyOnceLock;
+    use pyo3::types::{PyInt, PyString};
+
+    /// int.from_bytes and the str "little", built by [`warm`] at import (one thread, before any fork),
+    /// so no call waits for another thread to build them (see `pyfe4ai_core::thread_limit`).
+    static FROM_BYTES: PyOnceLock<(Py<PyAny>, Py<PyAny>)> = PyOnceLock::new();
+
+    fn from_bytes(py: Python<'_>) -> PyResult<&'static (Py<PyAny>, Py<PyAny>)> {
+        FROM_BYTES.get_or_try_init(py, || {
+            // interned, as the argument parser of int.from_bytes compares it by identity first
+            Ok((py.get_type::<PyInt>().getattr("from_bytes")?.unbind(), PyString::intern(py, "little").into_any().unbind()))
+        })
+    }
+
+    pub(super) fn warm(py: Python<'_>) -> PyResult<()> {
+        from_bytes(py).map(|_| ())
+    }
+
+    pub(super) unsafe fn long_from_le(b: &[u8]) -> *mut ffi::PyObject {
+        let py = Python::assume_attached();
+        let (meth, little) = match from_bytes(py) {
+            Ok(v) => v,
+            Err(e) => {
+                e.restore(py);
+                return std::ptr::null_mut();
+            }
+        };
+        let bytes = ffi::PyBytes_FromStringAndSize(b.as_ptr().cast(), b.len() as ffi::Py_ssize_t);
+        if bytes.is_null() {
+            return std::ptr::null_mut();
+        }
+        let r = ffi::PyObject_CallFunctionObjArgs(meth.as_ptr(), bytes, little.as_ptr(), std::ptr::null_mut::<ffi::PyObject>());
+        // the bytes are a copy of a sample's magnitude: wiped before they are freed, as the callers wipe
+        // theirs. Only if no one else holds them: CPython shares the empty and one-byte objects.
+        if ffi::Py_REFCNT(bytes) == 1 {
+            let d = ffi::PyBytes_AsString(bytes);
+            if !d.is_null() {
+                for i in 0..b.len() {
+                    std::ptr::write_volatile(d.add(i), 0);
+                }
+            }
+        }
+        ffi::Py_DECREF(bytes);
+        r
+    }
+}
+
+/// Build the lazy statics of this module now (the module calls this at import; see `pairing::warm_statics`).
+pub(crate) fn warm_statics(_py: Python<'_>) -> PyResult<()> {
+    #[cfg(Py_LIMITED_API)]
+    limited::warm(_py)?;
+    Ok(())
 }
 
 /// A non-negative little-endian magnitude as a Python int, negated if `neg`.

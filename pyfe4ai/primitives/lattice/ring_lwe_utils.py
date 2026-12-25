@@ -295,12 +295,15 @@ def _crt(residues: list, moduli: tuple) -> gp.mpz:
 
 
 # ---------------------------------------------------------------------------
-# RNS moduli: q = q1 q2, a product of two NTT-friendly primes
+# RNS moduli: q = q1 q2 ..., a product of distinct NTT-friendly primes
 # ---------------------------------------------------------------------------
 
 #: ``ring_modulus`` of the selectively secure BMMS21 schemes (MIFE / MCFE /
-#: dMCFE Ring-LWE): ``"prime"`` (default) is an NTT-friendly prime, ``"rns"``
-#: a product of two (:func:`rns_ntt_modulus`; see :doc:`/rns_modulus_review`).
+#: dMCFE / tMCFE Ring-LWE): ``"prime"`` (the default but for the threshold
+#: MCFE) is an NTT-friendly prime, ``"rns"`` a product of NTT primes: two
+#: (:func:`rns_ntt_modulus`), or three or more where two below ``2^62``
+#: cannot hold ``q`` (MIFE, :func:`rns_ntt_modulus_for`) and in the threshold
+#: MCFE; see :doc:`/rns_modulus`.
 RING_MODULI = ("prime", "rns")
 #: Largest bit length of an RNS factor (64-bit words of the native code, whose
 #: lazy butterflies need 4 q_i < 2^64).
@@ -384,7 +387,7 @@ def rns_ntt_modulus(lower_bound, ring_n: int, p, factors: int = 2) -> tuple:
     (descending), the last the smallest NTT prime with a product
     ``>= lower_bound`` that is not one of them, advanced while
     ``gcd(floor(q / p), q) != 1`` (``Delta`` is then a unit, as for a prime
-    ``q``; see the review). For ``k = 2``: ``q1`` the largest NTT prime
+    ``q``; see :doc:`/rns_modulus`). For ``k = 2``: ``q1`` the largest NTT prime
     ``<= sqrt(lower_bound)``, ``q2`` the smallest with ``q1 q2 >=
     lower_bound``, as in earlier versions. Deterministic, so a cached record
     can be checked.
@@ -837,7 +840,8 @@ def resolve_ring_n(ring_n, params_for) -> int:
 
 
 def bmms21_selective_parameters(sec_param: int, eta: int, bound_x, bound_y, ring_n: int, *,
-                                security_bound_x=None, ring_modulus: str = "prime") -> dict:
+                                security_bound_x=None, ring_modulus: str = "prime",
+                                rns_extend: bool = False) -> dict:
     """Parameters of the selectively secure BMMS21 IPFE (Sec. 4) per Sec. 4.2.
 
     For ``l = eta`` coordinates bounded by ``X`` (messages) and ``Y``
@@ -864,8 +868,15 @@ def bmms21_selective_parameters(sec_param: int, eta: int, bound_x, bound_y, ring
     messages of norm below ``3X`` (its Lemma 3 queries the IPFE with
     ``x^j - x^1 + x'^1``), although only ``X``-bounded results are decoded.
 
+    The G3 -> G4 condition above is that of one plaintext difference per
+    ciphertext. A ciphertext that packs several vectors (Remark 1) needs
+    ``sigma1`` times :func:`bmms21_packing_factor`, which the schemes that
+    pack pass in ``security_bound_x``.
+
     ``ring_modulus="rns"`` replaces the prime by the product of two NTT
-    primes above the same bound (:func:`rns_ntt_modulus`).
+    primes above the same bound (:func:`rns_ntt_modulus`); with *rns_extend*,
+    a bound that two factors below ``2^62`` cannot hold gets three or more
+    (:func:`rns_ntt_modulus_for` with at least three) instead of raising.
 
     Versions <= 0.2.0 used ``sigma = 1`` and ``sigma1 = 2 sqrt(l) X`` (the
     paper's Table 1 has the same gap), which miss both smoothing conditions.
@@ -889,7 +900,14 @@ def bmms21_selective_parameters(sec_param: int, eta: int, bound_x, bound_y, ring
     noise = float(l) * float(bound_y) * (2.0 * n * kappa * sigma1 * sigma2 + math.sqrt(kappa) * sigma3)
     lower = gp.mpz(int(noise) + 1) * 2 * p + 1
     if check_ring_modulus(ring_modulus) == "rns":
-        q, factors = rns_ntt_modulus(lower, n, p)
+        from pyfe4ai.core.exceptions import FEValidationError
+
+        try:
+            q, factors = rns_ntt_modulus(lower, n, p)
+        except FEValidationError:
+            if not rns_extend:
+                raise
+            q, factors = rns_ntt_modulus_for(lower, n, p, 3)
     else:
         q, factors = next_ntt_prime(lower, n), None
     out = {
@@ -908,6 +926,63 @@ def bmms21_parameters(sec_param: int, eta: int, bound_x, bound_y, ring_n: int, *
     P = bmms21_selective_parameters(sec_param, eta, bound_x, bound_y, ring_n,
                                     security_bound_x=security_bound_x, ring_modulus=ring_modulus)
     return P["p"], P["q"], P["sigma1"], P["sigma2"], P["sigma3"]
+
+
+# ---------------------------------------------------------------------------
+# Packed plaintexts (BMMS21 Remark 1): the factor on sigma1
+#
+# One ciphertext of the selective IPFE holds up to ring_n vectors x^k, one per
+# coefficient. Step G3 -> G4 of the proof rewrites the keys with Lemma 1 along
+# a matrix B whose columns span the challenge differences alpha^k = x^(1,k) -
+# x^(0,k), and the last game needs every alpha^k to be an integer combination
+# of the columns modulo q; Lemma 1 holds when sigma1 >= sqrt(2) ||B|| sigma'.
+# One difference per ciphertext is B = alpha, ||B|| <= 2 X sqrt(eta), the
+# derivation above. With k differences of rank d:
+#
+# * a prime q: d of the differences whose coefficient matrix in the lattice of
+#   all differences is invertible modulo q (one exists, since that matrix has
+#   full rank modulo every prime), so ||B|| <= 2 X sqrt(eta) sqrt(d);
+# * any q (an RNS product): an integer basis of the lattice span(alpha) cap
+#   Z^eta, built from d independent differences as in Micciancio and
+#   Goldwasser (2002), Lemma 7.1, with ||B||^2 <= (2 X sqrt(eta))^2 F(d);
+#
+# and d = eta needs only B = I (the only legal key is y = 0), so the bound is
+# taken at d = D* = min(eta - 1, ring_n).
+
+
+def bmms21_packing_rank(eta: int, ring_n: int) -> int:
+    """``D* = min(eta - 1, ring_n)``: the largest rank of the plaintext
+    differences of one packed ciphertext that the widths must cover (a rank of
+    ``eta`` leaves ``y = 0`` as the only legal key)."""
+    return max(0, min(int(eta) - 1, int(ring_n)))
+
+
+def integer_basis_bound(d: int) -> float:
+    """``F(d) = sum_{k <= d} max(1, k / 4)`` (``d`` for ``d <= 4``,
+    ``(d^2 + d + 12) / 8`` from 4 on): the bound on ``||B||_F^2 / (2 X
+    sqrt(eta))^2`` of an integer basis ``B`` of the lattice spanned by ``d``
+    independent differences (Micciancio and Goldwasser 2002, Lemma 7.1)."""
+    d = int(d)
+    return float(d) if d <= 4 else (d * d + d + 12) / 8.0
+
+
+def bmms21_packing_factor(eta: int, ring_n: int, *, ring_modulus: str = "prime", clients: int = 1) -> float:
+    """The factor on ``sigma1`` (and on ``security_bound_x``) of
+    :func:`bmms21_selective_parameters` that covers ciphertexts of up to
+    ``ring_n`` packed vectors.
+
+    With ``D* = `` :func:`bmms21_packing_rank`: ``sqrt(D*)`` for a prime
+    ``q`` and ``sqrt(F(D*))`` (:func:`integer_basis_bound`) for an RNS one, 1
+    for ``eta <= 2``. *clients* (``n``, for the MIFE compiler, whose
+    parameters are derived for dimension ``n eta`` and so already carry
+    ``sqrt(n)``) divides the square: ``sqrt(max(1, D* / n))`` and
+    ``sqrt(max(1, F(D*) / n))``.
+    """
+    if int(eta) <= 2:
+        return 1.0
+    d = bmms21_packing_rank(eta, ring_n)
+    w = float(d) if check_ring_modulus(ring_modulus) == "prime" else integer_basis_bound(d)
+    return math.sqrt(max(1.0, w / int(clients)))
 
 
 # ---------------------------------------------------------------------------

@@ -4,10 +4,12 @@
 //! ceil(bits(q) / 8) big-endian bytes, drawn again while >= q -- and the
 //! polynomial evaluated at every point.
 
-use crate::arith::{Modulus, Word};
+use crate::arith::{lt_mask, Modulus, Word};
 
 /// Uniform below q as SystemRandom._randbelow(q), reading bytes from `fill`
-/// (None when it has no more).
+/// (None when it has no more). The draw is compared with q without a branch on
+/// its value; only accepting or redrawing is a branch (a rejected draw is
+/// discarded).
 pub fn below<W: Word, F: FnMut(&mut [u8]) -> bool>(q: W, buf: &mut [u8], fill: &mut F) -> Option<W> {
     let k = q.bits();
     let excess = 8 * buf.len() as u32 - k;
@@ -19,7 +21,7 @@ pub fn below<W: Word, F: FnMut(&mut [u8]) -> bool>(q: W, buf: &mut [u8], fill: &
         for _ in 0..excess {
             r = r.shr1();
         }
-        if r < q {
+        if lt_mask(r, q) != 0 {
             return Some(r);
         }
     }
@@ -71,6 +73,52 @@ pub fn share<W: Word, F: FnMut(&mut [u8]) -> bool>(
 mod tests {
     use super::*;
     use crate::arith::U256;
+
+    #[test]
+    fn below_accepts_exactly_the_draws_below_q() {
+        // a draw around q, then 0, then no more bytes: below returns the first when it is below q, else 0 after a
+        // second draw (a wrong comparison that never accepts 0 runs out of bytes instead of looping)
+        fn check<W: Word>(q: U256) {
+            let qw = W::from_u256(q);
+            let nb = ((qw.bits() + 7) / 8) as usize;
+            let excess = 8 * nb as u32 - qw.bits();
+            for v in crate::arith::edges_around(q, nb) {
+                if v.bits() > qw.bits() {
+                    continue; // not a draw: below keeps bits(q) bits
+                }
+                let mut le = [0u8; 32];
+                let mut shifted = v;
+                for _ in 0..excess {
+                    shifted = shifted.shl1();
+                }
+                shifted.write_le(&mut le[..nb]);
+                let mut first = le[..nb].to_vec();
+                first.reverse();
+                let mut n = 0;
+                let r = below(qw, &mut vec![0u8; nb], &mut |b: &mut [u8]| {
+                    n += 1;
+                    match n {
+                        1 => b.copy_from_slice(&first),
+                        2 => b.fill(0),
+                        _ => return false,
+                    }
+                    true
+                });
+                let want = if v < q { (W::from_u256(v), 1) } else { (W::ZERO, 2) };
+                assert_eq!((r, n), (Some(want.0), want.1), "q {:?} v {:?}", q, v);
+            }
+        }
+        for q in [3u128, 0x0fff_ffff_ffe0_0001, (1 << 63) + 0x2_0001] {
+            check::<u64>(U256::from_u128(q));
+        }
+        for q in [(1u128 << 100) + 277, (1 << 64) + 1, (1 << 125) - 0x3_0001] {
+            check::<u128>(U256::from_u128(q));
+        }
+        for q in [U256::ONE.shl(199).wadd(U256::from_u128(0x2_0001)), U256([1, 0, u64::MAX, 1 << 60]),
+                  U256([u64::MAX, u64::MAX, u64::MAX, (1 << 61) - 1]), U256([5, 7, 0, 1])] {
+            check::<U256>(q);
+        }
+    }
 
     #[test]
     fn shares_reconstruct_and_draws_reject() {

@@ -1,8 +1,8 @@
 [package]
 name = "pyfe4ai-native"
-version = "0.5.0"
+version = "1.0.0"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.87"
 license = "Apache-2.0"
 description = "Python extension pyfe4ai._rust_native: lattice kernels (pyfe4ai-core), ristretto255, BLS12-381"
 publish = false
@@ -25,9 +25,17 @@ ark-ff = "0.6"
 ark-serialize = "0.6"
 ark-std = "0.6"
 zeroize = "1"
+# ML-KEM-768 (FIPS 203) for the post-quantum labels of bcfe/gc_mlkem; needs Rust 1.87
+ml-kem = { version = "=0.3.4", default-features = false, features = ["zeroize"] }
 
 [build-dependencies]
 pyo3-build-config = "0.30"
+
+# The stable-ABI build: one library (_rust_native.abi3.so) for CPython 3.10 and later instead of one
+# per version; tools/build_rust.py --abi3 (or PYFE4AI_ABI3=1) selects it. Without it, the build is for
+# the interpreter that runs cargo (PYO3_PYTHON), the default.
+[features]
+abi3 = ["pyo3/abi3-py310"]
 
 [profile.release]
 opt-level = 3

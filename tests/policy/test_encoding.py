@@ -381,7 +381,7 @@ def test_boolean_and_float_thresholds_are_refused():
     assert from_canonical('["th",1,["leaf","a:1"]]') == Threshold(1, Leaf("a:1"))
 
 
-def test_hostile_nesting_is_refused():      # Review Focus 1
+def test_hostile_nesting_is_refused():
     for data in ("[" * 100000, '["and",' * 100000, '{"a":' * 100000, "{" * 100000, '["th",1,' * 100000):
         with pytest.raises(FEValidationError, match="nest"):
             from_canonical(data)

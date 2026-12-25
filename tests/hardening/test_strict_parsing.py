@@ -186,7 +186,9 @@ def test_every_gradient_the_library_writes_round_trips(scheme):
     config = {"eta": 1, "n": 2, "lst_nid": NIDS, "ring_n": 16, "sec_param": 128 if group else 64, "bound_x": 50,
               "bound_y": 4, "lwe_n": 8, "s": 2, "t": 2, "lst_sid": SIDS}
     wrapper = FESchemeWrapper(family, variant, config, precision=1)
-    for i, gradient in enumerate((np.arange(6.0).reshape(2, 3) / 10, np.array(0.5))):  # a matrix, a scalar
+    with pytest.raises(ValueError, match="0-d"):  # a scalar is refused: np.atleast_1d gives it one dimension
+        encrypt_gradient(np.array(0.5), wrapper, nid="nid_0", **({"label": "r0"} if wrapper.has_label else {}))
+    for i, gradient in enumerate((np.arange(6.0).reshape(2, 3) / 10, np.array([0.5]))):  # a matrix, one element
         label = {"label": "r{}".format(i)} if wrapper.has_label else {}
         enc = encrypt_gradient(gradient, wrapper, nid="nid_0", **label)
         sent = json.loads(json.dumps(enc.to_dict()))

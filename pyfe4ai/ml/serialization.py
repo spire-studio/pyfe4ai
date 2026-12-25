@@ -1,8 +1,9 @@
 """Encrypted data containers of the ML adapter and their serialisation:
-:class:`EncryptedGradient` and :class:`EncryptedFeatures` (``to_dict`` /
-``from_dict``), whose wire forms are the records :class:`GradientWire`
-(with :class:`ElementLayerWire` or :class:`PackedLayerWire` layers) and
-:class:`FeaturesWire` (:mod:`pyfe4ai.core.formats.record`)."""
+:class:`EncryptedGradient`, :class:`EncryptedFeatures` and
+:class:`EncryptedFeatureSlice` (``to_dict`` / ``from_dict``), whose wire forms
+are the records :class:`GradientWire` (with :class:`ElementLayerWire` or
+:class:`PackedLayerWire` layers), :class:`FeaturesWire` and
+:class:`FeatureSliceWire` (:mod:`pyfe4ai.core.formats.record`)."""
 
 from __future__ import annotations
 
@@ -67,6 +68,19 @@ class FeaturesWire(Record):
     dim = Field("int")
     precision = Field("int")
     mode = Field("the quantization mode")
+
+
+class FeatureSliceWire(Record):
+    """The wire form of an :class:`EncryptedFeatureSlice` (:meth:`EncryptedFeatureSlice.to_dict`)."""
+
+    nid = Field("the party: a client id (str or int)")
+    label = Field("str, the label of the sample")
+    ciphertext = Field("the scheme's ciphertext of the slice, its fields holding bytes written as base64 strings "
+                       "and named in ``base64``")
+    dim = Field("int, the length of the slice")
+    precision = Field("int, the fixed-point digits")
+    mode = Field("the quantization mode")
+    base64 = Field("the fields of the ciphertext written as base64 (only if there are some)", absent=None)
 
 
 def _from_base64(value: Any, what: str) -> bytes:
@@ -368,3 +382,80 @@ class EncryptedFeatures:
             precision=precision,
             mode=d.mode,
         )
+
+
+@dataclass
+class EncryptedFeatureSlice:
+    """One party's encrypted slice of the features of one sample, for
+    vertical inference (:ref:`vertical-inference`).
+
+    Produced by :func:`~pyfe4ai.ml.encrypt_features_vertical`, one per row,
+    and opened, with the slices of the other parties under the same label, by
+    :func:`~pyfe4ai.ml.compute_linear_vertical`. ``dim`` is the length of the
+    slice; where the scheme has ``eta`` slots per client, the ciphertext
+    holds zeros after it. ``nid`` and ``label`` are claims of the party that
+    the decryptor uses to pick the key and the label of the decryption; they
+    are not authenticated.
+    """
+
+    ciphertext: dict
+    nid: str
+    label: str
+    dim: int
+    precision: int
+    mode: str
+
+    def to_dict(self) -> dict:
+        """Serialise for network transfer: the record ``FeatureSliceWire`` of ``pyfe4ai.ml.serialization``.
+
+        Fields of the ciphertext holding bytes (the binary ciphertexts of
+        ``mcfe/ring_lwe`` with ``ct_format="binary"``) are written as base64
+        strings and named in ``"base64"``; :meth:`from_dict` decodes them.
+        """
+        binary = sorted(key for key, value in self.ciphertext.items() if isinstance(value, _BYTES))
+        ciphertext = self.ciphertext
+        if binary:
+            ciphertext = dict(ciphertext, **{key: base64.b64encode(bytes(ciphertext[key])).decode("ascii")
+                                             for key in binary})
+        out = FeatureSliceWire.new(nid=self.nid, label=self.label, ciphertext=ciphertext, dim=self.dim,
+                                   precision=self.precision, mode=self.mode)
+        if binary:
+            out.base64 = binary
+        return out.to_dict()
+
+    @classmethod
+    def from_dict(cls, d: dict) -> EncryptedFeatureSlice:
+        """Deserialise from :meth:`to_dict`, checking the field types (the
+        scheme checks the ciphertext when decrypting).
+
+        Raises:
+            ValueError: Unless *d* has exactly the keys ``nid`` (a client id:
+                a ``str`` or an ``int``; a numpy integer is read as the
+                ``int`` it equals), ``label`` (a ``str``), ``ciphertext`` (a
+                dict), ``dim`` (a positive int), ``precision`` (a
+                non-negative int) and ``mode`` (``"decimal"`` or
+                ``"binary"``), and optionally ``base64`` (a non-empty list of
+                distinct field names of the ciphertext, each holding a strict
+                base64 string).
+        """
+        required = set(FeatureSliceWire.FIELDS) - {"base64"}
+        if not isinstance(d, dict) or not required <= set(d) <= set(FeatureSliceWire.FIELDS):
+            raise ValueError("invalid encrypted feature slice: keys nid, label, ciphertext, dim, precision and mode, "
+                             "and base64 if the ciphertext has fields in base64")
+        d = FeatureSliceWire(d)
+        nid, dim, precision = as_id(d.nid), d.dim, d.precision
+        if (not is_id(nid) or not isinstance(d.label, str) or not isinstance(d.ciphertext, dict)
+                or any(isinstance(v, bool) or not isinstance(v, int) for v in (dim, precision))
+                or dim < 1 or precision < 0 or d.mode not in EncryptedGradient.MODES):
+            raise ValueError("invalid encrypted feature slice: nid a client id (str or int), the label a str, the "
+                             "ciphertext a dict, dim a positive int, precision a non-negative int, mode 'decimal' or "
+                             "'binary'")
+        ciphertext = d.ciphertext
+        if "base64" in d:
+            encoded = d.base64
+            if (not isinstance(encoded, list) or not encoded or any(not isinstance(key, str) for key in encoded)
+                    or len(set(encoded)) != len(encoded) or any(key not in ciphertext for key in encoded)):
+                raise ValueError("invalid encrypted feature slice: base64 names fields of the ciphertext")
+            ciphertext = dict(ciphertext, **{key: _from_base64(ciphertext[key], "ciphertext field {!r}".format(key))
+                                             for key in encoded})
+        return cls(ciphertext=ciphertext, nid=nid, label=d.label, dim=dim, precision=precision, mode=d.mode)

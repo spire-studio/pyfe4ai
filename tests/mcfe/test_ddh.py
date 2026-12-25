@@ -247,7 +247,7 @@ def test_unknown_client_in_fusion_weight_rejected():
 
 
 def test_ndarray_helpers_round_trip_and_do_not_reuse_labels():
-    """Regression (review of the CDGPP18 rewrite): CDGPP18 ciphertexts are
+    """Regression (from the CDGPP18 rewrite): CDGPP18 ciphertexts are
     deterministic per (client slot, label), and the ndarray helpers used to
     encrypt every element under the same label, so c_i / c_j = g^{x_i - x_j}
     leaked all element differences without any key."""

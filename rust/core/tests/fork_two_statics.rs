@@ -1,4 +1,4 @@
-//! Fork fix, FR-1 of its review: a first build of a lazy static must never wait.
+//! Fork safety: a first build of a lazy static must never wait.
 //!
 //! The parent's main thread waits in the first initialisation of a `OnceLock` of its own (another thread is building
 //! it), so that thread has parked once in the parent. Nothing is recorded by `thread_limit` (no multi-threaded
@@ -7,7 +7,7 @@
 //! `OnceLock`), the main thread would park a second time and the child would abort on macOS (SIGTRAP). The tables are
 //! built without any wait (an atomic pointer: a late thread builds its own copy and the first one stored wins).
 #![cfg(unix)]
-include!("fork_review_common.inc");
+include!("fork_common.inc");
 
 use std::sync::OnceLock;
 

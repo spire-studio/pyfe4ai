@@ -1,23 +1,155 @@
-Upgrading from 0.3.0
-====================
+Upgrading
+=========
+
+Find the version you have with ``pyfe4ai.__version__`` and read from its
+section on:
+
+* 0.4.0, 0.4.1 or 0.5.0: `From 0.4 or 0.5`_, the first section.
+* 0.3.0 or earlier: `From 0.3.0`_ first, then the same.
+
+Version 0.5.0 was on ``main`` from 2026-11-22 until 1.0.0 and has no tag, so an
+installation from a clone of that time is 0.5.0. The
+`changelog <https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md>`__
+has every change. From 1.0 on, reviewed schemes keep their API and records
+compatible within 1.x (:doc:`compatibility`).
+
+From 0.4 or 0.5
+---------------
+
+Code keeps its imports: no public name, class or module of 0.4.1 or 0.5.0 was
+renamed or removed, except the unused static method ``ThresholdMCFEDDH.L``,
+now private. What needs your attention are some keys and a few calls
+that 1.0 refuses.
+
+Set up these keys again
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 33 35
+
+   * - Scheme
+     - Who has to act
+     - Why
+   * - ``mcfe/paillier_decentralized``, ``mcfe/ddh_decentralized``
+     - you, if your client ids are integers, or strings that JSON also
+       writes for another key, such as ``"1"``, ``"true"`` or ``"null"``
+     - **a client's key may be exposed.** Up to 0.5.0, whoever requested key
+       shares could submit weights that opened a client's key. 1.0 refuses
+       such weights, but that does not repair a key already exposed. Ids
+       such as ``"nid_0"`` were not affected
+   * - ``mcfe/lwe_decentralized``
+     - everyone
+     - the same exposure with such ids. For every id, its key shares also
+       revealed more than the functional key (no attack is known). 1.0 masks
+       them, so it refuses to derive a key share
+       from earlier keys and public parameters (``FEKeyError``,
+       ``FESchemeError``). Earlier ciphertexts and combined functional keys
+       keep their format. The scheme is now *experimental*
+   * - ``sife/ring_lwe`` with ``eta >= 3``; ``mife/ring_lwe`` with ``n``
+       below ``eta - 1`` (for an RNS ``q``, below a bound that is much
+       larger for long vectors: see below)
+     - you, if you pack several vectors into one ciphertext
+     - the earlier parameters did not cover packed ciphertexts (no attack is
+       known); see `Packed Ring-LWE ciphertexts in 1.0`_
+
+1.0 reads the records that 0.5.0 wrote for the other reviewed schemes, and its
+tests check this; they do not check the records of 0.4.x, nor those of the
+experimental schemes, which no version promises to read. Versions before 1.0
+promised no compatibility, so new keys and key shares are the safe choice in
+every case.
+
+Calls that 1.0 refuses
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Call
+     - Since
+   * - A key generator with an option that no scheme declares, for example a
+       misspelt ``security_profile``
+     - 0.5.0: ``FEConfigError``. Before, the option was dropped, so the
+       ``toy`` profile ran. Under ``standard`` an option of another scheme is
+       refused too
+   * - A label (``mcfe/*``) that is not valid text, for example half of a
+       surrogate pair
+     - 0.5.0: ``FEValidationError``
+   * - Weights keyed by anything but the client ids given at setup, in
+       ``mcfe/paillier_decentralized``, ``mcfe/ddh_decentralized`` and
+       ``mcfe/lwe_decentralized``
+     - 1.0: ``FEValidationError``. For the integer id ``1`` write ``{1: y}``,
+       not ``{"1": y}``, and leave out clients that do not take part. Key
+       shares for valid weights are unchanged
+   * - Weights keyed by ``True``, a ``float`` or ``None``, or by ``str`` and
+       ``int`` ids together, in every scheme that records a ``weights_id``
+     - 1.0: ``FEValidationError``
+   * - ``decrypt`` of ``mife/ddh_threshold`` with one server's key share
+     - 1.0: ``FEKeyError``; before, it returned ``None``. Use
+       ``share_decrypt`` and ``combine_decrypt``
+
+``ThresholdMIFEDDHKeyGenerator.lambd`` warns that it is deprecated, and
+``ThresholdMCFEDDH.L`` is private (:doc:`deprecations`).
+
+Check how you use the keys
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1.0 states a condition that the earlier documentation did not: in most MCFE and
+MIFE schemes, every client with a nonzero weight in a key must have encrypted,
+under every label that the key opens. Otherwise two keys can reveal more than
+their results. The scheme classes do not check it; the ML adapter's default
+policy enforces it. :ref:`complete-labels` lists the schemes.
+
+Packed Ring-LWE ciphertexts in 1.0
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``sife/ring_lwe`` and ``mife/ring_lwe`` derive a larger ``sigma1`` since 1.0,
+so that a ciphertext of several vectors is covered (:ref:`packed-ring-lwe`):
+
+* For ``sife/ring_lwe`` with ``eta >= 3``, and ``mife/ring_lwe`` whose packing
+  factor exceeds 1, a parameter record cached by an earlier version is
+  regenerated, with an ``FEWarning`` (new parameters and seeds): set up the
+  keys again.
+* Public parameters of earlier versions under ``standard``, and those of
+  0.3.0 and earlier, which record no profile, encrypt one vector per
+  ciphertext only (``FEKeyError`` for more); their ciphertexts still
+  decrypt. Set up new keys to pack.
+* Records whose factor is 1 (``eta <= 2``; ``mife/ring_lwe`` with ``n`` at
+  least ``min(eta - 1, ring_n)``, for an RNS ``q`` at least ``F`` of it, with
+  ``F`` as defined under :ref:`packed-ring-lwe`) and
+  the records of the MCFE Ring-LWE schemes are unchanged and reused.
+
+Rebuild the Rust extension
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The native code of 0.4.0 to 0.5.0 had timing differences that depended on
+secret values (:ref:`side-channels`). 1.0 changes these paths, so rebuild the
+extension when you upgrade (``pip install -e .``, or ``python
+tools/build_rust.py`` in a checkout) and check with ``pyfe4ai.backend_info()``
+that its version is the new one (:doc:`install`). Nothing is guaranteed to be
+constant-time.
+
+.. _upgrading-from-0-3-0:
+
+From 0.3.0
+----------
 
 Version 0.4.0 reorganises the package: modules moved, scheme classes are
 renamed after their scheme ids, the top-level package exports different
 names, and schemes are built with :func:`pyfe4ai.create
 <pyfe4ai.core.registry.create>`. Some defaults and serialized formats
-changed too, and the threshold LWE layers need new keys. This page lists
-what code written for 0.3.0 has to change; the
-`changelog <https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md>`__
-has every change.
+changed too, and the threshold LWE layers need new keys.
 
 Before you upgrade
-------------------
+~~~~~~~~~~~~~~~~~~
 
 * **Threshold LWE layers** (``mife/lwe_threshold``,
   ``mcfe/ring_lwe_threshold``, ``mcfe/lwe_threshold``): 0.4.0 refuses every
   key share issued by 0.3.0. With ``t < s`` every partial decryption under
-  0.3.0 key shares leaks part of the decryption noise (see the README's
-  Known Issues), so finish with 0.3.0 only the rounds that must finish under
+  0.3.0 key shares leaks part of the decryption noise (`SECURITY.md
+  <https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md>`__, *Fixed
+  Issues in Released Versions*), so finish with 0.3.0 only the rounds that must finish under
   the old keys; then re-key with 0.4.0 (`Re-keying`_), whose fix changes
   how the key is shared.
 * **Pickles** do not carry across versions: objects pickled by 0.3.0 that
@@ -30,7 +162,7 @@ Before you upgrade
   regenerated anyway, see `Formats and defaults`_).
 
 Imports and names
------------------
+~~~~~~~~~~~~~~~~~
 
 The top-level package no longer exports scheme classes. Build a scheme from
 its id, or import its classes, under their new names, from the family
@@ -57,7 +189,7 @@ and ``SchemeStatus``, every exception and warning (``FEError``,
 ``backend_info``. ``import pyfe4ai`` no longer imports the scheme modules.
 
 Renamed classes
-~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^
 
 Each class is named after its scheme id: ``Threshold`` or ``Decentralized``,
 then the family, then the variant in CamelCase; the key generator adds
@@ -138,7 +270,7 @@ The other classes keep their names (``SIFELWE``, ``MCFERingLWE``,
 and the table on :doc:`choosing` give every scheme's classes.
 
 Moved modules
-~~~~~~~~~~~~~
+^^^^^^^^^^^^^
 
 No module remains at its 0.3.0 path:
 
@@ -195,7 +327,7 @@ No module remains at its 0.3.0 path:
        logging* below)
 
 Configuration types
-~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^
 
 The ``TypedDict`` classes of ``pyfe4ai.schemes.config_types`` are replaced
 by the config classes of :mod:`pyfe4ai.core.config`, one per scheme. They
@@ -212,7 +344,7 @@ Renamed: ``MultiInputQuadraticConfig`` → ``QuadraticMIQFEConfig``,
 ``SchemeConfig``. :doc:`configuration` lists every scheme's options.
 
 Behaviour changes
------------------
+~~~~~~~~~~~~~~~~~
 
 Partial decryptions that disagree raise
    ``combine_decrypt`` of every threshold scheme raises
@@ -277,7 +409,7 @@ The ``standard`` profile refuses more
    elliptic-curve DDH is the ``ddh_ristretto255`` variant).
 
 Formats and defaults
---------------------
+~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -318,7 +450,7 @@ Formats and defaults
        ``set_gaussian_sampler`` no longer apply to them
 
 Re-keying
----------
+~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -339,11 +471,12 @@ Re-keying
        with charm-crypto
    * - other schemes
      - keys and ciphertexts of 0.3.0 keep working; regenerating them is
-       still the safe choice, since serialized formats can change between
-       versions of this research prototype
+       still the safe choice, since versions before 1.0 promised no
+       compatibility. Then follow `From 0.4 or 0.5`_, which asks some
+       schemes for new keys
 
 Tooling
--------
+~~~~~~~
 
 * ``requirements.txt`` is removed: ``pyproject.toml`` lists the
   dependencies (``pip install -e ".[test]"``); PyYAML is no longer needed.

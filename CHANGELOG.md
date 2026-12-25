@@ -5,7 +5,1237 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor bumps may break
 compatibility).
 
-## [0.5.0] — unreleased
+## [Unreleased]
+
+## [1.0.0] — 2026-12-25
+
+### Added — bounded-key FE (experimental)
+
+- **`bcfe/gc_ristretto255`** (`BCFEGCRistretto255`,
+  `BCFEGCRistretto255KeyGenerator`, `BCFEGCRistretto255Config`; new family
+  `bcfe`, capability `bounded_keys`; status *experimental*, fidelity
+  *adapted*): FE for a public boolean circuit `C(w, x)`, one slot per issued
+  function (SS10 Sec. 3.3 with the guard bit of Sec. 3.2), half-gates garbling
+  (ZRE15) and hashed-ElGamal labels over ristretto255; keys issued by the
+  authority (`issue_key`) or made by their holder (`key_holder(pp).request`,
+  `authorize`, `finish` with SS10's CheckAuth), an issuance policy,
+  deduplication per requester, the cap `max_keys`, `encrypt(x, slots=...)`;
+  records in `pyfe4ai.core.formats.garbled`, the append-only slot store in
+  `pyfe4ai.schemes.common.slots`; examples `bcfe_credit_scoring.py` and
+  `bcfe_holder_generated_keys.py`.
+- **`pyfe4ai.circuits`** (imported by `import pyfe4ai`): `Circuit` (canonical
+  encoding, digest, `guard()`, `stats()`, plain evaluation), `Builder`
+  (constant folding, word arithmetic, Booth multiplication, comparisons, ReLU,
+  argmax), key, data and output layouts, and the library circuits
+  `linear_threshold`, `linear_score`, `mlp` and `argmax_scores`.
+- **Backend operations** `gc_garble`, `gc_evaluate`, `bcfe_new_slot`,
+  `bcfe_place_slot`, `bcfe_unselected_ok`, `bcfe_encrypt_slot` and
+  `bcfe_decrypt_slot`: the Python reference (`pyfe4ai.primitives.garbling`,
+  `pyfe4ai.primitives.bcfe_kem`) and the native implementation give the same
+  bytes (known-answer tests); the native one draws its randomness from the
+  operating system and wipes `Delta`, the seeds, `r` and the labels.
+- **Benchmark** `python benchmarks/run.py bcfe`: gate statistics, slot and
+  ciphertext-component sizes and the median times of issuing, encrypting and
+  decrypting one slot, per library circuit and data-wire mode.
+- **Security caveats** (`docs/security.rst`, "Bounded-key FE"): IND security in
+  the random-oracle model under strong DH, by the project's own argument
+  (reviewed internally twice; no external review); total issuance bounded by
+  `max_keys`, not the collusion bound of GVW12 / AV19; keys decrypt only
+  ciphertexts made after their slot; the key holder learns its `w`; classical
+  security only; honest encryptor assumed; requester ids must be authenticated
+  by the caller; the issuance policy is not cryptographic access control;
+  public parameters trusted as distributed; not constant-time.
+
+### Added — threshold key issuance and identity directory (experimental)
+
+- **`pyfe4ai.ac`: identity directory (experimental).**
+  `IdentityKeyCentre` runs one `sife/fullysec_ring_lwe` instance per identity
+  (shared parameter record, independent secrets) and publishes a directory of
+  the identities' encryption keys; `IdentityDirectory` checks a directory
+  (and, given `expected_digest`, that it is the expected one), encrypts
+  vectors and ndarrays for an identity and decrypts with that identity's keys.
+  Ciphertexts and keys carry the identity and the digest of its entry, and
+  decryption refuses (`FEKeyError`) a mismatch. Records in
+  `pyfe4ai.core.formats.identity`, format id
+  `IDENTITY_DIRECTORY_VERSION`. The key centre holds every identity's master
+  key, ciphertexts name their identity, and there is no revocation. Keep one
+  key centre object: it refuses `copy`, `deepcopy` and pickle.
+
+- **Threshold key issuance for `sife/cp_ab_pairing` (experimental),
+  capability `distributed_keygen`.** `SIFECPABPairingDealer` shares the
+  master key among `s` key servers and hands each its share once;
+  `SIFECPABPairingKeyServer.issue(request, authenticated_requester)` answers with a masked
+  partial key after its operator's approval rule, which sees the whole
+  request (weights included) and the authenticated requester;
+  `SIFECPABPairingKeyCombiner` builds requests and checks the product of
+  `t` partial keys with pairings before returning an ordinary key. Public
+  parameters, ciphertexts and decryption are unchanged. Requires
+  authenticated, confidential channels between requester and servers. Records
+  in `pyfe4ai.core.formats.keyissue`. Dealers and key servers refuse `copy`,
+  `deepcopy` and pickle.
+- **Examples** `sife_cp_ab_pairing_keyissue_demo.py` and
+  `ac_identity_directory_minimal.py`.
+
+### Documentation — threshold key issuance and identity directory
+
+- Security: threshold key issuance, its conditions and limits; the identity
+  directory's guarantees and limits.
+
+### Added — multi-authority attribute-based IPFE (experimental)
+
+- **`sife/ma_ab_pairing`** (`SIFEMAABPairing`, `SIFEMAABPairingKeyGenerator`,
+  `SIFEMAABPairingConfig`, with `SIFEMAABPairingAuthority` and `collect_keys`;
+  status *experimental*, fidelity *adapted*, capability `access_control`): the
+  decentralized multi-authority attribute-based IPFE of DP23 Sec. 5 (small
+  universe) with the repair of Wang (ePrint 2026/2642, a preprint), App. A.3;
+  static IND-CPA (Wan26 Thm. 4) from asymmetric DBDH in the random oracle
+  model, on BLS12-381 only. DP23 as published is broken (Wang). The global
+  parameters hold no secret; each attribute has an authority of its own,
+  which issues deterministic keys for an identity `(gid, u)`. Both are inputs
+  of H3, so keys of one GID for different `u` do not combine; the index list
+  is fixed to `(1, ..., eta)` and H3 takes it too (the paper's H3 does not),
+  for a later version with other index lists. A ciphertext holds `eta (1 + l d)` GT elements: not for
+  federated learning. Records `MAAB*` in `pyfe4ai.core.formats.pairing`,
+  marker `ma_ab_hash` (`pyfe4ai.core.versions.MA_AB_HASH`).
+
+### Documentation — multi-authority attribute-based IPFE
+
+- Security: a section on `sife/ma_ab_pairing`, what Wan26 Thm. 4 covers and
+  what it does not (static model only, one key tuple per identity, GIDs and
+  authority public keys to be authenticated, not for FL); the DP23 entry
+  points to it. Threat model, choosing a scheme, the audit package (group B),
+  README, SECURITY.md and the project page list it.
+
+- Security, *Further IPFE constructions not provided*: DP23 and DKW21b are
+  broken as published (Wang, ePrint 2026/2642, a preprint, with a repair; the
+  authors' errata confirm it), and what the library provides instead; AGT21b
+  Sec. 3 refers to the full version, whose Theorem 5.2 has sketched
+  reductions and no prime-order construction.
+
+### Tests — multi-authority attribute-based IPFE
+
+- `tests/sife/test_ma_ab_pairing.py`: a regression test of the repair against
+  the published attack; the zero sharings cover the padded columns; the
+  hash inputs as bytes and a known answer; refusals of policies, gids, keys of
+  two identities and objects of another setup.
+
+### Changed — performance: BLS12-381 G1 decoding
+
+- **G1 decoding on BLS12-381** takes a square root of its own (a sliding
+  window over the fixed exponent `(p + 1) / 4`: 82 multiplications instead of
+  229, with as many squarings). It accepts exactly the encodings arkworks
+  accepted and gives the same points (compared with arkworks on valid, edited
+  and random inputs, and with the 1.0 build on the records of every pairing
+  scheme), so records and results are unchanged. Every G1 decoding of every
+  pairing scheme uses it: on an M4 Max, one thread, a decoding takes 36.8
+  instead of 40.1 us, and a decryption of `sife/cp_ab_pairing` at `eta = 1000`
+  41.6 instead of 45.0 ms (`sife/kp_ab_pairing`: 47.1 instead of 50.5 ms).
+
+### Added — pairing kernels over encoded G1 points
+
+- **Pairing kernels over encoded G1 points** (BLS12-381, no caller yet):
+  `pair_encoded` (rows of 48-byte encodings, optionally completed by a product
+  of powers of masks, paired over prepared G2 points in one call; `check=False`
+  leaves out the subgroup check of points used only in that product),
+  `g1_encodings`, and the Miller-loop shares `miller_encoded`, `miller_mul` and
+  `miller_final`, in `pyfe4ai.primitives.pairing.pairing_backend`
+  (`encoded_pairing(group)` tells whether a group has them). See "Kernels over
+  encoded G1 points" in `docs/threading.rst`.
+
+### Added — stable-ABI build and third-party notice
+
+- **A stable-ABI build of the Rust extension** (opt-in):
+  `PYFE4AI_ABI3=1 pip install .` or `python tools/build_rust.py --abi3`
+  builds `pyfe4ai/_rust_native.abi3.so` (`.pyd` on Windows), one library for
+  every CPython from 3.10 on (cargo feature `abi3`, PyO3's `abi3-py310`), and
+  `pip wheel` then makes a `cp310-abi3` wheel. The version-specific build
+  stays the default and is unchanged. The stable ABI lacks some CPython
+  calls the extension uses; `rust/native` has a fallback for each that gives
+  the same values (decimal ciphertext text in and out, the Python ints of
+  the wide Gaussian sampler). Cost against the default build (M4 Max, one
+  thread): the JSON aggregator of `mcfe/ring_lwe` about +3 % (C API calls
+  per decimal string), the wide sampler (sigma = 2^200) +2 % (rounded) and
+  +4 % (FACCT) (a `bytes` object and a call of
+  `int.from_bytes` per sample); the binary ciphertexts, the threshold,
+  dense-LWE, ristretto255 and pairing schemes and the narrow samplers within
+  about 1-3 %.
+- **`LICENSE-THIRD-PARTY`**: the licenses of the Rust crates linked into the
+  extension (MIT, Apache-2.0 or BSD-3-Clause), in every wheel and the sdist;
+  `tools/third_party_licenses.py` regenerates it offline from
+  `rust/native/Cargo.lock` (`--check`: whether it is current).
+
+### Added — ACGU20 Sec. 3.2 and Sec. 6, NPP22 Sec. 4 adaptive (experimental)
+
+- **`sife/cp_ab_pairing_adaptive`** (`SIFECPABPairingAdaptive`,
+  `SIFECPABPairingAdaptiveKeyGenerator`, `SIFECPABPairingAdaptiveConfig`;
+  status *experimental*, fidelity *adapted*, capability `access_control`): the
+  adaptively secure ciphertext-policy attribute-based IPFE of ACGU20 Sec. 3.2
+  (Fig. 7) with the function encoding of App. C.4 for read-once span programs,
+  over BLS12-381 (SXDH). AD-IND by Thm. 3.6, one challenge ciphertext (several
+  by a hybrid); no simulation security. A defect of the published
+  construction is known (the details will be published once the authors
+  have been notified). Keys hold
+  `5 + 2 copies` elements of G2 (`copies` those of the key's labels),
+  ciphertexts `2 + 3 eta (rows + 1)` and the public parameters
+  `5 + 3 eta (max_columns + universe slots)` elements of G1,
+  so it is for small `eta`; a decryption's discrete log has a base of its own,
+  and `eta * bound_x * bound_y` is limited to `2^36`. No threshold key
+  issuance, no offline phase. Records `CPABAdaptive*` in
+  `pyfe4ai.core.formats.pairing`; example
+  `sife_cp_ab_pairing_adaptive_minimal.py`.
+- **`mife/cp_ab_pairing`** (`MIFECPABPairing`, `MIFECPABPairingKeyGenerator`,
+  `MIFECPABPairingConfig`; status *experimental*, fidelity *adapted*,
+  capability `access_control`): the multi-input transformation of ACGU20
+  Sec. 6 (Fig. 13) over `sife/cp_ab_pairing`, one policy per slot fixed at
+  setup (option `policies`), slots sharing `g1` and `g2`, a key refused when a
+  slot's attributes fail its policy (Fig. 13). SEL-IND (Thm. 6.3 with the
+  SEL-SIM of Thm. 3.2) when every honest slot of a key has a ciphertext.
+  Sec. 3.2 cannot replace Sec. 3.1 inside: its decryption base differs per
+  ciphertext and key, and it has no public `Add`.
+  **No labels**: a key combines ciphertexts of different rounds, so it is not
+  for federated aggregation (the ML adapter refuses it, as every MIFE).
+  Records `MIFECPAB*`; example `mife_cp_ab_pairing_minimal.py`.
+- **`sife/kp_ab_pairing_adaptive`** (`SIFEKPABPairingAdaptive`,
+  `SIFEKPABPairingAdaptiveKeyGenerator`, `SIFEKPABPairingAdaptiveConfig`;
+  status *experimental*, fidelity *faithful*, capability `access_control`):
+  NPP22 Sec. 4 Fig. 1 *with* the boxed components, the version that Thm. 7
+  proves adaptively IND-CPA secure from SXDH (one challenge ciphertext,
+  several by a hybrid). The stable `sife/kp_ab_pairing` stays the selective
+  version. The boxes give the dual bases `eta + 7` and `eta + 3` dimensions:
+  a ciphertext of `m` labels holds `m c (eta + 7) + 2 eta + 3` elements of G1 (`c = max_copies`),
+  a key for `r` rows `r (eta + 7) + eta + 3` of G2, so it is for small `eta`.
+  A label on several rows of a policy takes one copy per row, an
+  attribute of its own (`max_copies`, default 1: a repeated label is refused
+  unless configured; a ciphertext carries every copy of its labels).
+  Only the three rows of each basis that the scheme uses are drawn
+  (`pyfe4ai.primitives.pairing.dpvs.dual_rows`, with their joint
+  distribution in a random dual pair, checked by enumeration over small
+  fields). Threshold key issuance: see the next entry. Records `KPABAdaptive*`.
+- **Threshold key issuance of `sife/kp_ab_pairing_adaptive`**
+  (`pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue`:
+  `SIFEKPABPairingAdaptiveDealer`, `SIFEKPABPairingAdaptiveKeyServer`,
+  `SIFEKPABPairingAdaptiveKeyCombiner`; capability `distributed_keygen`,
+  experimental): `s >= 2 tau + 1` key servers hold Shamir shares of the basis
+  vectors of the master key, derive shares of each key's randomness by
+  pseudorandom secret sharing from the request digest, and any `2 tau + 1` of
+  them issue a key with local products and zero-sum masks, without messages
+  between servers. No `t`-of-`s` linear issuance as for `sife/cp_ab_pairing`
+  is offered: one in which a server holds the basis exponents, or in which
+  the randomness is known, is broken (whoever holds the exponents relabels
+  keys; whoever knows the ratio of two rows' randomness forges rows), and the
+  other linear designs examined have no security argument. Against at most `tau` servers and any number of users,
+  corrupted before setup (servers possibly malicious), the scheme's adaptive
+  IND security is inherited (the project's own argument, reviewed and
+  checked again inside the project); it needs a trusted dealer, mutually
+  authenticated confidential channels and an approval rule that decides on
+  the policy and `y`. Availability needs `s >= 3 tau + 1`; at most 10 servers
+  (PRSS keys). The combiner checks the key with pairings. The combined key is
+  the scheme's `KPABAdaptiveFunctionalKey`.
+  Records `KPABKeyServers`, `KPABKeyServerShare`, `KPABKeyRequest`,
+  `KPABPartialKey` (`pyfe4ai.core.formats.keyissue`), experimental.
+- **Policy-gated inference** in the ML adapter: `encrypt_features(...,
+  policy=)` and `compute_linear(..., attributes=)` for
+  `sife/cp_ab_pairing_adaptive`, `encrypt_features(..., attributes=)` and
+  `compute_linear(..., policy=)` for `sife/kp_ab_pairing_adaptive`; every
+  other scheme refuses both arguments.
+  Example `ml_inference_policy.py`; `docs/api/ml.rst` lists the schemes the
+  adapter does not serve and why.
+- Known-answer fixtures of the three schemes (`tests/sife/kat/acgu20_kat.py`:
+  the records of seeded runs and their results, checked byte for byte).
+
+### Changed — ACGU20 and NPP22 adaptive schemes
+
+- `sife/cp_ab_pairing` has two internal helpers (setup with given generators,
+  the decryption target before the discrete log) that `mife/cp_ab_pairing`
+  uses; its behaviour, API, options and records are unchanged.
+- `pyfe4ai.schemes.common.kp_ab.attribute_pairs` takes the dimension of `F`
+  (default 8, as before).
+
+### Added — multi-client attribute-based unbounded IPFE (DMPT25)
+
+- **`mcfe/ab_uipfe_pairing`** (`MCFEABUIPFEPairing`,
+  `MCFEABUIPFEPairingKeyGenerator`, `MCFEABUIPFEPairingConfig`; capability
+  `access_control`; status *experimental*, fidelity *faithful*): DMPT25
+  (ePrint 2025/423) Sec. 6.1 over Secs. 5.1 and 4.1, with the slotted IPFE of
+  LL20 App. A Construction 52, `k = mbar = 1` (SXDH, standard model). Each
+  client encrypts a vector of any length (up to `max_dim`) for a set of
+  attributes of its own; a key for a policy and weights on any indices of each
+  client's vector opens the weighted sum when every client's set satisfies the
+  policy. Records in `pyfe4ai.core.formats.ab_uipfe`, the exponent layer in
+  `pyfe4ai.schemes.common.ab_uipfe`; the decryption checks the weights and the
+  index or attribute of every key vector against the public slots the key
+  shows. A client encrypts once under a label: its crypto object refuses a
+  second encryption under a label. Known answers in
+  `tests/mcfe/kat/ab_uipfe_v1.json`.
+- **ML adapter:** `encrypt_gradient(..., attributes=)` and
+  `aggregate_gradients(..., policy=)` take `mcfe/ab_uipfe_pairing`, with a set
+  of attributes per client, each of which must satisfy the policy before a key
+  is issued; example `ml_fl_aggregation_policy_uipfe.py`.
+
+- **`mife/ab_uipfe_pairing`** (`MIFEABUIPFEPairing`, experimental): DMPT25
+  App. A.1, the weak multi-input version (no labels; its theorem is stated
+  for legitimate keys); not for federated learning, no ndarray helpers.
+- **`mcfe/uipfe_pairing_decentralized`** (`DecentralizedMCFEUIPFEPairing`,
+  experimental): DMPT25 Sec. 7.1, dynamic decentralized unbounded IPFE with
+  the all-or-nothing encapsulation of CDSGPP20 Sec. 5.2 and a Diffie-Hellman
+  NIKE: parties issue key shares for any user set of registered parties;
+  20 group elements per coordinate. Known answers in
+  `tests/mcfe/kat/uipfe_dd_v1.json`.
+
+### Security — DMPT25
+
+- The published security arguments of DMPT25 (Thms. 8 to 10) do not cover
+  the constructions as printed; the details will be published once the
+  authors have been notified (`docs/security.rst`). The three schemes are
+  registered as *experimental*.
+
+### Changed — bounded-key FE: signed slot lists (`bcfe_version` 2)
+
+- **The slot list of `bcfe/gc_ristretto255` is signed.** `setup()` draws an
+  Ed25519 key for the instance (RFC 8032; `signing.json` in the authority's
+  directory, mode `0o600`) and binds its public key (`authority_vk`) and the
+  signature scheme (`sig`, `"ed25519-v1"`) into the setup digest; every
+  `get_public_parameters()` signs the setup digest, the slot list version and
+  the pp digest (`slot_list_signature`). Every reader verifies the signature
+  under the key the public parameters carry (strict: `S < L`, canonical
+  encodings, a key of the prime-order subgroup): integrity; only a pinned key
+  authenticates the list. Whoever holds `signing.json` can sign a slot of its
+  own: keep it like the master key.
+  The key generator's `verification_key` is the key encryptors pin.
+- **Encryptors pin the authority's key.** New crypto options `authority_vk`,
+  `security_profile` and `min_slot_list_version`: with a pinned key `encrypt`
+  refuses an unsigned list, another key's list, an older list than the object
+  already used (rolled back) and one that does not extend it (forked), the
+  object's history advancing only after an encryption succeeded; an unknown
+  crypto option name is refused (`FEConfigError`); without
+  one, `security_profile="standard"` refuses to encrypt (`FEConfigError`) and
+  `"toy"` warns (`FESecurityWarning`). This mitigates the forged-slot-list
+  threat (a slot whose secret keys the forger knows received `x`).
+- **Records:** `bcfe_version` 2 (new fields `sig`, `authority_vk`,
+  `slot_list_signature`; `pyfe4ai.core.versions.BCFE_SIG`,
+  `BCFE_VERSIONS_READ`). Version 1 records are still read: their keys decrypt
+  their ciphertexts, a version-1 instance reopens and issues, and an
+  encryption to its unsigned list is refused under `standard` or with a pinned
+  key and warns under `toy`. An instance writes one version in all its
+  records; a record of the other version is refused.
+- **Backend operations** `ed25519_public_key`, `ed25519_sign` and
+  `ed25519_verify` (Python reference `pyfe4ai.primitives.ed25519`; native on
+  curve25519-dalek and the core's SHA-512, byte-identical, constant-time for
+  the secret scalar and nonce); RFC 8032 test vectors and a known answer
+  computed with an independent implementation.
+
+### Added — bounded-key FE: labels also under ML-KEM-768 (`bcfe/gc_mlkem`; hybrid, not proved post-quantum)
+
+- **`bcfe/gc_mlkem`** (`BCFEGCMLKEM`, `BCFEGCMLKEMKeyGenerator`,
+  `BCFEGCMLKEMConfig`; *experimental*, *adapted*): `bcfe/gc_ristretto255`
+  with a hybrid label KEM (`kem = "ristretto255-mlkem768-hybrid-v1"`):
+  every position holds a ristretto255 point and an ML-KEM-768 key (FIPS 203),
+  every label is encrypted under both, the mask a random oracle of the two
+  shared secrets and the ML-KEM ciphertext, so labels stay hidden if either
+  strong DH or ML-KEM-768 holds. Designed against harvest now, decrypt later,
+  not proved post-quantum: the argument is in the classical random-oracle
+  model, and the 128-bit labels and slot secrets cap a quantum search at about
+  2^64 steps; the slot list stays signed with Ed25519. Unselected ML-KEM keys
+  are hashed to a uniform `t` (h'). In h2, the holder's points and ML-KEM keys
+  must each be pairwise distinct. Issuance (h1, h2), the cap, the signed slot list, the
+  records and the ML adapter are shared with `bcfe/gc_ristretto255` (the
+  scheme module now takes a `LabelKem` profile; `gc_ristretto255`'s bytes are
+  unchanged). Per position: 1216-byte entries, 1104-byte label ciphertexts,
+  96-byte secrets.
+- **ML-KEM-768**: `pyfe4ai.primitives.mlkem` (Python reference, checked
+  against vectors of OpenSSL 4.0.3) and the native one on the `ml-kem` crate
+  0.3.4 (RustCrypto; new dependency of the extension, with its dependencies,
+  MIT/Apache-2.0; the extension now needs Rust 1.87). Backend operations
+  `mlkem768_keygen` / `encaps` / `decaps` and `bcfe_hybrid_*`, byte-identical.
+- `pyfe4ai.ml.CircuitModel` and `ModelInputEncryptor` run on either bcfe
+  scheme; `run.py bcfe --kem mlkem` times the hybrid.
+
+### Added — bounded-key FE: ML inference adapter and Bristol Fashion circuits
+
+- **`pyfe4ai.ml.CircuitModel`** and `issue_model_key`, `request_model_key`,
+  `encrypt_model_input`, `predict`, `EncryptedModelInput`
+  (`pyfe4ai.ml.circuit_inference`): encrypted inference of small models with
+  `bcfe/gc_ristretto255`, the key being the model. Logistic regression
+  (decision), linear classifier (argmax over `k` classes) and a network with
+  one hidden ReLU layer (decision or argmax); float weights and features are
+  rounded to fixed point (`frac_bits`, refused or `clip=True` when they do not
+  fit; the message names the element, never the value); `predict_plain`
+  computes the same fixed-point model in the clear and `sizes()` gives the
+  bytes per slot. The authority, the model owner and the data owner are
+  separate parties; the data owner pins the authority's key, and a
+  long-lived `ModelInputEncryptor` keeps the slot list's history (rolled-back
+  and forked lists refused across encryptions). The model's kind and scales
+  are part of the circuit description, so public parameters of other scales
+  are refused. Limits are documented, among them that predictions are not
+  authenticated (a dishonest data owner can force any class), that crafted
+  weights or several slots read features out (only the authority sees and
+  vets the weights), that the authority can always obtain the predictions,
+  and: about 1.1 MB per slot for a 100-feature logistic regression
+  (16-bit), about 295 MB for a 784-128-10 network (8-bit), no function privacy, keys
+  before data, honest encryptor, every selected slot gets a prediction, and
+  not for federated aggregation (`FESchemeWrapper` refuses `bcfe` and points
+  to the adapter). Example `bcfe_ml_inference.py`.
+- **`pyfe4ai.circuits.mlp_argmax`**: one hidden ReLU layer, then the argmax
+  of `k` output scores (`mlp` shares its hidden layer; its circuits are
+  unchanged, digest for digest).
+- **Bristol Fashion import and export** (`pyfe4ai.circuits.bristol`:
+  `from_bristol`, `to_bristol`, `parse_bristol`): XOR, AND, INV, EQ, EQW and
+  MAND; the caller marks the key input values (`key_inputs`), `bit_order`
+  says how a value's wires hold its bits; constants and copies are folded by
+  the builder, a constant output is refused; the parser is strict and bounded
+  for untrusted files (one line at a time, the header first, at most
+  `max_gates` gate lines, 2^22 by default). Library circuits round-trip digest for digest; the
+  tests cross-check the builder and the garbler (both backends, both
+  data-wire modes) on an adder, a comparator and a multiplier written from
+  their textbook constructions.
+
+### Added — stateless bounded-collusion FE (GVW12), experimental
+
+- **`bcfe/gvw12_ristretto255`** (`BCFEGVW12Ristretto255`,
+  `BCFEGVW12Ristretto255KeyGenerator`, `BCFEGVW12Ristretto255Config`; new
+  capability `bounded_collusion`; status *experimental*, fidelity *adapted*):
+  the bounded-collusion FE of GVW12 Sec. 5 over single-key instances of SS10
+  Sec. 3.3 (the slot of `bcfe/gc_ristretto255`, with both secret keys of every
+  position derived from a master seed): a stateless authority, any number of
+  keys, a coalition of at most `q` keys learns only its outputs (per coalition,
+  chosen independently of the key sets of other keys);
+  (q, many)-NA-SIM with the keys issued before the ciphertexts.
+- **`bcfe/gvw12_ristretto255_adaptive`** (`BCFEGVW12Ristretto255Adaptive`, ...):
+  the same over GVW12 Sec. 4.3 instances (the whole garbling under the
+  non-committing bit encryption of Sec. 4.1); (q, one)-AD-SIM and
+  (q, many)-AD-IND, keys before or after the ciphertexts.
+- Both: circuits of data degree at most 16, evaluated on polynomial shares in
+  `GF(2^k)` (`pyfe4ai.primitives.gf2k`); parameters from `q`, the degree and
+  `stat_param` with exact bounds in place of GVW12's Lemma B.1; deterministic
+  keys (a PRF on `w`); the options `q`, `stat_param` (at least 128 under
+  `standard`), `data_wires`, `max_bytes` and `max_group_ops` (refusals before
+  setup, with the sizes; `estimate()` gives them); records in
+  `pyfe4ai.core.formats.gvw12`, markers in `pyfe4ai.core.versions`
+  (`check_gvw12_markers`; the records' `bcfe_version` is `GVW12_BCFE_VERSION`
+  = 1, independent of the version 2 of the signed slot lists); the benchmark command `bcfe-gvw12`. Reference
+  prototypes: not for federated learning (no ML adapter; `FESchemeWrapper`
+  refuses them), see the security page.
+
+### Added — lattice identity-based IPFE (experimental, toy only)
+
+- **`sife/ib_lwe`** (`SIFEIBLWE`, `SIFEIBLWEKeyGenerator`, `SIFEIBLWEConfig`;
+  status *experimental*, fidelity *adapted*): identity-based inner-product FE
+  from LWE, ACGU20 Sec. 4 (GPV IBE + ALS, AD-IND in the random-oracle model).
+  `Z_id` derived from a PRF key of the master key; widths and min-entropy by
+  the project's own estimate; ciphertexts name their identity unless
+  `anonymous=True`. Toy parameters only: `standard` refuses
+  it with the 128-bit sizes (public key 4.2–18 GB, ciphertexts 3.8–11 MB).
+  Records in `pyfe4ai.core.formats.ib_lwe`; example `sife_ib_lwe_minimal.py`.
+- **`pyfe4ai.primitives.sampling_center`**: the discrete Gaussian
+  `D_{Z,sigma,c}` with an arbitrary centre (widths 2.25–6.25, centres with 64
+  fractional bits), the isochronous rejection sampler of Falcon's
+  `SamplerZ`; about 2^-120 per sample.
+- **`pyfe4ai.primitives.lattice.trapdoor`**: MP12 gadget trapdoors (the
+  computational trapdoor for a prime `q`), Klein's sampler over the gadget
+  lattice and SamplePre with the convolution perturbation;
+  **`pyfe4ai.primitives.lattice.ib_lwe_params`**: the parameters of ACGU20
+  Sec. 4 and the 128-bit sizes.
+- **Backend operations** `gaussian_center` and `trapdoor_preimage`, native in
+  `rust/core` (`gauss_center`, `mp12`: no branch, memory access or division on
+  secret values; on an Apple M4 Max the sampler's time still depends slightly on
+  the values drawn, see *Side channels*) and
+  `rust/native` (`lattice`): the same samples and preimages as the Python
+  reference for a given `XofRandom`; `ct_dudect` targets `center_trial` and
+  `center_null`.
+
+### Added — lattice identity-based unbounded IPFE (experimental, toy only)
+
+- **`sife/ib_unbounded_lwe`** (`SIFEIBUnboundedLWE`,
+  `SIFEIBUnboundedLWEKeyGenerator`, `SIFEIBUnboundedLWEConfig`; status
+  *experimental*, fidelity *adapted*): identity-based unbounded inner-product
+  FE from LWE, CT26 Sec. 5 (Cini and Tairi, ePrint 2026/062, a preprint;
+  strict: a key decrypts its identity and its length only), vectors of any
+  length up to `max_length`. No security proof: the published security
+  argument does not cover the construction as printed (the authors were
+  notified on 2026-12-21). Explicit constants for
+  the paper's `O(.)` and `lambda^omega(1)`, with flooding at
+  `2^-stat_param` (toy default 16); MP12 computational trapdoors padded to
+  the leftover-hash bound; the width condition of ACGU20's Lemma A.4 for the
+  inner ALS layer; identities hashed to 256 bits; the coins of the keys
+  derived from a PRF key of the master key. Toy parameters only: `standard` refuses it (with flooding
+  at 2^-128 the LWE of the proof needs n > 6144, public trapdoor blocks above
+  1.2 TB and ciphertexts above 0.3 GB per coordinate); no ndarray helpers, and
+  the ML adapter refuses it. Records in `pyfe4ai.core.formats.ib_unbounded_lwe`;
+  parameters in `pyfe4ai.primitives.lattice.ib_unbounded_lwe_params`; example
+  `sife_ib_unbounded_lwe_minimal.py`.
+- `MP12Trapdoor` accepts moduli above `2^62` (the public block is then
+  computed with Python integers; the outputs below `2^62` are unchanged).
+
+### Added — lattice key-policy attribute-based IPFE (experimental, toy only)
+
+- **`sife/kp_ab_lwe`** (`SIFEKPABLWE`, `SIFEKPABLWEKeyGenerator`,
+  `SIFEKPABLWEConfig`; status *experimental*, fidelity *adapted*):
+  key-policy attribute-based inner-product FE from LWE, PD21 Sec. 4 (Pal and
+  Dutta, LATINCRYPT 2021; ePrint 2021/178) with the evaluation algorithms of
+  BGG+14. A fixed universe of up to 64 labels (`universe`, required); a key
+  for a monotone policy of `pyfe4ai.policy` (compiled to and/or gates of
+  multiplicative depth at most `max_depth`) and weights `y` decrypts `<x, y>`
+  of the ciphertexts whose labels satisfy the policy. The published
+  security argument (Thm. 6) does not cover the construction as printed
+  (the authors were notified on 2026-12-21); the project's own
+  argument covers one policy (one compiled circuit) that accepts the
+  challenge labels, with any number of its keys, and keys of two or more
+  such policies are outside it. MP12 computational trapdoor with uniform
+  padding columns for the leftover-hash steps; ACGU20's Lemma A.4 and
+  min-entropy conditions for the final ALS step; `R_f` derived from a PRF
+  key and `B_f`; noise widths in `kp_ab_lwe_params`. Toy
+  parameters only: `standard` refuses it (with flooding at 2^-128 the LWE of
+  the proof needs n of 5952 to 6144, the end of the estimator table, at
+  depth 0 with small bounds, and beyond the table with larger bounds and
+  from depth 1; a public trapdoor block above 200 GB and ciphertexts above
+  60 MB per label); no ndarray helpers, and the ML adapter refuses it.
+  Records in `pyfe4ai.core.formats.kp_ab_lwe`; parameters in
+  `pyfe4ai.primitives.lattice.kp_ab_lwe_params`; example
+  `sife_kp_ab_lwe_minimal.py`.
+- `pyfe4ai.primitives.lattice.bgg_eval`: BGG+14's `Evalpk`, `Evalct` and
+  `Evalsim` for boolean circuits (and, or, xor, nand, not), the compilation
+  of monotone formulas to circuits, and exact products with bit
+  decompositions for moduli of any size (int64 over 32-bit limbs).
+
+### Added — identity-based IPFE over pairings (experimental)
+
+- **`sife/ib_pairing`** (`SIFEIBPairing`, `SIFEIBPairingKeyGenerator`,
+  `SIFEIBPairingConfig`; status *experimental*, fidelity *adapted*;
+  capability `identity`): the transformation of ET25 Sec. 3 (AD-IND to
+  AD-SIM) over the adaptively secure IPFE of ACGU20 Sec. 3.2 (Fig. 7) with the
+  identity encoding of its App. C.1, in dimension `eta + 1`: ciphertexts of
+  `(x, 0)`, keys of `(y, <r_id, y>)` with `r_id` from a SHAKE-256 PRF.
+  AD-SIM for one challenge ciphertext in the standard model from SXDH and a
+  PRF, the scheme of ET25 Sec. 1.2 and Table 1 (which state AD-SIM from SXDH
+  with a loss linear in the keys); with identities hashed to `Z_p` the bound
+  is `Adv <= Adv_PRF + Adv_CR + Adv_DDH(G1) + 4 Q Adv_DDH(G2) + (Q + 2) / p`,
+  `Adv_CR` that of a collision of the identity map. The composition needs App. C.1 to meet Def. 3.5 over
+  all of `Z_p` with `w0` revealed, which the papers do not state and the
+  tests check; ET25 Thm. 1 is used for challenges of one identity only (Fig. 7
+  does not hide identities). Identities mapped to `Z_p` by
+  SHAKE-256; any asymmetric group; ciphertexts of `2 + 3 (eta + 1)` elements
+  of G1 naming their identity; a discrete log with a new base per decryption
+  (`eta bound_x bound_y` up to `2^36`); malleable, not authenticated; key
+  escrow. Records `IBPairing*` in `pyfe4ai.core.formats.pairing`; marker
+  `pyfe4ai.core.versions.IB_PAIRING_CONSTRUCTION`; example
+  `sife_ib_pairing_minimal.py`.
+- **`pyfe4ai.schemes.common.acgu20_fig7`**: the part of ACGU20 Fig. 7 that
+  does not depend on the function encoding, shared by
+  `sife/cp_ab_pairing_adaptive` (whose records and outputs are unchanged:
+  its seeded known answers are reproduced byte for byte) and
+  `sife/ib_pairing`.
+- **`sife/ib_pairing_rom`** (`SIFEIBPairingROM`, `SIFEIBPairingROMKeyGenerator`,
+  `SIFEIBPairingROMConfig`; status *experimental*, fidelity *adapted*; new
+  capability `identity`): the identity-based inner-product FE of ET25 Sec. 5
+  (Edamura and Takayasu, PKC 2025, ePrint 2025/398), `Pi_DBDH`. An encryptor
+  needs the public parameters and an identity string (`encrypt(x,
+  identity=...)`); a key for `(identity, y)` (credentials `identity`,
+  `fusion_weight`) decrypts `<x, y>` of that identity's ciphertexts, and a key
+  of another identity is refused (`FEKeyError`). AD-SIM for one challenge
+  ciphertext in the random-oracle model with a tight reduction (ET25 Thm. 3).
+  Moved from the paper's symmetric group to BLS12-381 with `H(id)`, `h2` and
+  the keys in G1 and `g2^s`, `h1` in G2; the proof then needs DBDH-a12 (given
+  `g1, g2, g1^a, g2^a, g1^b, g2^c`, `e(g1, g2)^(abc)` is pseudorandom), an
+  assumption of our own reading, implied by DBDH with every exponent in both
+  groups. One RFC 9380 `hash_to_curve` into G1 per coordinate of `H(id)`,
+  inputs length-prefixed after the `pp_binding`; `r_id` from a SHAKE-256 PRF,
+  so keys are deterministic per identity and `y`. Ciphertexts of one G2 and
+  `eta + 1` GT elements, naming their identity; malleable, not authenticated;
+  key escrow; BLS12-381 only. Records `IBPairingROM*` in
+  `pyfe4ai.core.formats.pairing`; marker
+  `pyfe4ai.core.versions.IB_PAIRING_ROM_CONSTRUCTION`; identity helpers in
+  `pyfe4ai.schemes.common.ib_identity`; example
+  `sife_ib_pairing_rom_minimal.py`.
+- **ML adapter: identity-gated inference** for both schemes
+  (`pyfe4ai.ml.inference.IDENTITY_SIFE`): `encrypt_features(...,
+  identity=)` encrypts the features for an identity and `compute_linear(...,
+  identity=)` issues the key of the weights for an identity; a key of
+  another identity is refused (`FEKeyError`). Both calls require the
+  argument for these schemes, which refuse `policy=` and `attributes=`;
+  every other scheme refuses `identity=`. No aggregation path (single-input
+  schemes). Example `ml_inference_identity.py`.
+- Tests: known answers (seeded) of both; for `sife/ib_pairing_rom` the
+  reduction to DBDH-a12 and the simulator of the last game of the proof run
+  on real BLS12-381 elements through the library's decryption, and the attack
+  on related hashes of the coordinates (a ciphertext alone gives `2 x_1 -
+  x_2`) with its failure on the library's hashes; for `sife/ib_pairing`
+  Def. 3.5 of the module's encoding by an exact rank test (with a control)
+  and the simulator of ET25 Thm. 1 on real elements; identity refusals,
+  fork; regression tests of the error types and of the wording of the
+  claims.
+- Docs: security (*Identity-based IPFE over pairings*), threat model, audit
+  questions Q32 and Q33, choosing, README, `SECURITY.md`, project page,
+  configuration page.
+
+### Documentation — issues in published constructions
+
+- *Issues in published constructions* (`docs/security.rst`, *Scheme
+  status*): the issues the project found in NPP22, ET25, RD25, CT26 and PD21,
+  each with its conclusion and what the library does. The authors were
+  notified on 2026-12-21. The documentation gives no technical details.
+- PD21 is cited as its LATINCRYPT 2021 version; the library follows ePrint
+  2021/178 of 2021-02-21. RD25: the known defect concerns its uIPFE #1.
+
+### Documentation — IPFE constructions not provided
+
+- *Further IPFE constructions not provided* (`docs/security.rst`, formerly
+  *Attribute-based IPFE not provided*) lists the two unbounded IPFE schemes
+  in RD25 (its uIPFE #1, and the scheme of Dutta et al. as RD25 gives it; the
+  original papers were not checked), which are not provided: a defect of
+  uIPFE #1 as published is known. The entry for ACGU20 now points to
+  `sife/ib_lwe` for its Sec. 4.
+- The same list gives the reason CT26 Sec. 6 (attribute policies) is not
+  provided: one key in total may decrypt the challenge. The entry for
+  PD21 no longer says it admits a single key: its Thm. 6 is stated for one
+  policy that accepts the challenge attribute, with any number of keys for
+  that policy.
+
+### Security — `mcfe/lwe_decentralized`: carry mask on the key shares (experimental)
+
+- The clients' key-share contributions were sent over the integers (since
+  0.3.0), so their decrypted sum revealed `floor(sum y_i s_i / q)` in every
+  coordinate of the uniform part `s` of the keys: more than the functional
+  key mod `q` that `mcfe/lwe` issues and from which our argument simulates
+  the shares. No attack is known. The `s` part of each
+  contribution is now reduced mod `q` and masked by `q rho_i`, as in
+  `mcfe/ddh_decentralized`: `rho_i` lies below `2^(stat_param + bits(n))`
+  (public parameter `mask_bits`) and is derived with SHAKE-256 from a new
+  per-client key (`mask_key` in the encryption key) and `H(y)`. The short
+  part `t` stays over the integers. The combined functional key is the same.
+- The argument is our own, so the scheme moves from reviewed to experimental
+  (ad-hoc): it leaves the stable tier, and its records leave the 1.0.0
+  compatibility fixtures and the 0.5.0 prototype set.
+- Encryption keys and public parameters of earlier versions are refused when
+  deriving a key share (`FEKeyError`, `FESchemeError`): run the setup again.
+  So are a mask key that is not 64 hex digits and a `mask_bits` other than
+  `stat_param + bits(n)`.
+  Ciphertexts and combined functional keys keep their format. The DCR
+  modulus is sized for the masked contributions, so `toy` parameter records
+  of earlier versions are regenerated.
+- The carry-mask derivation of `mcfe/ddh_decentralized` moved to
+  `pyfe4ai.schemes.mcfe.decentralize.carry_mask`, with the same output.
+
+### Security — decentralized key shares: weights must name clients by their ids
+
+- `mcfe/paillier_decentralized`, `mcfe/ddh_decentralized` and
+  `mcfe/lwe_decentralized` (since 0.3.0): a client read its weight under its
+  own id, but bound its key share to `H(y)`, a hash of the weights as JSON,
+  whose keys are strings. For the integer id `1`, `{1: y}` and `{"1": y}`
+  hash alike (so do `{True: y}` and `{"true": y}`, `{1.0: y}` and
+  `{"1.0": y}`), and the client reads `y` only from the first; for the
+  string id `"1"`, `{"1": y}` and `{1: y}`. Whoever requests key shares
+  could thus get two shares of one client under one label with different
+  contributions; their quotient opens the client's contribution, the MCFE2
+  masks cancelling, and one such pair per key row opens the client's key.
+  This needs integer client ids, or string ids that JSON also writes for
+  another key (a number, `true`, `false`, `null`, `NaN`, `Infinity`,
+  `-Infinity`). Ids
+  such as `"nid_0"` were not affected.
+- A client now reads the weights once, keyed by the ids of `lst_nid`, and
+  refuses keys that are not client ids of their type (`FEValidationError`);
+  clients that are absent still contribute zero, and the shares of valid
+  weights are unchanged. `mcfe/ring_lwe_decentralized` (all clients named,
+  by their ids), `mcfe/fh_multi_ipe_pairing_decentralized` (keys bound to
+  `tag_f` and the client's own weights) and
+  `mcfe/uipfe_pairing_decentralized` were not affected.
+- The weights digest (`weights_id`,
+  `pyfe4ai.schemes.threshold.binding.fusion_weight_id`) of the schemes that
+  record one takes client ids
+  only, all `str` or all `int`: `True` or `1.0` as a key, which threshold
+  key generators such as `mcfe/ring_lwe_threshold` took for the id `1`, gave
+  one function several digests, each with its own sharing and noise. They are
+  refused (`FEValidationError`; mixed `str` and `int` keys raised a
+  `TypeError` before), and `mcfe/ddh_threshold` checks the digest before it
+  deals a sharing.
+
+### Changed — the registry
+
+- 62 registered schemes (35 reviewed, 22 experimental, 3 unreviewed, 2
+  known-insecure; 0.5.0 had 46); README, `SECURITY.md`, the documentation
+  and the project page follow.
+
+### Compatibility policy (1.0 freeze)
+
+- **Stability tiers** (`pyfe4ai.core.stability`), derived from the review
+  status: *reviewed* schemes are **stable**, *experimental* and *unreviewed*
+  ones **experimental**, *known-insecure* ones stay outside any promise.
+  `tier()`, `config_tier()`, `stable_schemes()`; `EXPERIMENTAL_OPTIONS`
+  (`sife/fullysec_ring_lwe` `ndarray_layout="packed"`) and
+  `EXPERIMENTAL_CAPABILITIES` (`sife/cp_ab_pairing` `distributed_keygen`;
+  `ml_servers` of the reviewed threshold and decentralized MCFE, see *Added —
+  ML adapter: decentralized and threshold MCFE in one process*) name the
+  experimental parts of stable schemes.
+- Within 1.x the stable tier keeps its public API, configuration options and
+  serialized records backward compatible: every 1.x release reads the records
+  1.0 wrote; records only gain optional fields; version markers never change
+  or get reused; changes are deprecated before removal in 2.0; security fixes
+  may refuse insecure schemes, options or records in any release, and never
+  rename or re-encode. See `docs/compatibility.rst`.
+- `pyfe4ai.core.versions` lists `POLICY_COMPILER`, the marker of the
+  attribute-based records, with the other markers.
+
+### Deprecated
+
+- `FEDeprecationWarning` (a subclass of `FEWarning`, shown by default) and
+  `pyfe4ai.core.exceptions.warn_deprecated` for the deprecations of the
+  stable tier; `docs/deprecations.rst` lists them.
+- `ThresholdMIFEDDHKeyGenerator.lambd` (`mife/ddh_threshold`, the alias of
+  `sec_param` of versions <= 0.2.0): deprecated, removed in 2.0; use
+  `sec_param`.
+
+### Security
+
+- **The native exact Gaussian sampler (FACCT) branches on the values it draws
+  only at its decisions** (`rust/core/src/facct.rs`, `facct_wide.rs`), not on
+  the values it returns. The time of 0.4.0 to
+  0.5.0 depended on them: an output with `y = 0` skipped the acceptance test,
+  and the fixed-point exponential started from a floating-point estimate with
+  correction loops (the wide kernel also compared `y` with `k`, and measured
+  its product, word by word up to the first difference). Now every candidate
+  takes the test (`y = 0` accepted by a mask), the exponential has no branch
+  and reads its whole table, and the comparisons read every word; only the
+  redraws (`y >= k`, a rejected candidate, `-0`) and the deferral to the exact
+  threshold (about one test in 2^99) branch. The samples are the same bit for
+  bit: the tests keep the 0.4.0-0.5.0 sampler as a reference (every boundary
+  of the exponential and 4·10^6 inputs; 14 narrow and 8 wide tables over
+  thousands of seeds, with the same samples, stream positions and calls of the
+  exact threshold), and 5 widths x 400 seeds match the Python reference.
+  Measured (`docs/security.rst`, *Side channels*): replaying one sample's
+  decisions with other values, the old sampler differs by about -4 %, the new
+  one by +0.0040 % [-0.0013, +0.0093] on the release code and by -0.0054 % to
+  +0.0038 % for four more fixed scripts (each interval containing 0); in the
+  wide kernel seeds of one shape differ by +0.044 % before and by -0.0104 %
+  and -0.0005 % in two runs after (a test that cannot separate the values
+  from the order of the decisions). The time still follows the
+  number of candidates and the order of the decisions, neither of which
+  depends on the values returned. Cost: 1 to 15 % per sample (the most at
+  small widths, where one candidate in four had `y = 0`).
+- **The native garbling of `bcfe/gc_ristretto255` sets the processor's
+  data-independent-timing mode** (PSTATE.DIT, on aarch64 processors with
+  FEAT_DIT such as Apple silicon; `rust/core/src/dit.rs`) for its thread and
+  puts the previous value back afterwards; on other processors nothing
+  changes. Measured without it on an Apple M4 Max, the shape of the
+  garbling's time distribution depended on the secret seed (its means within
+  the control); with it, the same tests were clean (`docs/security.rst`,
+  *Side channels*). The mechanism was not found, and DIT does not make
+  branches or memory accesses constant-time. The garbled output is the same
+  byte for byte. Cost on that machine: the garbling 8 to 9 % slower, the
+  encryption of a slot 1.6 to 2.5 %; on an Apple M2 Max the garbling's time
+  did not change measurably.
+- **The conditional subtractions of the native NTT, of the modular addition,
+  subtraction and Montgomery product, and of the RNS residues and their CRT
+  no longer compile to branches on x86-64** (`rust/core/src/arith.rs`,
+  `ntt.rs`, `rns.rs`). rustc had made jumps of them in the NTT, whose time
+  then depended on the coefficients: on an x86-64 server a fixed polynomial
+  took 23.5 % less time than random ones. They are now masks behind the
+  optimisation barrier of the exact sampler, and the reduction of a residue
+  in the RNS split and join no longer branches or divides. Results are bit
+  for bit the same. The NTT is 4 to 9 % slower on an Apple M4 Max and
+  about 26 % faster on x86-64 (60-bit `q`).
+- **The native reduction of signed values (noise, randomness, plaintexts) and
+  the uniform flooding noise no longer branch on the values.** With 256-bit
+  words, which serve moduli of more than 125 bits and of three or four RNS
+  primes (the default of `mcfe/ring_lwe_threshold`), 0.4.0 to 0.5.0 branched
+  on the sign of each value and on zero in every encryption, and on the size
+  of the noise in a partial decryption. The time then depended on the secret:
+  1024 non-negative values took 71 % less time than values of random signs
+  on an Apple M4 Max and 79 % less on an x86-64 server, and the flooding
+  noise of a fixed key 4.7 % less than that of random keys on the M4 Max. The
+  reduction now takes the magnitude mod `q` without a division and applies
+  the sign with a mask, for every word size, and the flooding noise is one
+  modular subtraction (`rust/core/src/arith.rs`, `threshold.rs`). On both
+  machines the same tests are now within the control (`docs/security.rst`,
+  *Side channels*). Results are bit for bit the same. An encryption with
+  64-bit words is 1 to 4 % slower on the M4 Max, with 128-bit and 256-bit
+  words the same within 1 %.
+- **Key shares read in the binary format and the draws of the Shamir and
+  replicated sharings are compared with `q` without branches.** With 256-bit
+  words (the default of `mcfe/ring_lwe_threshold`), 0.4.0 to 0.5.0 compared
+  each value with `q` limb by limb and stopped at the first limb that
+  differed, when a server read its key share in the binary format and when the
+  dealer drew the coefficients of a Shamir sharing or the pieces of a
+  replicated one. The time then followed the top limbs of the values: on an
+  Apple M4 Max values sharing the top limbs of `q` took 60 % less time to read
+  than random values and a fixed draw 41 % less (x86-64: 27 % and 29 % less).
+  The comparison is now the borrow of `v - q`, taken as a mask behind the
+  optimisation barrier of the exact sampler, and a key share is checked whole
+  before it is accepted or refused (`rust/core/src/arith.rs`, `threshold.rs`,
+  `shamir.rs`). On both machines the same tests no longer flag; on x86-64 a
+  fixed draw of the rejection step left a difference of about 0.008 % (1.4 ns
+  for 1024 draws) that they do not rule out (`docs/security.rst`, *Side
+  channels*). The values accepted, the draws and the bytes read are the same.
+  Reading 1024 values with a 200-bit `q` takes 2.6 µs on the M4 Max, about
+  as before, and about 12 µs on x86-64, about 3 ns per value more than the old
+  code when its branches were predictable.
+
+### Security — packed Ring-LWE ciphertexts
+
+- **The widths of `sife/ring_lwe` and `mife/ring_lwe` cover ciphertexts of
+  several vectors.** A ciphertext holds up to `ring_n` vectors (BMMS21
+  Remark 1), but up to 0.5.0 `sigma1` was derived for one plaintext
+  difference per ciphertext (step G3 -> G4 of BMMS21 Sec. 4, Lemma 1 with
+  `||x1 - x0|| <= 2X sqrt(eta)`), so packing with `eta >= 3` was outside the
+  proof (for `mife/ring_lwe`, where the factor below exceeds 1). No attack is
+  known. `sigma1` now carries a packing factor from the project's derivation
+  of the packed case, reviewed within the project (`docs/security.rst`,
+  *Packed Ring-LWE ciphertexts*), with `D* = min(eta - 1, ring_n)`:
+  `sqrt(D*)` for `sife/ring_lwe` (prime `q`: a basis of the challenge
+  differences chosen modulo `q`); for `mife/ring_lwe`, `sqrt(max(1, D*/n))`
+  with a prime `q` and `sqrt(max(1, F(D*)/n))` with an RNS one (an integer
+  basis of the differences' lattice, Micciancio-Goldwasser Lemma 7.1;
+  `F(d) = sum_{k <= d} max(1, k/4)`); 1 for `eta <= 2`
+  (`ring_lwe_utils.bmms21_packing_factor`). `ring_n = "auto"` takes the
+  factor of each candidate. `sigma2`, `sigma3` and `q` follow as before.
+- Records: parameter records whose factor exceeds 1 carry new markers,
+  `bmms21-sec4.2-packed/v1` (`SIFE_RING_LWE_PACKED_RECORD`) and
+  `acfgu18-bmms21-packed/v1` (`MIFE_RING_LWE_PACKED_RECORD`); a cached record
+  of the earlier derivation is regenerated, with an `FEWarning`. Records
+  whose factor is 1 (`eta <= 2`; `mife/ring_lwe` with `n >= D*`, resp.
+  `F(D*)`) are unchanged and reused. Public parameters of the earlier
+  derivation under `standard`, and those of versions <= 0.3.0, which record
+  no profile, encrypt one vector per ciphertext only (`FEKeyError` for more:
+  set up new keys to pack; `sigma1` is compared with the derivation up to a
+  relative `1e-9`); ciphertexts made with them still decrypt, and under
+  `toy` nothing is refused. The record
+  fixtures of 1.0.0 of both schemes are rewritten with a packed step
+  (`eta = 4`), and `markers.json` gains the two markers.
+- Cost under `standard`: `q` grows by about `log2` of the factor's square,
+  sometimes with a larger `ring_n`. `examples/ml_inference_breast_cancer.py`
+  (`eta = 31`, `X = 1500`, `Y = 132`): `q` 116 -> 121 bits at
+  `ring_n = 8192`; `examples/ml_inference_digits.py` (`eta = 65`, `X = 16`,
+  `Y = 2683`): `ring_n` 4096 -> 8192, `q` 107 -> 115 bits.
+- `mife/ring_lwe` with `ring_modulus="rns"`: a modulus that two NTT primes
+  below 2^62 cannot hold (above about 124 bits, which the packing factor can
+  require) has three or more factors, as in `mcfe/ring_lwe_threshold`,
+  instead of raising `FEValidationError`; moduli that two factors hold are
+  unchanged. More than four factors (above about 248 bits) run on the Python
+  path, with an `FEWarning`.
+- The MCFE family (`mcfe/ring_lwe`, `mcfe/ring_lwe_threshold`,
+  `mcfe/ring_lwe_decentralized`) keeps its parameters and records byte for
+  byte: its security does not use this condition, given at most one
+  ciphertext per client and label and, for every label under which keys are
+  derived, a ciphertext under that label of every client with a nonzero
+  weight in a key.
+- Documentation: *Batch inference* (`docs/api/ml.rst`) says that the
+  parameters cover packing and that the adapter still puts one vector in
+  each container; `SECURITY.md` (*Fixed Issues*), the threat model, the
+  audit package and the registry notes of the three schemes follow.
+- Tests: `tests/params/test_packed_parameters.py` (the formulas, the factor
+  per scheme and modulus, `ring_n = "auto"`, the three-factor modulus on
+  both backends, the regeneration and the refusal; the parameter records of
+  204 MCFE configurations and of 61 configurations whose factor is 1 equal
+  those of the previous version).
+
+### Documentation — every client of a key encrypts (MCFE, MIFE)
+
+- `docs/security.rst`, *Every client of a key encrypts*: `mcfe/ring_lwe` and
+  `mcfe/ring_lwe_decentralized` are secure only when every client encrypts
+  at most once per label and, for every label under which keys are derived,
+  every client with a nonzero weight in a key has encrypted under that label;
+  the scheme classes check neither. Otherwise two keys of a label that give a
+  client that did not encrypt under it the same nonzero weight give the other
+  clients' inner product with the difference of the weights. The same holds,
+  under every label, for the MCFE schemes whose key is the aggregate
+  `sum_i y_i s_i` (`mcfe/ddh`, `mcfe/ddh_ristretto255`, `mcfe/damgard`,
+  `mcfe/paillier`, `mcfe/lwe`, `mcfe/fullysec_lwe`, `mcfe/ddh_decentralized`,
+  `mcfe/lwe_decentralized`, `mcfe/ddh_threshold`, `mcfe/lwe_threshold`), and
+  for the slots of the MIFE schemes with the ACFGU18 pads (`mife/ddh`,
+  `mife/ddh_ristretto255`, `mife/damgard`, `mife/paillier`, `mife/lwe`,
+  `mife/fullysec_lwe`, `mife/ring_lwe`, `mife/ddh_threshold`). The servers
+  of `mcfe/ring_lwe_threshold` need a ciphertext of every client of a key
+  and its ciphertexts carry the clients' MAC tags, which enforces the
+  condition; `mcfe/ddh_threshold`, `mife/ddh_threshold` and
+  `mcfe/lwe_threshold` do not authenticate ciphertexts, so a ciphertext no
+  client made passes their servers. The ML
+  adapter's default policy enforces the conditions (one ciphertext per
+  client and label, a ciphertext and a nonzero weight of every enrolled
+  client, one weight vector per label). The threat model and the trust
+  assumptions in brief say so too. No code change.
+
+### Changed
+
+- `ThresholdMCFEDDH.L` (`mcfe/ddh_threshold`), a static method no caller used,
+  is private (`_lagrange_at_zero`), without a deprecation (0.x to 1.0).
+- `mife/ddh_threshold`: `decrypt` refuses a server's key share with
+  `FEKeyError`, pointing to `share_decrypt` and `combine_decrypt`, instead of
+  returning `None`; a whole functional key decrypts as before.
+- **Benchmarks:** `python benchmarks/run.py setup-costs` also covers
+  `bcfe/gc_ristretto255`, set up for the `lr16` circuit of `run.py bcfe`. An
+  entry whose configuration the key generator does not accept is reported as
+  `unusable` with the reason (before, such an error stopped the command or was
+  reported as `refused`); the other rows are still printed, each unusable
+  entry is named on stderr and the command exits with status 1.
+
+### Documentation — 1.0 freeze
+
+- README and `SECURITY.md`: the security notice rewritten (not externally
+  audited, with a link to the audit package; `toy` not secure; nothing
+  guaranteed constant-time) and the stability promise of the stable tier.
+- New page `docs/audit.rst`, the audit package: the scope by priority (the
+  stable tier first, every registered scheme placed, checked against the
+  registry by `tests/api/test_audit_package.py`), the material, the questions
+  for auditors, and the conclusions and fixes of the internal reviews. The
+  results of an external audit will be published there and in `SECURITY.md`.
+- New page `docs/threat_model.rst`: who is trusted, what each family reveals
+  by design and what is out of scope, family by family, and the security
+  notions checked against the papers; README and `SECURITY.md` link to it
+  (`tests/api/test_threat_model.py`).
+- New pages `docs/compatibility.rst` and `docs/deprecations.rst`; the trust
+  assumptions in brief open `docs/threat_model.rst`, and `docs/security.rst`
+  gains "Side channels" (the native paths checked, how, and what was not checked): no checked
+  path's mean time differed by its secret values beyond the control (the
+  exact Gaussian sampler after the change under *Security*), but without the
+  processor's data-independent-timing mode the shape of the time
+  distribution of the native garbling of `bcfe/gc_ristretto255` depended on
+  its seed, which is secret (the means within the control; the garbling now
+  sets that mode, see *Security*): the mechanism was not found, and whether
+  this could be exploited was not evaluated. The label KEM of
+  `bcfe/gc_ristretto255` was timed from Python (`tools/ct_bcfe.py`).
+- `SECURITY.md` and, in short, the README's Known Issues state the conditions
+  of the experimental parts: the `bcfe` schemes assume an honest encryptor,
+  the threshold key issuance needs mutually authenticated, confidential
+  channels, and the identity directory is key escrow; the README counts and
+  lists of schemes are tested against the registry.
+- The README status table, the documentation's table and the site matrix show
+  each scheme's tier; the configuration page names each scheme's tier and its
+  experimental option values.
+- Docstrings: the seven `encrypt` methods that had none; the references and
+  fields that the nitpicky Sphinx build reported (now clean with `-n`).
+
+### Tests — 1.0 freeze
+
+- `tests/compat`: record fixtures of every stable scheme (the frozen set of
+  1.0.0, `tests/compat/fixtures/1.0.0/`, 35 schemes written on the native
+  backend, and a 0.5.0 sample set) and the compatibility test that
+  later versions must pass: the records decrypt to the same values, fresh
+  ciphertexts under the stored keys decrypt with the stored keys, stored
+  partials combine, parameter records are reused, no field of a record is
+  dropped or re-encoded at any depth, the version markers keep their values,
+  and no scheme of a fixture set leaves the stable tier (except to
+  known-insecure). `mcfe/lwe_decentralized` left both sets before the
+  release, with its carry mask.
+- `rust/core/examples/ct_dudect/`: the timing-leak harness of the
+  constant-time check (dudect-style; the secret drawn from a seed into one
+  buffer for both classes, or a single secret value; both classes prepared
+  alike and leaving the same cache state; judged by effect size against a
+  constant-time control), with the FACCT replay targets (`facct_values`:
+  one sample's decisions, other values) and the garbling targets
+  (`GARBLE_DIT=0` times the garbling without the library's DIT);
+  `tools/ct_bcfe.py` times the bcfe label KEM of the native extension from
+  Python.
+- The full suite and the fork tests of the native kernels ran natively on
+  Linux aarch64 (Ubuntu 24.04 in a container): forked children are limited to
+  one thread and give the parent's results, as on macOS, which the 0.4.1
+  entry left unverified for Linux (`docs/threading.rst`).
+
+### Added — examples on real data
+
+- `examples/ml_fl_training_breast_cancer.py`, `ml_inference_breast_cancer.py`
+  and `ml_inference_digits.py`: federated training with `mcfe/ring_lwe` and
+  inference with `sife/ring_lwe` (scores) and `bcfe/gc_ristretto255` (the
+  decision only) on scikit-learn's bundled breast-cancer and digits data,
+  under `security_profile="standard"`, each compared with the same model in
+  the clear; they need scikit-learn, which stays out of the library's
+  dependencies. `tests/examples/test_real_data_examples.py` runs them where
+  scikit-learn and the native extension are installed.
+
+### Added — ML adapter: batch inference, stable attribute-based inference
+
+- `encrypt_features_batch` and `compute_linear_batch` (`pyfe4ai.ml`): the
+  rows of a matrix encrypted for inference, one feature vector per
+  ciphertext, and their inner products with one weight vector, in the order
+  of the rows, its key derived once. The containers are those of
+  `encrypt_features`. Docs: *Batch inference* in `docs/api/ml.rst`.
+- `encrypt_features`, `compute_linear` and the batch functions refuse values
+  that are not finite (`FEValidationError`, a `ValueError`; NaN was quantized
+  to an arbitrary integer before, infinity refused by the bound check with
+  the same class), and `compute_linear` refuses a ciphertext that holds several
+  feature vectors (`ValueError`, made with the scheme class) instead of
+  reporting that it does not decrypt.
+- Policy-gated inference also serves the stable schemes
+  `sife/cp_ab_pairing` (`encrypt_features(..., policy=)`,
+  `compute_linear(..., attributes=)`) and `sife/kp_ab_pairing` (the other way
+  round), as their adaptive versions; `POLICY_SIFE` and `ATTRIBUTE_SIFE` of
+  `pyfe4ai.ml.inference` list them. `sife/kp_ab_pairing` has no proof of its
+  own (`docs/security.rst`).
+
+### Added — ML adapter: quadratic inference
+
+- `compute_quadratic` and `compute_quadratic_batch` (`pyfe4ai.ml`): `x^T F x`
+  of an encrypted feature vector for a matrix `F`, with the single-input
+  quadratic schemes `quadratic/sgp` and `quadratic/quad`
+  (`SINGLE_INPUT_QUADRATIC` of `pyfe4ai.ml.inference`); the batch form derives
+  the key of `F` once. `encrypt_features` and `encrypt_features_batch` now
+  serve these two schemes, encrypting `x` as both inputs of their `x^T F y`
+  (they failed on them before). `x` and `F` are quantized with the wrapper's
+  scale `s` and the value is divided by `s^3`. Lengths other than the
+  scheme's `n`, quantized entries beyond its `bound` `B`, `quadratic/quad`
+  with `m != n`, parameters whose decryption bound `n^2 B^3` exceeds `2^48`,
+  entries that are not finite, an `F` that is not `n x n` and containers of
+  another length or quantization are refused with `FEValidationError` before
+  any group operation; above `n^2 B^3 = 2^36` (`QUADRATIC_WARN_BOUND`, where a
+  decryption takes up to about 0.3 s, and more above) the two functions warn
+  (`FEWarning`) before the key is derived. `compute_linear` now refuses the
+  quadratic schemes with `NotImplementedError` pointing to
+  `compute_quadratic` (it failed on them in the key generator before), as
+  `compute_linear_batch` does, and the quadratic functions refuse every other
+  scheme pointing to `compute_linear`. The other families behave as before.
+- One conversion of the inputs to floats for the inference functions and
+  `encrypt_gradient`: `encrypt_gradient` (the gradient, before its label is
+  reserved), `encrypt_features`, `encrypt_features_batch` (the features,
+  every scheme), `compute_linear`, `compute_linear_batch` (the weights), the
+  quadratic functions (`F`), the methods of `MultiAuthorityInference`
+  (features and weights) and `encrypt_features_vertical`, `compute_linear_vertical`
+  (features and weights; they still refuse `None`, a dict, a str or bytes as
+  a whole, now with `FEValidationError`, a `ValueError` as before):
+  entries that are not real numbers within the range of a float are refused
+  with `FEValidationError` (a `ValueError`), whose message and traceback
+  hold no value. That covers complex numbers (an array of a complex dtype, or
+  a complex entry of an object array: a complex scalar or a 0-d complex
+  array), which numpy cast to their real part
+  with only a `ComplexWarning` before; strings that are no number (numpy's
+  `ValueError` quoted them); integers beyond a float (`OverflowError`); and
+  dicts, sets and other objects (`TypeError`). Every input accepted before
+  (numeric strings, bools, `Decimal`, `Fraction`, any real dtype) is
+  accepted with the same value.
+- Docs: *Quadratic inference* in `docs/api/ml.rst`, with the squared distance
+  to a class centroid as `(x, 1)^T F_c (x, 1)` (nearest-centroid
+  classification, one key per class), the limits and what leaks to whom (a
+  key reveals `x^T F x`; keys for `d (d + 1) / 2` independent symmetric
+  matrices reveal `x` up to its sign; distances to `d + 1` centroids in
+  general position, as in the example, reveal `x`; the key authority and the
+  decryptor see `F`). In *Every registered scheme in machine learning* the
+  two schemes move to *inference (adapter)*; `quadratic/miqfe` stays out
+  (multi-input, no labels).
+
+### Added — ML adapter: multi-authority inference (`sife/ma_ab_pairing`, experimental)
+
+- `MultiAuthorityInference` (`pyfe4ai.ml`): linear inference with the
+  multi-authority attribute-based IPFE, which has no master key and so does
+  not run in `FESchemeWrapper`. The object holds public material only (the
+  global parameters, the fields of the authorities' public-key records, the
+  quantization), and each party makes its own: an authority answers a model
+  owner's request with `issue_key_part(authority, weights, gid=)`, the key
+  part of its attribute for that gid and the quantized weights, its secret
+  staying in its own `SIFEMAABPairingAuthority`; the data owner encrypts
+  with `encrypt_features(features, policy=)`; the model owner combines the
+  key parts it holds (a list, a tuple, or their `collect_keys` key) with
+  `compute_linear(encrypted, weights, key_parts=)`, which gives the score
+  only if their attributes satisfy the policy (`FEKeyError` otherwise, and
+  for key parts of different gids). Features come back in
+  `EncryptedFeatures`; key parts are the scheme's key records.
+  `compute_linear` refuses features quantized otherwise than the model
+  owner's object or not of length `eta`, and key parts issued for other
+  weights. `pyfe4ai.ml.inference.MULTI_AUTHORITY_SIFE` names the scheme. The
+  scheme's security is static only, from a preprint, Wang (ePrint
+  2026/2642); the usual flow, a policy chosen after the authorities' public
+  keys are published and key parts requested after ciphertexts exist, is
+  outside the proof.
+- Key parts are the model owner's secret bearer credentials: a set of key
+  parts of one gid and weights whose attributes satisfy a policy opens every
+  ciphertext under it, in any `MultiAuthorityInference` (the object is not
+  bound to a gid), and a replayed request gets the same part. Send them over
+  a confidential, authenticated channel to the authenticated requester only;
+  do not log them, nor store them anywhere but with the model owner. An
+  authority vets the quantized weights of a key part (`part["y"]`), not the
+  floats it was sent: rounding can turn them into other weights.
+- `encrypt_features`, `encrypt_features_batch`, `compute_linear` and
+  `compute_linear_batch` raise `NotImplementedError` for a `FESchemeWrapper`
+  of `sife/ma_ab_pairing`, before any other check, naming the function and
+  `MultiAuthorityInference`. Before, they failed with other errors: the
+  adapter's own `ValueError` for `policy=`, and without it the scheme's
+  `FEValidationError` (no policy) or, when the key was derived, its
+  `FEKeyError` "no master key". The wrapper itself is still built for the
+  scheme.
+- Docs: *Multi-authority inference* in `docs/api/ml.rst` (what each party
+  holds and learns, the secrecy of key parts, the trust in each authority),
+  run as written by `tests/ml/test_ml_inference_multi_authority.py`; in the
+  table of every scheme `sife/ma_ab_pairing` is now *inference (adapter)*.
+
+### Added — ML adapter: vertical inference
+
+- `encrypt_features_vertical`, `compute_linear_vertical` and the container
+  `EncryptedFeatureSlice` (`pyfe4ai.ml`, module `pyfe4ai.ml.vertical`):
+  vertical (feature-partitioned) inference with MCFE. Each party, a client
+  of the scheme, encrypts its slice of the features of every sample under
+  the sample's label, one ciphertext per row (one vector per ciphertext,
+  also for `mcfe/ring_lwe`; a slice shorter than `eta` padded with zeros);
+  the decryptor gets the score `sum_i <x_i, w_i>` of every row for a weight
+  vector split into one slice per party, with one key for all rows (one per
+  row for `mcfe/ring_lwe`, whose keys are bound to a label). Served:
+  `mcfe/ddh`, `mcfe/ddh_ristretto255`, `mcfe/lwe`, `mcfe/fullysec_lwe`,
+  `mcfe/paillier`, `mcfe/damgard`, `mcfe/ring_lwe`,
+  `mcfe/fh_multi_ipe_pairing`, and `mcfe/ab_uipfe_pairing` with
+  `attributes=` per party and `policy=` for the key. Refused
+  (`NotImplementedError`, with the reason): the known-insecure
+  `mcfe/kp_ab_pairing` and `mcfe/kp_ab_pairing_per_client`,
+  `mcfe/ring_lwe_threshold` (its servers would need a label key share per
+  sample) and the other threshold and decentralized MCFE, MIFE (no labels)
+  and SIFE. The wrapper refuses a label it has used for a party (shared with
+  `encrypt_gradient`) and a batch that repeats one, and checks every row
+  (length, bound, label) before it reserves a label or encrypts a row;
+  `compute_linear_vertical` refuses a missing party, rows whose labels differ
+  between parties, a `mcfe/ring_lwe` slice of several vectors, weights that
+  are not a vector of numbers or of another length than the party's slices,
+  a party with all-zero weights and values that are not finite.
+  `EncryptedFeatureSlice.to_dict` writes the bytes of binary ciphertexts as
+  base64. Docs: *Vertical inference* in `docs/api/ml.rst`, with what leaks to
+  whom (one key opens every label but in `mcfe/ring_lwe`; keys for two
+  weight vectors that differ in one party's slice give the per-party terms,
+  which the zero-weight refusal does not prevent); the scheme table marks the
+  aggregation schemes without vertical inference.
+
+### Fixed — ML adapter: values beyond an int64
+
+- `QuantizationConfig.quantize_array` refuses (`FEValidationError`, a
+  `ValueError`) an entry that is not finite or whose quantized value is
+  `2**63` or more in absolute value, and multiplies integer arrays in int64
+  (in a narrower dtype the product wrapped: uint8 200 at precision 1 gave
+  208). The cast to int64 saturated (and a product of integers wrapped)
+  without an error, so `encrypt_features`, `compute_linear` and their batch
+  forms encrypted, or issued a key for, the saturated number with the
+  schemes that bound no plaintext (`sife/ddh`, `sife/ddh_ristretto255`, and
+  `mcfe/ddh`, `mcfe/ddh_ristretto255` in vertical inference), and the result
+  was wrong; `estimate_bounds` and `analyze_precision_loss` reported bounds
+  and errors of the wrapped numbers. The gradient helpers quantize with
+  `scale_to_int`, which already refused such values.
+
+### Documentation — the machine-learning use of every scheme
+
+- `docs/api/ml.rst`, *Every registered scheme in machine learning*: one row
+  per registered scheme with its use (aggregation through the adapter or
+  through the scheme classes, inference through the adapter, its circuit
+  inference or the scheme classes, or none) and the reason where the adapter
+  does not run it. *Schemes the adapter does not serve* now also covers
+  `sife/part_fh_ipe_pairing`, quadratic FE,
+  `mcfe/uipfe_pairing_decentralized` (no ndarray helpers, user sets per key
+  and per ciphertext, and keys issued before the ciphertexts, which the
+  project's check does not cover) and `mcfe/kp_ab_pairing_per_client`; the other
+  decentralized and threshold MCFE run in one process (*Added — ML adapter:
+  decentralized and threshold MCFE in one process*).
+  `tests/ml/test_ml_scheme_table.py` keeps the table in step with the
+  registry and with the adapter's refusal lists and scheme sets;
+  `python benchmarks/run.py fl-coverage` runs the aggregation path.
+
+### Added — ML adapter: decentralized and threshold MCFE in one process
+
+- `aggregate_gradients` and `prepare_aggregation` (`pyfe4ai.ml`) take eight
+  more multi-party MCFE schemes, whose parties the wrapper runs in one
+  process (registry capability `ml_servers`, as for
+  `mcfe/ring_lwe_threshold`): the decryption servers of
+  `mcfe/ddh_threshold`, `mcfe/lwe_threshold` and
+  `mcfe/fh_multi_ipe_pairing_threshold` (`servers=`, by default the first
+  `t` of `lst_sid`), and the clients' key derivation of
+  `mcfe/ddh_decentralized`, `mcfe/lwe_decentralized`,
+  `mcfe/ring_lwe_decentralized` (for the label and the chunks of the round),
+  `mcfe/paillier_decentralized` and
+  `mcfe/fh_multi_ipe_pairing_decentralized` (a fresh function tag per key).
+  The arguments are those of `mcfe/ring_lwe_threshold`; no public name or
+  config key is new. One process then holds every party's secrets, so this
+  shows the protocols' results and costs, not their threshold or
+  decentralization guarantee: it is for experiments. The capability is
+  **experimental**: `pyfe4ai.core.stability.EXPERIMENTAL_CAPABILITIES` lists
+  it for the reviewed schemes among them (`mcfe/ddh_threshold`,
+  `mcfe/lwe_decentralized`, `mcfe/ring_lwe_decentralized`,
+  `mcfe/paillier_decentralized`, `mcfe/fh_multi_ipe_pairing_decentralized`,
+  whose tier reads "stable; experimental: ml_servers"), so the stable tier
+  does not cover this path; the others, `mcfe/ring_lwe_threshold` among them,
+  are experimental schemes. The schemes keep their review status and
+  security notes; the capability's description in the registry says what it
+  now covers.
+- The separate server steps (`partial_decrypt_gradients`,
+  `combine_partial_decryptions`, `ThresholdPartial`) stay for
+  `mcfe/ring_lwe_threshold`; the other threshold MCFE refuse them
+  (`NotImplementedError`). `servers=` is refused for a decentralized scheme,
+  and `allow_partial=True` with a subset of the clients for
+  `mcfe/fh_multi_ipe_pairing_threshold` (by its key generator,
+  `FEValidationError`), `mcfe/ring_lwe_decentralized` and
+  `mcfe/fh_multi_ipe_pairing_decentralized` (`ValueError`; a weight 0 with
+  the client's ciphertext is accepted).
+  `mcfe/uipfe_pairing_decentralized` stays with its scheme class (no ndarray
+  helpers, user sets per key and per ciphertext, and keys issued before the
+  ciphertexts, which the project's check does not cover;
+  `NotImplementedError`).
+  Vertical inference still refuses every threshold and decentralized MCFE,
+  with the reason of its kind (`pyfe4ai.ml.vertical`).
+- For `mcfe/fh_multi_ipe_pairing` and
+  `mcfe/fh_multi_ipe_pairing_decentralized`, whose decryption does not depend
+  on the label, the wrapper keeps, by a digest of each client's encrypted
+  gradient, the label of the first call that issued a key for it (checked
+  before a key is issued, recorded once it is, so a refused call records
+  nothing; one entry per client and aggregated round, carried by copies of
+  the wrapper), and `aggregate_gradients` refuses another label for it
+  (`ValueError`): before, the ciphertexts of a round aggregated under a fresh
+  label with a second weight vector, and the two results isolated a
+  client's gradient through the adapter's own calls. A guard against
+  accidents within one wrapper, not a trust boundary.
+- `encrypt_gradient` and `precompute_gradient` (`shape=()`) refuse a 0-d
+  gradient, a scalar (`ValueError` naming the function and suggesting
+  `np.atleast_1d`), before a label is reserved; a gradient of one element
+  aggregates as before. 0-d gradients were accepted by some schemes and
+  inconsistent across them: `mcfe/ddh`, `mcfe/lwe`, `mcfe/paillier`,
+  `mcfe/fh_multi_ipe_pairing` and several of the multi-party schemes
+  encrypted one and failed in the aggregation (`AttributeError`) after the
+  label was reserved, and the others returned a scalar or a 0-d array.
+- Docs: *Multi-party MCFE in one process* in `docs/api/ml.rst`, with the
+  rows of the eight schemes in its table moved to *aggregation (adapter)*;
+  `docs/threshold_ml.rst`, `docs/choosing.rst`, `docs/compatibility.rst`,
+  `docs/threat_model.rst`, the ML adapter section of `docs/security.rst`,
+  the README (stability, scheme status, known issues) and `SECURITY.md`. Tests:
+  `tests/ml/test_ml_adapter_multi_party.py`; `python benchmarks/run.py
+  fl-coverage` reports the eight schemes usable.
+
+### Fixed — the record reader of the attribute-based pairing schemes
+
+- The record reader of the attribute-based pairing schemes names GT in its
+  refusals: a ciphertext of `sife/ma_ab_pairing` whose `c0`, `c1` or `c3`
+  held an element tagged as another group raised `KeyError` instead of
+  `FEValidationError` naming the field.
+
+### Changed — logo, favicon and social card
+
+- New mark: a rounded window holding a few data points and an S-shaped curve
+  for the function f; one amber point, f(x), sits in the opening. It replaces
+  the inner-product mark, since the library now covers quadratic functions,
+  circuits under bounded collusion and attribute- and identity-based keys too.
+  A large form with a grid of points is for social cards and covers.
+- `assets/branding/` holds the marks, lockups (light and dark, English and
+  Chinese), favicons, app icons, the social cards and PDF copies; its
+  `README.md` says which file to use where and lists the colours. The unused
+  `logo-header.png` and the old `logo-simple.png` are gone.
+- The README shows the light or dark lockup with the reader's colour scheme.
+  The project page uses the new mark, wordmark, favicons (SVG that follows the
+  colour scheme, ICO, Apple touch icon) and social card; its brand colour
+  tokens follow the logo. The documentation shows the lockup in the sidebar and
+  uses the favicon, and its links take the logo's blue (`#235ea3` light,
+  `#7cb2f2` dark).
+
+### Documentation — README, documentation and project page of 1.0
+
+- **README** shortened: *Stability and Upgrading* with what users of 0.4 and
+  0.5 have to check, a federated-learning example, the sixteen new
+  experimental schemes in a folded table, and Known Issues as five points; the
+  documentation has the details.
+- **Upgrading** (`docs/upgrading.rst`) goes by version and starts with the keys
+  to set up again. `SECURITY.md` lists the two fixed issues of the
+  decentralized MCFE schemes (*Security* above) with who is affected.
+- **Security pages.** `docs/security.rst` keeps the conclusions; the details
+  are on new pages: attribute- and identity-based schemes, circuits, lattice
+  schemes with toy parameters, and side channels. `docs/rns_modulus_review`
+  is now `docs/rns_modulus`, rewritten; the old address redirects.
+- *Experimental* is defined alike everywhere: not fully backed by a published
+  argument, or new code checked only within the project.
+- **Project page** redesigned around one functional key and its three questions
+  (what it opens, what must match, who must take part), with a scheme finder,
+  a light and a dark colour set, and two fonts under the SIL Open Font License
+  (`site/assets/fonts/OFL.txt`).
+- **Performance** numbers measured on the 1.0 code (`benchmarks/PERFORMANCE.md`,
+  README, project page); numbers that were not measured again stand apart.
+
+## [0.5.0] — 2026-11-22, not tagged
+
+This version was not released on its own: it was on `main` from 2026-11-22
+until 1.0.0.
 
 **Highlights.** Attribute-based inner-product functional encryption over
 pairings: `sife/cp_ab_pairing` and `sife/kp_ab_pairing`, reviewed against their
@@ -22,8 +1252,8 @@ an experimental research prototype, not recommended for production use.
 - **`mcfe/kp_ab_pairing` and `mcfe/kp_ab_pairing_per_client` are
   known-insecure.** A privacy defect of the published construction (NPP22,
   Nguyen, Phan and Pointcheval, ePrint 2022/215, Sec. 5.2 Fig. 3 and Sec. 5.4)
-  is known; the details will be published once the authors have been
-  notified. The defect is in the construction, not in the implementation.
+  is known; the authors were notified on 2026-12-21. The defect is in the
+  construction, not in the implementation.
   Both schemes are registered as *known-insecure* (they warn when built, and
   `security_profile="standard"` refuses them) and are kept for functionality
   and performance experiments. `sife/kp_ab_pairing` is not affected. The ML
@@ -688,7 +1918,7 @@ prototype, not recommended for production use.
 - **Tests by topic**: the test modules at the top of `tests/` moved into
   one directory per topic (`tests/<group>/`, file names unchanged); the
   scheme tests (`tests/sife/`, `mife/`, `mcfe/`, `quadratic/`) stay, and the
-  regression tests of the October 2026 review are in `tests/review/`.
+  security regression tests are in `tests/security/`.
   `tests/conftest.py` marks every test with its group (`pytest -m
   threshold`), `core` (no pairing backend needed) or `extended` (pairing
   schemes and quadratic FE), `native` (needs the extension or the
@@ -1118,7 +2348,7 @@ Mac) against BLS12-381.
   (`ring_modulus="rns"`: `q` a product of two NTT primes of the prime's bit
   length; same ciphertext formats, `q_factors` in the public parameters).
   Security review: the documentation page *RNS modulus for the Ring-LWE
-  schemes* (`docs/rns_modulus_review.rst`).
+  schemes* (`docs/rns_modulus.rst`).
 - Opt-in **seed-expanded replicated sharing** for the threshold LWE layers
   (`sharing="replicated-seeded"`): every key piece but one is expanded from
   a secret 32-byte seed with SHAKE-256, so a server stores at most one full
@@ -1160,7 +2390,7 @@ Mac) against BLS12-381.
   `fullysec-packing` and `sampling` (commands of `benchmarks/run.py`, see
   Code organization), with `benchmarks/PERFORMANCE.md`;
   `tools/params/estimate_rns_modulus.py`.
-- Regression tests of the October 2026 review in `tests/review/`.
+- Security regression tests (now in `tests/security/`).
 - The pairing examples run on the default BLS12-381 (they named MNT224).
 - Documentation pages: Installation, Quick start, Choosing a scheme (the
   registry's families, assumptions, capabilities and status, and a
@@ -1757,7 +2987,7 @@ table and *Known Issues* before relying on any privacy property.
   about 3072 bits (`bit_length = 1536`), Ring-LWE `kappa = 128` with `ring_n = "auto"`
   (smallest dimension whose derived `q` meets `RING_LWE_128_LOG_Q`, a
   lattice-estimator table read at the smallest RLWE width of the scheme's
-  proof, re-checked after derivation, flooding included)
+  proof, checked again after derivation, flooding included)
   and the BN254 pairing group (about 100-bit, with a `FESecurityWarning`).
   The ABMPSW20 MCFE-LWE family (`mcfe/lwe`, `fullysec_lwe`, `lwe_threshold`,
   `lwe_decentralized`) gets `lwe_n = "auto"`: the smallest dimension whose
@@ -2194,7 +3424,9 @@ before using them.
 
 Initial public release.
 
-[0.5.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.1...v0.5.0
+[Unreleased]: https://github.com/spire-studio/pyfe4ai/compare/v1.0.0...main
+[1.0.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.1...v1.0.0
+[0.5.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.1...b2cc1815674ebb08010d291e658c0c824297bfa7
 [0.4.1]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.2.0...v0.3.0

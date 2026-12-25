@@ -53,6 +53,13 @@ Key-Policy Attribute-Based Components
    :members:
    :undoc-members:
 
+ACGU20 Fig. 7
+-------------
+
+.. automodule:: pyfe4ai.schemes.common.acgu20_fig7
+   :members:
+   :undoc-members:
+
 Threshold Schemes
 -----------------
 

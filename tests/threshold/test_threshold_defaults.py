@@ -476,8 +476,8 @@ def test_i_d_exhausted_test_bytes_are_not_malformed_key_material(monkeypatch):
 
 
 def test_share_polys_checks_the_polynomial_lengths_itself():
-    """B2-c (batch 2 review): share_polys is a module function now; binary polynomials that are not
-    ring_n words each but whole words together (the L2b shape) are refused on both paths, and by the
+    """share_polys is a module function now; binary polynomials that are not ring_n words each but
+    whole words together are refused on both paths, and by the
     native dealing called directly, not only by its caller's check."""
     kg, _ = _setup(t=3)
     q, n = kg.q, kg.ring_n
@@ -495,7 +495,7 @@ def test_share_polys_checks_the_polynomial_lengths_itself():
 
 
 def test_the_store_limits_are_not_set_on_the_scheme_module():
-    """B2-d (batch 2 review): WEIGHT_SHARINGS_KEPT and LABEL_PARTS_KEPT are read from
+    """WEIGHT_SHARINGS_KEPT and LABEL_PARTS_KEPT are read from
     threshold.store; reading or assigning them on ring_lwe_threshold is an error that says where
     they are, not an attribute that nothing reads."""
     for name in ("WEIGHT_SHARINGS_KEPT", "LABEL_PARTS_KEPT"):

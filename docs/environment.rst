@@ -5,7 +5,8 @@ Environment variables
 ---------------------
 
 The library reads these when it is imported (set them before
-``import pyfe4ai`` or in the shell); the functions in the last column change
+``import pyfe4ai`` or in the shell; ``PYFE4AI_CACHE_DIR`` is read each time
+the cache is used); the functions in the last column change
 the same settings at runtime.
 
 .. list-table::
@@ -44,6 +45,11 @@ the same settings at runtime.
    * - ``PYFE4AI_NO_NATIVE``
      - set at **installation**: ``pip install`` does not build the Rust
        extension
+     - --
+   * - ``PYFE4AI_ABI3``
+     - set at **installation** (``1``): ``pip install`` and
+       ``tools/build_rust.py`` build the Rust extension for the stable ABI,
+       one library for CPython 3.10 and later (:doc:`install`)
      - --
 
 :func:`pyfe4ai.backend_info() <pyfe4ai.backend.backend_info>` reports the values in effect. Set the
@@ -106,10 +112,16 @@ the expensive steps of ``setup()``.
   configuration again draws new parameters. Give each configuration its own
   ``cache_dir`` to keep both. An unreadable record is regenerated the same
   way; records are written atomically. The pairing schemes whose record holds
-  the configuration only (``sife/fh_ipe_pairing``, ``sife/part_fh_ipe_pairing``,
-  ``sife/cp_ab_pairing``, ``sife/kp_ab_pairing``, ``mife/fh_multi_ipe_pairing``,
-  ``mcfe/kp_ab_pairing``, ``mcfe/kp_ab_pairing_per_client`` and
-  ``quadratic/sgp``: no group element, no seed) replace it without the warning,
+  the configuration only (no group element, no seed) replace it without the
+  warning: the function-hiding ``sife/fh_ipe_pairing``,
+  ``sife/part_fh_ipe_pairing`` and ``mife/fh_multi_ipe_pairing``; the
+  attribute-based ``sife/cp_ab_pairing``, ``sife/kp_ab_pairing``,
+  ``sife/cp_ab_pairing_adaptive``, ``sife/kp_ab_pairing_adaptive``,
+  ``mife/cp_ab_pairing``, ``mcfe/kp_ab_pairing`` and
+  ``mcfe/kp_ab_pairing_per_client``; the identity-based ``sife/ib_pairing``
+  and ``sife/ib_pairing_rom``; the DMPT25 schemes ``mcfe/ab_uipfe_pairing``,
+  ``mife/ab_uipfe_pairing`` and ``mcfe/uipfe_pairing_decentralized``; and
+  ``quadratic/sgp``. They log it
   with a message at INFO from the ``pyfe4ai.core.base`` logger: nothing made
   under the old record depends on it.
 * **Checks.** A cached record is used only if it matches the configuration:

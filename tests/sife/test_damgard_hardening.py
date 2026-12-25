@@ -1,4 +1,4 @@
-"""Regressions from the ALS16 review of SIFE-Damgard."""
+"""Regressions found while checking SIFE-Damgard against ALS16."""
 
 import pytest
 

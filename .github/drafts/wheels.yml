@@ -1,0 +1,104 @@
+# DRAFT, inactive: GitHub runs only the files in .github/workflows/. Moving
+# this file there turns it on (a separate, approved step); check the pinned
+# versions first.
+#
+# Wheels: on a release tag, one stable-ABI wheel per platform (cp310-abi3:
+# CPython 3.10 and later; PYFE4AI_ABI3=1, see CONTRIBUTING.md, "The Rust
+# extension") and the sdist, built with cibuildwheel and kept as workflow
+# artifacts. Nothing is published here.
+#
+# Open points before enabling:
+# - pin pypa/cibuildwheel to a release (and the other actions to the versions
+#   tests.yml uses);
+# - musllinux is skipped: a Rust cdylib for musl needs
+#   RUSTFLAGS="-C target-feature=-crt-static" (an override for *-musllinux*);
+# - the test step is a smoke test of the installed wheel: the test suite
+#   imports the source tree (pytest's pythonpath = ["."]), not the wheel;
+# - macOS x86_64 runs on an Intel runner (macos-13, which GitHub is
+#   retiring: take its successor) rather than cross-compiling, as
+#   tools/build_rust.py builds for the host;
+# - the Linux containers fetch rustup-init unpinned (the toolchain itself is
+#   pinned below); actions are pinned by major version only.
+name: Wheels
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  licenses:
+    name: LICENSE-THIRD-PARTY is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch the crates of the extension (Cargo.lock)
+        working-directory: rust/native
+        run: cargo fetch --locked
+      - name: Check the notice
+        run: python3 tools/third_party_licenses.py --check
+
+  wheels:
+    name: wheel (${{ matrix.os }})
+    needs: licenses
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest      # manylinux x86_64
+          - os: ubuntu-24.04-arm   # manylinux aarch64
+          - os: macos-13           # x86_64
+            deployment-target: "10.13"
+          - os: macos-14           # arm64
+            deployment-target: "11.0"
+          - os: windows-latest     # AMD64
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment-target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the stable Rust toolchain (macOS, Windows; Linux builds in a container)
+        if: runner.os != 'Linux'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and test the wheel
+        uses: pypa/cibuildwheel@v3   # pin a release
+        env:
+          # one build, for the oldest supported CPython: the cp310-abi3 wheel
+          # installs on every CPython from 3.10 on
+          CIBW_BUILD: "cp310-*"
+          CIBW_SKIP: "*-musllinux_* *-manylinux_i686 *-win32"
+          CIBW_ENVIRONMENT: PYFE4AI_ABI3=1
+          CIBW_ENVIRONMENT_LINUX: PYFE4AI_ABI3=1 PATH="$HOME/.cargo/bin:$PATH"
+          CIBW_BEFORE_ALL_LINUX: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.99.1
+          # setup.py only warns when the extension does not build: a wheel
+          # without it (a pure one) would pass unnoticed, so the test asks
+          CIBW_TEST_COMMAND: >-
+            python -c "import pyfe4ai;
+            i = pyfe4ai.backend_info();
+            assert i['native_available'], i['import_error'];
+            assert '.abi3.' in i['native_path'] or i['native_path'].endswith('.pyd'), i['native_path'];
+            kg, C = pyfe4ai.create('mcfe/ring_lwe', {'n': 2, 'lst_nid': ['a', 'b'], 'eta': 1, 'ring_n': 16,
+            'sec_param': 64, 'bound_x': 10, 'bound_y': 10});
+            print(i['version'], i['native_path'])"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  sdist:
+    name: sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the sdist
+        run: pipx run build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz

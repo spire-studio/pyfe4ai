@@ -12,8 +12,8 @@ keys add up to 1, so a client of weight 0 is still needed), and a client
 encrypts once per tag.
 
 **Known-insecure** (2026-11): a privacy defect of the published construction
-is known, and the details will be published once the authors have been
-notified (``docs/security.rst``). The scheme emits a
+is known, and the authors were notified on 2026-12-21 (``docs/security.rst``).
+The scheme emits a
 ``FESecurityWarning``, and the ``standard`` profile refuses it. Run this to see
 how the scheme is used, not to protect data.
 """

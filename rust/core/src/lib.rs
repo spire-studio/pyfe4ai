@@ -7,6 +7,7 @@ pub mod bigauss;
 pub mod capi;
 pub mod codec;
 pub mod dense;
+pub mod dit;
 pub mod facct;
 pub mod facct_wide;
 pub mod gauss;
@@ -20,6 +21,9 @@ pub mod shamir;
 pub mod sha256;
 pub mod sha512;
 pub mod threshold;
+pub mod garble;
+pub mod gauss_center;
+pub mod mp12;
 
 pub use arith::{Modulus, Word, U256};
 pub use ntt::{AnyRing, Ring};

@@ -1,7 +1,7 @@
 """Render the scheme matrix of the project page (``site/index.html``) from the registry.
 
 The page shows the registered schemes as families (rows) by instantiations
-(columns), one mark per scheme with its review status; a cell lists its
+(columns), one mark per scheme with its review status and its 1.x tier; a cell lists its
 schemes and whether ``standard`` refuses them. The table sits between the
 markers ``<!--matrix:start-->`` and ``<!--matrix:end-->`` of the page and is
 generated, not edited by hand: ``tests/api/test_site_matrix.py`` fails when
@@ -35,6 +35,8 @@ ROWS = (
     ("tmcfe", "tMCFE", "threshold"),
     ("quadratic", "Quadratic", "SGP · Quad · MIQFE"),
 )
+# 0.6: the bounded-key family (circuits; its ristretto255 labels sit in the DDH column, by the kind "ec")
+ROWS = ROWS + (("bcfe", "BCFE", "bounded keys · circuits"),)
 #: The columns: (key, label); the instantiations, by the registry's kinds.
 COLS = (("ddh", "DDH"), ("damgard", "Damgård"), ("paillier", "Paillier"), ("lwe", "LWE"),
         ("ring_lwe", "Ring-LWE"), ("pairing", "Pairing"))
@@ -77,9 +79,17 @@ def cells() -> dict:
 def _cell(rname: str, cname: str, schemes: list) -> str:
     if not schemes:
         return '<td class="none"><span aria-hidden="true">—</span><span class="sr-only">none</span></td>'
-    data = ";".join("{}|{}|{}".format(s.id, s.status.status, "refused" if s.refused else "") for s in schemes)
+
+    from pyfe4ai.core import status
+
+    def tier(s) -> str:  # "stable, experimental: distributed_keygen" (no ";": it separates the schemes)
+        return status.tier_text(s.family, s.variant).replace("; ", ", ")
+
+    data = ";".join("{}|{}|{}|{}".format(s.id, s.status.status, "refused" if s.refused else "", tier(s))
+                    for s in schemes)
     marks = "".join('<i class="dot {}"></i>'.format(MARK[s.status.status]) for s in schemes)
-    spoken = ", ".join("{} {}{}".format(s.id, s.status.status, ", refused under standard" if s.refused else "")
+    spoken = ", ".join("{} {} ({} tier){}".format(s.id, s.status.status, tier(s),
+                                                  ", refused under standard" if s.refused else "")
                        for s in schemes)
     n = len(schemes)
     return ('<td><button type="button" class="cell" data-cell="{} × {}" data-schemes="{}">'
@@ -94,7 +104,7 @@ def render() -> str:
     lines = [
         '<table class="matrix">',
         "  <caption class=\"sr-only\">Registered schemes by family (rows) and instantiation (columns), "
-        "with each scheme's review status</caption>",
+        "with each scheme's review status and its tier in the 1.x compatibility policy</caption>",
         '  <thead><tr><th scope="col">Family</th>'
         + "".join('<th scope="col">{}</th>'.format(html.escape(label)) for _, label in COLS) + "</tr></thead>",
         "  <tbody>",

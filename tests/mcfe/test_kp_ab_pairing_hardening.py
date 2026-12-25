@@ -366,7 +366,7 @@ def test_a_tampered_element_of_the_client_key_is_refused_when_it_is_read(make_mc
 # decryption: the clients, the tag and the attributes
 
 
-def test_every_client_is_needed(make_mc, monkeypatch):  # Review Focus 2
+def test_every_client_is_needed(make_mc, monkeypatch):
     kg, clients, agg = make_mc()
     cts = encrypt_all(clients)
     dk = kg.get_decryption_keys("agg", credentials=creds(y=dict(Y, nid_0=0)))      # nid_0 has the weight 0
@@ -682,7 +682,7 @@ def test_decrypt_refuses_a_policy_that_is_no_text(policy, mc_fixed):
 # attacks that leave every field well formed
 
 
-def test_a_client_that_hashed_other_points_than_it_says_gives_no_value(mc_fixed):       # Review Focus 3
+def test_a_client_that_hashed_other_points_than_it_says_gives_no_value(mc_fixed):
     # nid_1 hashed "round-2" and says "round-1": every field agrees, and there is no value, not a wrong one
     _, clients, agg, cts, dk = mc_fixed
     hashed_other = clients["nid_1"].encrypt([X["nid_1"]], "round-2", attributes=ATTRS)
@@ -895,7 +895,7 @@ def test_ndarray_label_must_be_the_one_of_the_ciphertexts(array_fixed, monkeypat
         aggregate(agg, cts, dk, label="round-2")
 
 
-def test_ndarray_every_client_is_needed(array_fixed, monkeypatch):           # Review Focus 2
+def test_ndarray_every_client_is_needed(array_fixed, monkeypatch):
     _, _, agg, _, cts, dk = array_fixed
     refuse_to_compute(monkeypatch)
     for missing in LST:

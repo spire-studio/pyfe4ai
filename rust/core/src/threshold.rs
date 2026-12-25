@@ -4,7 +4,7 @@
 //! decryption whose ct0 rows, outputs and noise cover the first k
 //! coefficients only. Every function computes the values of the Python code.
 
-use crate::arith::{Modulus, Word};
+use crate::arith::{lt_mask, Modulus, Word};
 use crate::keccak::{shake256, wipe_long};
 use crate::ntt::Ring;
 use crate::rlwe::{decode_scaled_w, wipe_words};
@@ -37,7 +37,7 @@ pub fn uniform_flooding<W: Word>(m: &Modulus<W>, bits: u32, material: &[u8], out
         block[..nb].copy_from_slice(c);
         block[0] &= 0xFFu8 >> top;
         let v = W::read_be(&block[..nb]);
-        *o = if v >= offset { v.wsub(offset) } else { m.q.wsub(offset.wsub(v)) };
+        *o = m.sub(v, offset); // no branch on v, the secret noise: v < 2^(bits + 1) and offset < q
     }
     wipe_long(&mut stream);
     crate::rlwe::wipe_bytes(&mut block);
@@ -54,17 +54,22 @@ fn header(data: &[u8]) -> Option<(usize, usize, u32, usize)> {
 }
 
 /// Values of wb-byte little-endian words, each < q (strict: a value >= q is
-/// another encoding of a value below q, so it is refused).
+/// another encoding of a value below q, so it is refused). The values may be
+/// secret (binary key shares): each is compared with q without a branch on it,
+/// and only the verdict on the whole input is a branch. On None, `out` holds
+/// what was read.
 pub fn read_strict<W: Word>(data: &[u8], q: W, wb: usize, out: &mut [W]) -> Option<()> {
     if data.len() != out.len() * wb || wb > (W::BITS / 8) as usize {
         return None;
     }
+    let mut below = u64::MAX;
     for (o, c) in out.iter_mut().zip(data.chunks_exact(wb)) {
         let v = W::read_le(c);
-        if v >= q {
-            return None;
-        }
+        below &= lt_mask(v, q);
         *o = v;
+    }
+    if below == 0 {
+        return None;
     }
     Some(())
 }
@@ -259,6 +264,43 @@ mod tests {
             assert_eq!(w.iter().map(|v| v.to_u256()).collect::<Vec<_>>(), want_w);
             assert_eq!(cy.iter().map(|v| v.to_u256()).collect::<Vec<_>>(), want_cy);
         });
+    }
+
+    #[test]
+    fn read_strict_at_the_edges() {
+        // every value around q, alone and first, middle or last among valid ones: accepted exactly when below q
+        fn check<W: Word>(q: U256) {
+            let qw = W::from_u256(q);
+            let wb = value_bytes(qw.bits());
+            let ok = W::from_u256(q.wsub(U256::ONE));
+            for v in crate::arith::edges_around(q, wb) {
+                let vw = W::from_u256(v);
+                assert_eq!(vw.to_u256(), v, "{:?} does not fit the word", v);
+                let runs: [Vec<W>; 4] = [vec![vw], vec![vw, ok, ok], vec![ok, vw, ok], vec![ok, ok, vw]];
+                for run in runs.iter() {
+                    let mut data = vec![0u8; run.len() * wb];
+                    for (x, c) in run.iter().zip(data.chunks_exact_mut(wb)) {
+                        x.write_le(c);
+                    }
+                    let mut out = vec![W::ZERO; run.len()];
+                    let got = read_strict(&data, qw, wb, &mut out);
+                    assert_eq!(got.is_some(), v < q, "q {:?} v {:?} in {:?}", q, v, run);
+                    if got.is_some() {
+                        assert_eq!(&out, run);
+                    }
+                }
+            }
+        }
+        for q in [3u128, 0x0fff_ffff_ffe0_0001, (1 << 63) + 0x2_0001, (1 << 64) - 59] {
+            check::<u64>(U256::from_u128(q));
+        }
+        for q in [(1u128 << 100) + 0x3_0001, (1 << 64) + 1, (1 << 125) - 0x3_0001, u128::MAX - 158] {
+            check::<u128>(U256::from_u128(q));
+        }
+        for q in [U256::ONE.shl(199).wadd(U256::from_u128(0x2_0001)), U256([1, 0, u64::MAX, 1 << 60]),
+                  U256([u64::MAX, u64::MAX, u64::MAX, (1 << 61) - 1]), U256([5, 7, 0, 1]), U256::from_u128(3)] {
+            check::<U256>(q);
+        }
     }
 
     #[test]

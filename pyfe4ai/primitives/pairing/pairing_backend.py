@@ -141,6 +141,44 @@ def multi_pair_prepared(rows, prepared) -> list:
     return _bls.multi_pair_prepared(rows, prepared)
 
 
+def encoded_pairing(group) -> bool:
+    """Whether *group* pairs serialised G1 elements without decoding them in Python (:func:`pair_encoded`,
+    :func:`miller_encoded`): BLS12-381 on the extension. The charm groups do not."""
+    return isinstance(group, _bls.PairingGroup)
+
+
+def g1_encodings(items) -> list:
+    """The encodings of serialised G1 elements for :func:`pair_encoded` (BLS12-381 only); ``ValueError`` with the
+    position of the first item that is not one."""
+    return _bls.g1_encodings(items)
+
+
+def pair_encoded(rows, prepared, masks=None, mask_scalars=None, check: bool = True) -> list:
+    """:func:`multi_pair_prepared` for rows of encoded G1 elements (:func:`g1_encodings`), each completed with the
+    product of the powers of its *masks* (one row of masks per row, the same *mask_scalars* for all), decoded and
+    paired without leaving the extension (BLS12-381 only). *check* as in
+    :func:`pyfe4ai.primitives.pairing.bls12_381.pair_encoded`."""
+    return _bls.pair_encoded([list(row) for row in rows], prepared,
+                             None if masks is None else [list(row) for row in masks],
+                             None if mask_scalars is None else list(mask_scalars), check)
+
+
+def miller_encoded(rows, prepared, start: int, check: bool = True):
+    """The Miller-loop values of rows of encoded G1 elements over the prepared points from *start* (BLS12-381
+    only); see :func:`pyfe4ai.primitives.pairing.bls12_381.miller_encoded`."""
+    return _bls.miller_encoded([list(row) for row in rows], prepared, start, check)
+
+
+def miller_mul(a, b):
+    """Row-by-row products of Miller-loop values (BLS12-381 only)."""
+    return _bls.miller_mul(a, b)
+
+
+def miller_final(products) -> list:
+    """The GT elements of Miller-loop values (BLS12-381 only)."""
+    return _bls.miller_final(products)
+
+
 def multiexp(bases, exps, group=None):
     """prod_i bases[i] ** exps[i] for elements of one group (G1, G2 or GT).
 

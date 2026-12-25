@@ -24,6 +24,14 @@ def _cwd(tmp_path, monkeypatch):
     monkeypatch.setenv("PYFE4AI_CACHE_DIR", os.path.join(tmp_path, "config"))
 
 
+@pytest.mark.parametrize("weights", [{True: [1]}, {1.0: [1]}, {None: [1]}, {float("nan"): [1]}, {1: [1], "a": [1]}])
+def test_weight_digest_refuses_keys_that_are_not_ids(weights):
+    """json writes True, 1.0 and None as "true", "1.0" and "null": such keys would give one function several
+    digests (and the decentralized labels two readings), so the digest takes ids only, all str or all int."""
+    with pytest.raises(FEValidationError, match="client ids"):
+        fusion_weight_id(weights)
+
+
 def test_weight_digest_refuses_fractional_weights():
     assert fusion_weight_id({"a": [2.0, 1]}) == fusion_weight_id({"a": [2, 1]})
     with pytest.raises(FEValidationError):

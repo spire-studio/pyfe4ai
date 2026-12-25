@@ -1,4 +1,4 @@
-"""Regressions from the ALS16 review of SIFE-FullySec-LWE."""
+"""Regressions found while checking SIFE-FullySec-LWE against ALS16."""
 
 import json
 import os

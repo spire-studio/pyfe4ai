@@ -17,8 +17,8 @@ mark below) and with:
   backend), a pairing test module on a group only the extension provides
   (BLS12-381, the default; see tests/pairing_group.py), an explicit mark
   (``@pytest.mark.native``, or ``tests.pairing_group.GROUP_MARKS``) on a
-  test that skips itself in its body, and the review tests of
-  :data:`NATIVE_IN_REVIEW`. ``-m "not native"`` then runs, with the
+  test that skips itself in its body, and the security tests of
+  :data:`NATIVE_IN_SECURITY`. ``-m "not native"`` then runs, with the
   extension, the tests that also run without it;
 * ``slow``: the tests of :data:`SLOW`.
 
@@ -28,11 +28,14 @@ See CONTRIBUTING.md, "Tests".
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
+
+import pytest
 
 #: PYFE4AI_CACHE_DIR before the run, and the run's parameter cache.
 _CACHE = {}
@@ -42,15 +45,26 @@ TESTS = Path(__file__).resolve().parent
 #: Tests that take 2 s or more on an Apple M2 Max in one of the five
 #: configurations of the suite (native, python, facct, rounded, threads=4):
 #: about two thirds of the suite's time. Listed here, by node id below
-#: ``tests/``, rather than decorated, so that tests/review stays as the
-#: review wrote it and single parameter sets can be named.
+#: ``tests/``, rather than decorated, so that tests/security stays as written
+#: and single parameter sets can be named.
 SLOW = frozenset({
-    "review/test_native_facct_precision.py::test_crafted_bits_give_the_reference_sample",
-    "review/test_adapter_label_race.py::test_one_ciphertext_per_client_and_label_under_threads",
-    "review/test_offline_one_time.py::test_two_threads_cannot_use_one_precomputation",
-    "review/test_rns_precompute_deadlock.py::test_concurrent_use_of_an_rns_precomputation_does_not_deadlock",
-    "review/test_precompute_one_time.py::test_concurrent_use_of_a_native_precomputation_does_not_deadlock",
-    "review/test_native_facct_wide_review.py::test_signal_handler_drawing_from_an_xof_random_does_not_hang",
+    # the multi-party MCFE that the ML adapter runs in one process: the pairing-based ones
+    "ml/test_ml_adapter_multi_party.py::test_rounds_aggregate_to_the_weighted_sum[fh_multi_ipe_pairing_threshold]",
+    # the stateless bounded-collusion schemes (GVW12), Python backend
+    "bcfe/test_gvw12.py::test_the_non_adaptive_scheme_decrypts_c[python-mixed-labels]",
+    "bcfe/test_gvw12.py::test_the_non_adaptive_scheme_decrypts_c[python-mixed-hardwired]",
+    "bcfe/test_gvw12.py::test_the_adaptive_scheme_decrypts_c_with_one_instance[mixed]",
+    "bcfe/test_gvw12.py::test_the_adaptive_scheme_decrypts_c_with_one_instance[parity1]",
+    "bcfe/test_gvw12.py::test_the_adaptive_scheme_with_two_keys_natively",
+    "bcfe/test_gvw12.py::test_the_estimates_are_the_record_sizes",
+    "bcfe/test_gvw12.py::test_the_known_answers[python]",
+    "bcfe/test_gvw12.py::test_the_records_round_trip_through_json_and_pickle",
+    "security/test_native_facct_precision.py::test_crafted_bits_give_the_reference_sample",
+    "security/test_adapter_label_race.py::test_one_ciphertext_per_client_and_label_under_threads",
+    "security/test_offline_one_time.py::test_two_threads_cannot_use_one_precomputation",
+    "security/test_rns_precompute_deadlock.py::test_concurrent_use_of_an_rns_precomputation_does_not_deadlock",
+    "security/test_precompute_one_time.py::test_concurrent_use_of_a_native_precomputation_does_not_deadlock",
+    "security/test_native_facct_wide_reference.py::test_signal_handler_drawing_from_an_xof_random_does_not_hang",
     "sife/test_fullysec_ring_lwe_packed.py::test_packed_decryption_equals_per_element_decryption[10-50-50-standard-2]",
     "sife/test_fullysec_ring_lwe_packed.py::test_packed_decryption_equals_per_element_decryption[4-4-4-standard-2]",
     "sife/test_fullysec_ring_lwe_packed.py::test_packed_decryption_equals_per_element_decryption[1-100-1-standard-2]",
@@ -66,20 +80,25 @@ SLOW = frozenset({
     "config/test_config.py::test_key_generators_read_no_option_as_an_attribute[mife/fullysec_lwe]",
     "config/test_config.py::test_key_generators_read_declared_options_only[sife/fullysec_lwe]",
     "config/test_config.py::test_key_generators_read_declared_options_only[mife/fullysec_lwe]",
+    "api/test_setup_costs.py::test_every_entry_sets_up_under_toy",
+    # the examples on real data (native only; scikit-learn)
+    "examples/test_real_data_examples.py::test_the_example_runs_and_shows_what_it_is_for[ml_fl_training_breast_cancer.py]",
+    "examples/test_real_data_examples.py::test_the_example_runs_and_shows_what_it_is_for[ml_inference_breast_cancer.py]",
+    "examples/test_real_data_examples.py::test_the_example_runs_and_shows_what_it_is_for[ml_inference_digits.py]",
 })
 
-#: The tests of tests/review that skip themselves (in their body) without the
+#: The tests of tests/security that skip themselves (in their body) without the
 #: extension -- ``"extension"`` -- or without the pairing group of the tests
 #: -- ``"group"``, native when only the extension implements it (see
-#: tests/pairing_group.py): marked here, as tests/review stays as written.
-NATIVE_IN_REVIEW = {
-    "review/test_precompute_one_time.py::test_concurrent_use_of_a_native_precomputation_does_not_deadlock":
+#: tests/pairing_group.py): marked here, as tests/security stays as written.
+NATIVE_IN_SECURITY = {
+    "security/test_precompute_one_time.py::test_concurrent_use_of_a_native_precomputation_does_not_deadlock":
         "extension",
-    "review/test_rns_precompute_deadlock.py::test_concurrent_use_of_an_rns_precomputation_does_not_deadlock":
+    "security/test_rns_precompute_deadlock.py::test_concurrent_use_of_an_rns_precomputation_does_not_deadlock":
         "extension",
-    "review/test_refactor_batch2_review.py::test_unknown_sids_do_not_grow_the_warning_registry[tMCFE-FH-pairing]":
+    "security/test_unknown_sid_warnings.py::test_unknown_sids_do_not_grow_the_warning_registry[tMCFE-FH-pairing]":
         "group",
-    **{"review/test_tmcfe_threshold_recheck.py::test_i2b_malformed_value_list_key_shares_are_refused[{}]".format(case):
+    **{"security/test_tmcfe_threshold_key_shares.py::test_malformed_value_list_key_shares_are_refused[{}]".format(case):
        "extension" for case in ("binary shamir nested sk_y (TypeError)", "binary shamir z value list n+1 (ValueError)",
                                 "shamir None value (TypeError)", "shamir float sk_y (TypeError)",
                                 "shamir non-decimal string (ValueError)")},
@@ -115,6 +134,19 @@ def pytest_unconfigure(config):
         os.environ["PYFE4AI_CACHE_DIR"] = before
 
 
+@pytest.fixture(autouse=True)
+def _restore_logging_disable():
+    """The main() of several benchmark commands (setup-costs, fl-coverage, fl-compare, ...) calls
+    ``logging.disable(logging.CRITICAL)``, as a command-line program may; a test that calls one in the suite's
+    process would leave logging off for the tests after it, in whatever order they run. The suite's ``caplog``
+    tests set their level with ``caplog.at_level`` / ``set_level``, which since pytest 7.4 lift such a
+    ``logging.disable`` for the level they set, so this is a precaution (older pytest, a test that reads the
+    log without them). The level before each test is restored after it."""
+    level = logging.root.manager.disable
+    yield
+    logging.disable(level)
+
+
 def pytest_collection_modifyitems(config, items):
     for item in items:
         rel = _relative(item)
@@ -123,7 +155,7 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(group)
         item.add_marker("extended" if any(token in rel for token in _EXTENDED) else "core")
         name = "{}::{}".format(rel, item.nodeid.partition("::")[2])
-        if _needs_native(item) or _native_in_review(name):
+        if _needs_native(item) or _native_in_security(name):
             item.add_marker("native")
         if name in SLOW:
             item.add_marker("slow")
@@ -156,8 +188,8 @@ def _needs_native(item) -> bool:
     return False
 
 
-def _native_in_review(name: str) -> bool:
-    need = NATIVE_IN_REVIEW.get(name)
+def _native_in_security(name: str) -> bool:
+    need = NATIVE_IN_SECURITY.get(name)
     if need == "group":
         from tests import pairing_group
 

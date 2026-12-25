@@ -1,0 +1,271 @@
+{
+ "circuit": {
+  "bw": 2,
+  "bx": 2,
+  "n": 2
+ },
+ "ct": {
+  "bcfe_version": 1,
+  "circuit_digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+  "components": [
+   {
+    "R": "7a847a51f246aaa9544854d3ccfeaeb1c1c175d23aaaece88f2f7538b7c5ac6c",
+    "data_active": "",
+    "decode": "AA==",
+    "label_cts": "8ul3klub2Jdkgqr6gD38dShPd5/czEYAsBQXv0eLva5ZC74VYaXYWAMpENyC9ebI+Rj0cKNSi7AJ6UpB5jAr5qqKvtGi67zCVJW5RL3Z7Gv19rf45TLh1H6ZmDN0R+pkyq2AAFVo1tqHqrotV/wMqPc28OEHNHb5y92fxQdJKa8ooSOVkCV9JNlZHOuMoFK9XQiEM5JE/ON1IfcV4QmAHMPfH24N6v3FmUwiy6n+3TqlQvIpGFtFKGcz+BsZ6WB1SblDrdhYamxk2AJ+HYk9BcaEsaqghdIrMfLAPhFVrQRSXB+5Dvbk7eTiOL5slYogRY5WulMWIvsh+YJM/lMsnYg5mDj8XfvjmT0XTSTLoOE=",
+    "slot_id": 0,
+    "tables": "iIrsgMJ5ixwspz+QY/Tmd3oHN8ATmXmnHs3YGehqe2UK6rzNPIJRGy9+OILzEQ/g+wAJ+/1LtpBj93Q1+WFQtkBN5C3pxekuDbo3twuC+Vkud6kvJAoia2B3lo3tuftkxHgDXRalSI8yEMovaZd+ZcePgcFRkbA0xSm5I+afJwW+7mPvWwcR1vaiybxlbMfCvjUuVnIqYMAzUNX1qph25k/qq5axTkshG2Bt8ViiHzGwLR67dhWYS0gHvGvY78eSc/mzA4fpaYWU2RejbyQ1ujVWOGhkr0M15DiG0bgOHF07mPX8PEgA2v1AgcwpKSqmU3dOdh27WmPAfonHGVbVK3hZitb2wk2Z2ydKsQii3rWjsZjsmI4bQCcMfbSb6NGT9Onir48X8VQfBIQLBJQckbInuFYg1/SbWDsx3XFGD+yv9YaOsoK7iYorG0VhZEwkQ8WkM+qA6sbjPSG9YrNrZ3DBruvtXV9pMTubzXA3L05BWBvkhheXYcJ41edcAsXDlkAFyMb8f5n/h3vQHhKw19FAJGprbZFZl6CEJpTeFlenbWf77WgIcN2DGFGKtpVIcP5LWyVpSvd7i20f4cH+tzkdYv37MOYLr2AtY77IjELpjMbTHBya506CnjHXhRw3OdLbE6+dwxOUdpEFviq3AQLtopYu+kWs7ca8JKRFW0r7UtiobMcvRW4RANugk27mm/T+ig9Y6ROY8P/uBPz56Kj+dkx3XozNIdlcfry7D9g="
+   }
+  ],
+  "ct_nonce": "eddeaa2daa9fdb6de6155d1c5cfc2e19",
+  "pp_digest": "b78ccbc58c568a888f1e64a82c28dba0eb48f04dc6b8da32c9961414154db900",
+  "scheme": "bcfe/gc_ristretto255",
+  "setup_digest": "ef7571759c6acfb7b11c0dbf3a069da8e71c2d40384cb83fc17624197717f052",
+  "slot_list_version": 1
+ },
+ "generator": "integrate/1.0 e2a7aa0 (bcfe_version 1), linear_threshold(n=2, bw=2, bx=2)",
+ "instance_files": {
+  "authority.json": {
+   "data_wires": "hardwired",
+   "format": "pyfe4ai-bcfe-authority",
+   "format_version": 1,
+   "gc_hash": "shake128",
+   "issuance_policy": null,
+   "keep_issued_keys": true,
+   "key_mode": "h1",
+   "label_bits": 128,
+   "max_keys": 4,
+   "sec_param": 128,
+   "security_profile": "toy",
+   "setup_digest": "ef7571759c6acfb7b11c0dbf3a069da8e71c2d40384cb83fc17624197717f052"
+  },
+  "setup.json": {
+   "bcfe_version": 1,
+   "circuit": {
+    "circuit": {
+     "digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+     "m": 8,
+     "n": 4,
+     "n_gates": 77,
+     "n_out": 1
+    },
+    "data_layout": {
+     "fields": [
+      {
+       "bits": 2,
+       "count": 2,
+       "name": "x",
+       "signed": true
+      }
+     ],
+     "kind": "data"
+    },
+    "key_layout": {
+     "fields": [
+      {
+       "bits": 2,
+       "count": 2,
+       "name": "weights",
+       "signed": true
+      },
+      {
+       "bits": 4,
+       "count": 1,
+       "name": "bias",
+       "signed": true
+      }
+     ],
+     "kind": "key"
+    },
+    "name": "linear_threshold",
+    "output_layout": {
+     "fields": [
+      {
+       "bits": 1,
+       "count": 1,
+       "name": "decision",
+       "signed": false
+      }
+     ],
+     "kind": "output"
+    },
+    "params": {
+     "acc_bits": 6,
+     "bw": 2,
+     "bx": 2,
+     "mul": "booth",
+     "n": 2
+    }
+   },
+   "circuit_digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+   "circuit_encoding": "UEZFNkNJUkMBCAAAAAQAAABNAAAAAQAAAAMIAAAAAAAAAAIJAAAADAAAAAIAAAAACAAAAAEJAAAADgAAAAIBAAAACAAAAAIAAAAADQAAAAEQAAAAEQAAAAEJAAAAEgAAAAIBAAAADQAAAAEQAAAAFAAAAAEJAAAAFQAAAAMKAAAAAAAAAAILAAAAFwAAAAICAAAACgAAAAELAAAAGQAAAAIDAAAACgAAAAICAAAAGAAAAAEbAAAAHAAAAAELAAAAHQAAAAIDAAAAGAAAAAEbAAAAHwAAAAELAAAAIAAAAAEJAAAACwAAAAIJAAAACwAAAAEEAAAADwAAAAIEAAAADwAAAAEFAAAAJQAAAAETAAAAJgAAAAETAAAAJQAAAAImAAAAKAAAAAElAAAAKQAAAAEGAAAAKgAAAAEWAAAAKwAAAAEWAAAAKgAAAAIrAAAALQAAAAEqAAAALgAAAAEHAAAALwAAAAEWAAAAMAAAAAEWAAAALwAAAAIwAAAAMgAAAAEvAAAAMwAAAAEHAAAANAAAAAEWAAAANQAAAAEaAAAAIgAAAAIaAAAAIgAAAAEeAAAAOAAAAAEjAAAAOQAAAAEjAAAAOAAAAAI5AAAAOwAAAAE4AAAAPAAAAAEhAAAAPQAAAAI9AAAAPgAAAAE9AAAAPwAAAAEhAAAAQAAAAAJAAAAAQQAAAAFAAAAAQgAAAAEhAAAAQwAAAAIkAAAANwAAAAEnAAAARQAAAAE6AAAARQAAAAJGAAAARwAAAAFFAAAASAAAAAEsAAAASQAAAAE+AAAASQAAAAJKAAAASwAAAAFJAAAATAAAAAExAAAATQAAAAFBAAAATQAAAAJOAAAATwAAAAFNAAAAUAAAAAE2AAAAUQAAAAFEAAAAUQAAAAJSAAAAUwAAAAFRAAAAVAAAAAE2AAAAVQAAAAFEAAAAVgAAAANXAAAAAAAAAFgAAAA=",
+   "data_wires": "hardwired",
+   "gc": "half-gates-v1",
+   "gc_hash": "shake128",
+   "kem": "ristretto255-hashed-elgamal-v1",
+   "label_bits": 128,
+   "scheme": "bcfe/gc_ristretto255",
+   "setup_digest": "ef7571759c6acfb7b11c0dbf3a069da8e71c2d40384cb83fc17624197717f052",
+   "setup_nonce": "5b4606db6b865f753a662f44124d174d342bcdb582ab22e3b0697a6557d75d27"
+  },
+  "slots.json": {
+   "format": "pyfe4ai-slot-list",
+   "format_version": 1,
+   "slot_list_version": 1,
+   "slots": [
+    {
+     "label": "v1-slot",
+     "pks": "wDS4vcUJVQTyOje/1rj943Eb03r9m6OvdoQmLlNKxR3WevTxcdrnczQjx+WNUWgw5zoHGnpk5rO+NVkwNxcgL8gtsdhzxrqwW7O4M/JAdVmR5y2iS8jdqNAO5aYxHE47Hl3NJpU7mFEWb1bbBIjZcJXZH+HqgmfVtZGZB62Bpl7IJCOaR8wMQwbKkIfYKsGZh2vcfouRuPUREk01151HCd5lU2HrULwqhT6b3p17xrv+axeWCpoEUZ13PRw7F/0WgsvV8oZ3QczsDcDH1d4HLX88WhyJy6zPnlDol3UDQT2CnHPKuCfxhCLSLHdLFuegtW/Zqycsp/ZumTT1CiWhF8DpkskExvawEGlENesLqOiVqgmNEdS9FOWqf+xyfRkrfAa3MasHvQhPmPW2Z4hzostxoA4VCoiuWSSwf1uXG1zMc6VMUx0++olacP3VwpOZbePtCfAvF6yWRlAeYl3nEizvTW2TqFPpXsDCBFTk4kgmeGR6L/eWvHe1P+bEH+hkuoxPj32hTFFffIpczvyvfUXKFPelRvervUXRQw9aSiGq2cepE+pqqGSMLiVAyhK45Sr9H+jgt66uET9vPG/YJkYnAjN+NNgA2cPXp8sWDGnuA7GwI7IitlqOPGDUo04GwKNErfIYZOUA8p3USb7kUqT0DlI7e+bI0XmnmmF8jgP0W0bqLKnwRCTo0L9wcHKgPH5MVMsam2EtApIg9wbLWw==",
+     "policy_digest": null,
+     "slot_digest": "c7590bd39c48154a972d40e1e4ec9ef3e797294c74f99aa74e448f9dff7268d8",
+     "slot_id": 0
+    }
+   ]
+  },
+  "slots.private.json": {
+   "dedup": {
+    "af877af2f1f670588b850edb2bb89fcda7481bf313712b1341c0e197f5f2ace5": 0
+   },
+   "format": "pyfe4ai-slot-private",
+   "format_version": 1,
+   "next_slot_id": 1,
+   "pending": {
+    "0": {
+     "label": "v1-slot",
+     "pks": "wDS4vcUJVQTyOje/1rj943Eb03r9m6OvdoQmLlNKxR3WevTxcdrnczQjx+WNUWgw5zoHGnpk5rO+NVkwNxcgL8gtsdhzxrqwW7O4M/JAdVmR5y2iS8jdqNAO5aYxHE47Hl3NJpU7mFEWb1bbBIjZcJXZH+HqgmfVtZGZB62Bpl7IJCOaR8wMQwbKkIfYKsGZh2vcfouRuPUREk01151HCd5lU2HrULwqhT6b3p17xrv+axeWCpoEUZ13PRw7F/0WgsvV8oZ3QczsDcDH1d4HLX88WhyJy6zPnlDol3UDQT2CnHPKuCfxhCLSLHdLFuegtW/Zqycsp/ZumTT1CiWhF8DpkskExvawEGlENesLqOiVqgmNEdS9FOWqf+xyfRkrfAa3MasHvQhPmPW2Z4hzostxoA4VCoiuWSSwf1uXG1zMc6VMUx0++olacP3VwpOZbePtCfAvF6yWRlAeYl3nEizvTW2TqFPpXsDCBFTk4kgmeGR6L/eWvHe1P+bEH+hkuoxPj32hTFFffIpczvyvfUXKFPelRvervUXRQw9aSiGq2cepE+pqqGSMLiVAyhK45Sr9H+jgt66uET9vPG/YJkYnAjN+NNgA2cPXp8sWDGnuA7GwI7IitlqOPGDUo04GwKNErfIYZOUA8p3USb7kUqT0DlI7e+bI0XmnmmF8jgP0W0bqLKnwRCTo0L9wcHKgPH5MVMsam2EtApIg9wbLWw==",
+     "policy_digest": null,
+     "slot_digest": "c7590bd39c48154a972d40e1e4ec9ef3e797294c74f99aa74e448f9dff7268d8",
+     "slot_id": 0
+    }
+   },
+   "private": {
+    "0": {
+     "attribute_set_digest": {
+      "__bytes__": "uzgfl+sJF+wjkx8FLS8EGEH5x2fyvAWZGDJCUvOlwEI="
+     },
+     "k": {
+      "__bytes__": "MacfglPeu4b15Q/QwQ9wnQ=="
+     },
+     "key_mode": "h1",
+     "max_keys": 4,
+     "scalars": {
+      "__bytes__": "Hdfkr1sMCPLAmcyKCPcp4ZkCn0dqi2a4Dv8CB7IiaATBDR+Yu1eWAwrSW1aavfcTZKdvsQ9anSWQVRV4JWWsBw42DS8oi8/g+LLwgpZPK9gM68RSGSVfz3nKKlPKeWkDKy9PV74YWWU3o8iL6mANiQgVtUK+fYlXkuYPVfXRswFZEPwKWavpWcWBBGsUyRiyyqMWTJI8pwdgelzd56HWCp6XognHlD9xuJyQ9j+p/nBmmpN3zMK52gQZr9Awwp8NW8QsuhsPhd8Gk8ZfL/9JbDdqBmeX/P2RLW9Ry7k68AnLT/QdhTbIe54n8N8KFAiC35IVvM6gSIdeJtwUM9zfC+fFQCeuUo7L+b+2rrfi1GT95Kf0NIqGXkcVmgzejrMC"
+     },
+     "w": {
+      "__bytes__": "HQ=="
+     }
+    }
+   }
+  }
+ },
+ "key": {
+  "bcfe_version": 1,
+  "circuit_digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+  "pp_digest": "b78ccbc58c568a888f1e64a82c28dba0eb48f04dc6b8da32c9961414154db900",
+  "scalars": "Hdfkr1sMCPLAmcyKCPcp4ZkCn0dqi2a4Dv8CB7IiaATBDR+Yu1eWAwrSW1aavfcTZKdvsQ9anSWQVRV4JWWsBw42DS8oi8/g+LLwgpZPK9gM68RSGSVfz3nKKlPKeWkDKy9PV74YWWU3o8iL6mANiQgVtUK+fYlXkuYPVfXRswFZEPwKWavpWcWBBGsUyRiyyqMWTJI8pwdgelzd56HWCp6XognHlD9xuJyQ9j+p/nBmmpN3zMK52gQZr9Awwp8NW8QsuhsPhd8Gk8ZfL/9JbDdqBmeX/P2RLW9Ry7k68AnLT/QdhTbIe54n8N8KFAiC35IVvM6gSIdeJtwUM9zfC+fFQCeuUo7L+b+2rrfi1GT95Kf0NIqGXkcVmgzejrMC",
+  "scheme": "bcfe/gc_ristretto255",
+  "setup_digest": "ef7571759c6acfb7b11c0dbf3a069da8e71c2d40384cb83fc17624197717f052",
+  "slot_digest": "c7590bd39c48154a972d40e1e4ec9ef3e797294c74f99aa74e448f9dff7268d8",
+  "slot_id": 0,
+  "slot_list_version": 1,
+  "w": "HQ=="
+ },
+ "output": {
+  "decision": 1
+ },
+ "pp": {
+  "bcfe_version": 1,
+  "circuit": {
+   "circuit": {
+    "digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+    "m": 8,
+    "n": 4,
+    "n_gates": 77,
+    "n_out": 1
+   },
+   "data_layout": {
+    "fields": [
+     {
+      "bits": 2,
+      "count": 2,
+      "name": "x",
+      "signed": true
+     }
+    ],
+    "kind": "data"
+   },
+   "key_layout": {
+    "fields": [
+     {
+      "bits": 2,
+      "count": 2,
+      "name": "weights",
+      "signed": true
+     },
+     {
+      "bits": 4,
+      "count": 1,
+      "name": "bias",
+      "signed": true
+     }
+    ],
+    "kind": "key"
+   },
+   "name": "linear_threshold",
+   "output_layout": {
+    "fields": [
+     {
+      "bits": 1,
+      "count": 1,
+      "name": "decision",
+      "signed": false
+     }
+    ],
+    "kind": "output"
+   },
+   "params": {
+    "acc_bits": 6,
+    "bw": 2,
+    "bx": 2,
+    "mul": "booth",
+    "n": 2
+   }
+  },
+  "circuit_digest": "63b5f430b71d3d94ab097d85a2cfc836d9043195c84c7ef3b05314c3fb2ae3b2",
+  "circuit_encoding": "UEZFNkNJUkMBCAAAAAQAAABNAAAAAQAAAAMIAAAAAAAAAAIJAAAADAAAAAIAAAAACAAAAAEJAAAADgAAAAIBAAAACAAAAAIAAAAADQAAAAEQAAAAEQAAAAEJAAAAEgAAAAIBAAAADQAAAAEQAAAAFAAAAAEJAAAAFQAAAAMKAAAAAAAAAAILAAAAFwAAAAICAAAACgAAAAELAAAAGQAAAAIDAAAACgAAAAICAAAAGAAAAAEbAAAAHAAAAAELAAAAHQAAAAIDAAAAGAAAAAEbAAAAHwAAAAELAAAAIAAAAAEJAAAACwAAAAIJAAAACwAAAAEEAAAADwAAAAIEAAAADwAAAAEFAAAAJQAAAAETAAAAJgAAAAETAAAAJQAAAAImAAAAKAAAAAElAAAAKQAAAAEGAAAAKgAAAAEWAAAAKwAAAAEWAAAAKgAAAAIrAAAALQAAAAEqAAAALgAAAAEHAAAALwAAAAEWAAAAMAAAAAEWAAAALwAAAAIwAAAAMgAAAAEvAAAAMwAAAAEHAAAANAAAAAEWAAAANQAAAAEaAAAAIgAAAAIaAAAAIgAAAAEeAAAAOAAAAAEjAAAAOQAAAAEjAAAAOAAAAAI5AAAAOwAAAAE4AAAAPAAAAAEhAAAAPQAAAAI9AAAAPgAAAAE9AAAAPwAAAAEhAAAAQAAAAAJAAAAAQQAAAAFAAAAAQgAAAAEhAAAAQwAAAAIkAAAANwAAAAEnAAAARQAAAAE6AAAARQAAAAJGAAAARwAAAAFFAAAASAAAAAEsAAAASQAAAAE+AAAASQAAAAJKAAAASwAAAAFJAAAATAAAAAExAAAATQAAAAFBAAAATQAAAAJOAAAATwAAAAFNAAAAUAAAAAE2AAAAUQAAAAFEAAAAUQAAAAJSAAAAUwAAAAFRAAAAVAAAAAE2AAAAVQAAAAFEAAAAVgAAAANXAAAAAAAAAFgAAAA=",
+  "data_wires": "hardwired",
+  "gc": "half-gates-v1",
+  "gc_hash": "shake128",
+  "kem": "ristretto255-hashed-elgamal-v1",
+  "label_bits": 128,
+  "max_keys": 4,
+  "pp_digest": "b78ccbc58c568a888f1e64a82c28dba0eb48f04dc6b8da32c9961414154db900",
+  "scheme": "bcfe/gc_ristretto255",
+  "setup_digest": "ef7571759c6acfb7b11c0dbf3a069da8e71c2d40384cb83fc17624197717f052",
+  "setup_nonce": "5b4606db6b865f753a662f44124d174d342bcdb582ab22e3b0697a6557d75d27",
+  "slot_list_version": 1,
+  "slots": [
+   {
+    "label": "v1-slot",
+    "pks": "wDS4vcUJVQTyOje/1rj943Eb03r9m6OvdoQmLlNKxR3WevTxcdrnczQjx+WNUWgw5zoHGnpk5rO+NVkwNxcgL8gtsdhzxrqwW7O4M/JAdVmR5y2iS8jdqNAO5aYxHE47Hl3NJpU7mFEWb1bbBIjZcJXZH+HqgmfVtZGZB62Bpl7IJCOaR8wMQwbKkIfYKsGZh2vcfouRuPUREk01151HCd5lU2HrULwqhT6b3p17xrv+axeWCpoEUZ13PRw7F/0WgsvV8oZ3QczsDcDH1d4HLX88WhyJy6zPnlDol3UDQT2CnHPKuCfxhCLSLHdLFuegtW/Zqycsp/ZumTT1CiWhF8DpkskExvawEGlENesLqOiVqgmNEdS9FOWqf+xyfRkrfAa3MasHvQhPmPW2Z4hzostxoA4VCoiuWSSwf1uXG1zMc6VMUx0++olacP3VwpOZbePtCfAvF6yWRlAeYl3nEizvTW2TqFPpXsDCBFTk4kgmeGR6L/eWvHe1P+bEH+hkuoxPj32hTFFffIpczvyvfUXKFPelRvervUXRQw9aSiGq2cepE+pqqGSMLiVAyhK45Sr9H+jgt66uET9vPG/YJkYnAjN+NNgA2cPXp8sWDGnuA7GwI7IitlqOPGDUo04GwKNErfIYZOUA8p3USb7kUqT0DlI7e+bI0XmnmmF8jgP0W0bqLKnwRCTo0L9wcHKgPH5MVMsam2EtApIg9wbLWw==",
+    "policy_digest": null,
+    "slot_digest": "c7590bd39c48154a972d40e1e4ec9ef3e797294c74f99aa74e448f9dff7268d8",
+    "slot_id": 0
+   }
+  ]
+ },
+ "requester": "holder-a",
+ "w": {
+  "bias": 1,
+  "weights": [
+   1,
+   -1
+  ]
+ },
+ "x": {
+  "x": [
+   1,
+   0
+  ]
+ }
+}

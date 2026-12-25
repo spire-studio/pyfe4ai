@@ -15,5 +15,9 @@ dicts themselves are what they were: a record is the dict, not a copy.
 * :mod:`~pyfe4ai.core.formats.ring_lwe` -- the Ring-LWE schemes;
 * :mod:`~pyfe4ai.core.formats.dl` -- the discrete-log and DCR schemes;
 * :mod:`~pyfe4ai.core.formats.pairing` -- the pairing schemes (function-hiding IPFE, MIFE and MCFE) and the quadratic schemes;
+* :mod:`~pyfe4ai.core.formats.ab_uipfe` -- the multi-client attribute-based unbounded IPFE (``mcfe/ab_uipfe_pairing``);
 * :mod:`~pyfe4ai.core.formats.threshold` -- key shares, replicated pieces and partial decryptions of the threshold schemes.
+* :mod:`~pyfe4ai.core.formats.garbled` -- the bounded-key circuit FE (``bcfe``): public parameters and slot lists, keys, ciphertexts, the requests and grants of the holder-generated issuance, and their digests.
+* :mod:`~pyfe4ai.core.formats.identity` -- the identity directory of :mod:`pyfe4ai.ac` and the ciphertexts and keys bound to it.
+* :mod:`~pyfe4ai.core.formats.keyissue` -- the threshold key issuance of ``sife/cp_ab_pairing`` and ``sife/kp_ab_pairing_adaptive``: key-server records, shares, requests, partial keys.
 """

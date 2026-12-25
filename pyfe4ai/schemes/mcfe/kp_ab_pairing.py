@@ -34,7 +34,7 @@ the paper has, and the exponents of the bases are dropped at the end of setup. T
 * status:   **known-insecure** (2026-11). NPP22 Thm. 14 and Cor. 15 state that this construction is adaptively
   IND-secure from SXDH in the random-oracle model, with the notion of Def. 12 (no client encrypts twice under one tag,
   the challenge ciphertexts are those of all honest clients, clients may be corrupted). A privacy defect of the
-  published construction is known; the details will be published once the authors have been notified. The
+  published construction is known; the authors were notified on 2026-12-21. The
   implementation follows Fig. 3 (it was checked against it); the defect is in the construction. The scheme is kept
   for functionality and performance experiments. Its key generator and crypto objects emit a ``FESecurityWarning``
   that names the issue, and the ``standard`` security profile refuses it. ``sife/kp_ab_pairing`` (Sec. 4) is not

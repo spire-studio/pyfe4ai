@@ -1,4 +1,4 @@
-Threads, Processes and Copies
+Threads, processes and copies
 =============================
 
 What the library keeps between calls, which objects several threads may
@@ -24,9 +24,12 @@ Selection: backend, threads, sampler
   threads started inside the block use the process-wide selection.
 * :func:`pyfe4ai.backend.set_threads` and ``PYFE4AI_THREADS`` set how many
   threads *one* native call may use over the chunks of a tensor, the
-  elements of a BLS12-381 batch, the pairs of a product of pairings or the rows
-  of a batch of products over prepared G2 points (Rust threads, with the GIL
-  released), for the whole process. It does not limit
+  elements of a BLS12-381 batch, the pairs of a product of pairings, the rows
+  of a batch of products over prepared G2 points or the key positions of a
+  ``bcfe`` slot (Rust threads, with the GIL released), for the whole
+  process. For a ``bcfe`` slot that is making and checking its key pairs and
+  encrypting and decrypting its labels; the garbling runs on one thread
+  (times on 1 and 4 threads: "Sizes" in :doc:`api/bcfe`). It does not limit
   how many Python threads call the library: ``P`` Python threads running
   native calls at once use up to ``P`` times that many threads.
 * :func:`pyfe4ai.primitives.sampling.set_gaussian_sampler` and
@@ -44,7 +47,7 @@ next calls.
 Objects several threads may share
 ---------------------------------
 
-These are made for concurrent use, and the review tests run them from
+These are made for concurrent use, and the security regression tests run them from
 threads:
 
 * **Threshold MCFE over Ring-LWE** (``mcfe/ring_lwe_threshold``): a server
@@ -87,6 +90,13 @@ threads:
   servers are made once.
 * :class:`~pyfe4ai.primitives.sampling.XofRandom`: every draw claims its own
   block (which thread gets which block depends on the scheduling).
+* ``bcfe/gc_ristretto255`` and ``bcfe/gc_mlkem``: the authority's slot store
+  (:class:`~pyfe4ai.schemes.common.slots.SlotStore`) takes a thread lock and a
+  file lock for every call, so several threads and processes may issue keys
+  for one instance; the key holder of h2 (``BCFEGCRistretto255.key_holder``)
+  keeps its open requests under its own lock, so concurrent ``finish`` calls
+  of one grant give one key; a crypto object's cache of checked keys is
+  guarded by a lock of its own.
 
 Everything else is not synchronised. Crypto objects only read their keys
 when they encrypt or decrypt, and their caches (the key in the form
@@ -136,7 +146,8 @@ them:
   decryption and no object holds one, so none is part of the state of a crypto
   object or of its pickle. It has no text form, and is as sensitive as the key
   elements it comes from. It is read-only, so threads may pair rows over one
-  set at once, and it is never copied or pickled (``TypeError``).
+  set at once, and it refuses ``copy.copy``, ``copy.deepcopy`` and pickle
+  (``TypeError``).
 
 Copies and pickles
 ------------------
@@ -170,13 +181,18 @@ Copies and pickles
   own.
 * The threshold MCFE over Ring-LWE objects carry the version of their
   state; a state of another version is refused when loaded.
-* **Never copied or pickled** (``TypeError``): one-time precomputations (a
+* **Refuse** ``copy.copy``, ``copy.deepcopy`` **and pickle** (``TypeError``),
+  which stops accidental copies (calling the internals of the ``copy`` module
+  directly can still make a shallow copy of a Python object): one-time
+  precomputations (a
   copy would be a second use of the same randomness), a
   :class:`~pyfe4ai.schemes.threshold.kl.PartialDecryptionBudget` (a copy
   would count separately), the BLS12-381 pairing group (it holds the
-  extension module) and a prepared set of G2 points
+  extension module), a prepared set of G2 points
   (:func:`~pyfe4ai.primitives.pairing.pairing_backend.prepare_g2`, see `The
-  batched pairing kernel`_). Locks are never part of a pickle.
+  batched pairing kernel`_) and a set of Miller-loop shares
+  (:func:`~pyfe4ai.primitives.pairing.pairing_backend.miller_encoded`, see
+  :ref:`encoded-g1-kernels`). Locks are never part of a pickle.
 
 Processes and ``fork``
 ----------------------
@@ -185,8 +201,9 @@ The library registers one ``os.register_at_fork`` handler
 (:mod:`pyfe4ai.core.forksafe`). In a forked child it
 
 * replaces the process-wide locks with new ones (``_XOF_LOCK``,
-  ``_contexts_lock``, ``_SHARE_CACHE_LOCK``, ``_STORE_LOCK``): a lock that
-  another thread of the parent held would otherwise stay held in the child;
+  ``_contexts_lock``, ``_SHARE_CACHE_LOCK``, ``_STORE_LOCK``,
+  ``_LABELS_LOCK``, ``_PAIRS_LOCK``): a lock that another thread of the parent held would
+  otherwise stay held in the child;
 * drops the buffered OS random bytes of the samplers (``_OS_RANDOM``) and
   gives the buffer a new lock, so that the two processes never use the same
   bytes;
@@ -195,8 +212,28 @@ The library registers one ``os.register_at_fork`` handler
   them);
 * gives the copies of the objects that have a lock of their own a new one
   (:class:`~pyfe4ai.ml.FESchemeWrapper`,
-  :class:`~pyfe4ai.schemes.threshold.kl.PartialDecryptionBudget`): another
+  :class:`~pyfe4ai.schemes.threshold.kl.PartialDecryptionBudget`,
+  :class:`~pyfe4ai.schemes.sife.cp_ab_pairing_keyissue.SIFECPABPairingKeyServer`,
+  :class:`~pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue.SIFEKPABPairingAdaptiveKeyServer`,
+  :class:`~pyfe4ai.ac.identity_directory.IdentityKeyCentre`): another
   thread of the parent may have held the old one.
+* gives every :class:`~pyfe4ai.schemes.common.slots.SlotStore` (the slot
+  list of a ``bcfe`` authority) a new lock for the same reason, and closes
+  the child's copy of a file-lock descriptor that the store held at the
+  fork: the file lock stays the parent's, which releases it.
+* gives the ``bcfe`` key holder and the ``bcfe`` crypto object's cache of
+  checked keys a new lock, for the same reason.
+
+The crypto object of a client of ``mcfe/ab_uipfe_pairing`` keeps the labels
+it has encrypted under and refuses them (one ciphertext per client and
+label). The set belongs to the object: a copy, a
+pickle or a forked child carries it as it was, and from then on the two do not
+learn of each other's labels; a new object of the same client starts empty. A
+client encrypts a label through one object in one process. The party objects of
+``mcfe/uipfe_pairing_decentralized`` keep the ``(U, L)`` pairs they have
+encrypted under in the same way (they cannot be copied or pickled; a forked
+child carries the set as it was, and a second object of the same party key
+starts empty).
 
 A :class:`~pyfe4ai.schemes.threshold.kl.PartialDecryptionBudget` counts in
 the process that made it only: in a forked child its
@@ -208,6 +245,21 @@ would each count from the copied ``used``, together produce more partial
 decryptions than ``max_partial_decryptions``, and the KL flooding guarantee
 would no longer hold. Make a server's budget in the one process that
 answers for it (a subclass may share and persist the count, see the class).
+
+A :class:`~pyfe4ai.schemes.sife.cp_ab_pairing_keyissue.SIFECPABPairingKeyServer`
+(threshold key issuance) issues in the process that made it only: in a forked
+child :meth:`~pyfe4ai.schemes.sife.cp_ab_pairing_keyissue.SIFECPABPairingKeyServer.issue`
+raises :class:`~pyfe4ai.core.exceptions.FESchemeError`, and the server refuses
+``copy.copy``, ``copy.deepcopy`` and pickle (``TypeError``). A copy that issued would keep its own records of request
+digests, request ids and the approval history, apart from the parent's: the two
+could accept one digest for two contents, one ``(sid, id)`` twice, or twice
+what a stateful approval rule allows once. Make a key server in the one process
+that serves its requests. The same holds for a
+:class:`~pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue.SIFEKPABPairingAdaptiveKeyServer`.
+An
+:class:`~pyfe4ai.ac.identity_directory.IdentityKeyCentre` keeps working in a
+child (with a new lock); an identity whose ``add_identity`` was halfway in
+another thread of the parent at the fork is dropped from the child's copy.
 
 **Native threads in a forked child.** In a process forked from one that has
 run a native kernel with more than one thread, every native call runs with
@@ -245,8 +297,10 @@ one thread, whatever :func:`~pyfe4ai.backend.set_threads` or
   :func:`pyfe4ai.backend_info() <pyfe4ai.backend.backend_info>` reports it as ``"threads"``.
 * *Linux:* the rule applies there too, so fork-based workers on Linux also
   run native calls on one thread. The crash itself is specific to macOS
-  (Linux waits on a futex, not libdispatch); the library has not been run
-  natively on Linux with this test, so that is expected, not verified.
+  (Linux waits on a futex, not libdispatch). On Linux the fork tests of the
+  native kernels (``bcfe``'s included) pass, natively on aarch64 (Ubuntu
+  24.04 in a container) and on x86-64 in the CI (Ubuntu): a forked child is
+  limited to one thread and gives the parent's results.
 
 Nothing else changes in the child: it has a copy of every object of the
 parent, keys and caches included, and the public tables. The native code
@@ -261,8 +315,9 @@ Process-wide state
 
 Every module- or class-level value that changes after import, or that the
 library fills on first use (``tests/state/test_global_state.py`` checks this
-list). "Fork": what a forked child does with it. None of it holds secrets
-except the OS random buffer (random bytes not yet used).
+list). "Fork": what a forked child does with it. Only two entries hold
+secrets: the OS random buffer (random bytes not yet used) and
+``_MP12_OBJECTS`` (the trapdoors of the toy lattice schemes).
 
 .. list-table::
    :header-rows: 1
@@ -283,6 +338,11 @@ except the OS random buffer (random bytes not yet used).
      - the two implementations; each keeps its Python rings per ``(q,
        ring_n)`` (unbounded: one per parameter set)
      - kept
+   * - ``RISTRETTO255_KEM`` (:mod:`pyfe4ai.schemes.bcfe.gc_ristretto255`), ``MLKEM768_HYBRID_KEM``
+       (:mod:`pyfe4ai.schemes.bcfe.gc_mlkem`)
+     - the label KEMs of the bounded-key schemes: constant descriptions (scheme id, sizes, backend
+       operations); no state
+     - kept
    * - ``_NATIVE_NOTICE`` (:mod:`pyfe4ai.backend`)
      - whether the missing-extension notice is still due (one entry, popped
        by the first fallback to Python without the extension)
@@ -295,6 +355,18 @@ except the OS random buffer (random bytes not yet used).
        (:mod:`pyfe4ai.backend.native_impl`); ``_facct_params``
        (:mod:`pyfe4ai.primitives.sampling`)
      - sampler tables per Gaussian width (LRU, 64 / 64 / 256 / 64)
+     - kept
+   * - ``_MP12_OBJECTS`` (:mod:`pyfe4ai.backend.native_impl`)
+     - the extension's form of each MP12 trapdoor (``sife/ib_lwe``, ``sife/ib_unbounded_lwe``,
+       ``sife/kp_ab_lwe``): secret,
+       held weakly per trapdoor object, gone with it
+     - kept (a forked child's trapdoor objects are the parent's)
+   * - ``base_cdt``, ``_center_table``
+       (:mod:`pyfe4ai.primitives.sampling_center`); ``gadget_lattice``
+       (:mod:`pyfe4ai.primitives.lattice.trapdoor`)
+     - the arbitrary-centre sampler's base table and constants per width
+       (LRU, 1 / 256), the Klein tables of the gadget lattice per ``q`` (LRU,
+       8): public
      - kept
    * - ``_ec_group``, ``_bls_kernels`` (:mod:`pyfe4ai.backend.native_impl`)
      - a module and the extension's BLS12-381 functions, set on first use

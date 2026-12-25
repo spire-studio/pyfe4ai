@@ -111,7 +111,9 @@ def test_entire_process(kg_config):
         dict_tmife_n_y[nid] = [random.randint(1, 10)]
     logger.info("x: {}".format(list(dict_tmife_n_x.values())))
     logger.info("y: {}".format(list(dict_tmife_n_y.values())))
-    lst_x = list(dict_tmife_n_x.values())
+    # the inputs as encrypted: quantised to `precision` decimals (scale_to_int rounds); the
+    # unquantised product differs by up to 0.5e-3 * sum(y), which can exceed 1e-2
+    lst_x = [[float(np.rint(v * 10 ** precision)) / 10 ** precision for v in x] for x in dict_tmife_n_x.values()]
     lst_y = list(dict_tmife_n_y.values())
     expected_inner_prod = sum(lst_x[i][0] * lst_y[i][0] for i in range(len(lst_y)))
     logger.info("<x,y>: {}".format(expected_inner_prod))
@@ -160,7 +162,7 @@ def test_entire_process(kg_config):
     for nid in lst_nid:
         tmife_nid = dict_tmife_n[nid]
         inner_prod = tmife_nid.combine_decrypt(dict_tmife_s_ct)
-        assert abs(inner_prod - expected_inner_prod) < 1e-2
+        assert abs(inner_prod - expected_inner_prod) < 1e-6
         logger.info("{}-inner prod-{}".format(nid, inner_prod))
 
 
@@ -500,3 +502,30 @@ def test_dlog_bound_is_configurable():
     assert ThresholdMCFEDDH({"id": "c", "keys": {"pp": pp}}).combine_decrypt(shares) is None
     combiner = ThresholdMCFEDDH({"id": "c", "dlog_bound": 500, "keys": {"pp": pp}})
     assert combiner.combine_decrypt(shares) == -486
+
+
+def test_the_lagrange_helper_is_private():
+    """ThresholdMCFEDDH.L, a public static method no caller used, is private in 1.0."""
+    from pyfe4ai.schemes.mcfe.ddh_threshold import ThresholdMCFEDDH
+    from pyfe4ai.schemes.threshold.sharing import lagrange_coefficient_at_zero
+
+    assert not hasattr(ThresholdMCFEDDH, "L")
+    sid_v = {"sid_0": 1, "sid_1": 2, "sid_2": 3}
+    assert ThresholdMCFEDDH._lagrange_at_zero("sid_1", sid_v, ["sid_0", "sid_1"], 101) == \
+        lagrange_coefficient_at_zero(2, [1, 2], 101)
+
+
+@pytest.mark.parametrize("spelling", [True, 1.0])
+def test_a_refused_weights_request_deals_no_sharing(kg_config, spelling):
+    """{True: y} names the id 1 for the key generator (True == 1) but is refused by the weights digest; it must
+    be refused before a sharing is dealt and kept, or {"true": y} (which names no client) would later get that
+    sharing under a second digest."""
+    kg = ThresholdMCFEDDHKeyGenerator(dict(kg_config, lst_nid=[0, 1, 2]))
+    kg.setup()
+    kg.get_decryption_keys("sid_0", credentials={"fusion_weight": {1: [1]}})
+    dealt = len(kg.dict_dk)
+    with pytest.raises(FEValidationError):
+        kg.get_decryption_keys("sid_0", credentials={"fusion_weight": {spelling: [1]}})
+    assert len(kg.dict_dk) == dealt
+    with pytest.raises(FEValidationError):
+        kg.get_decryption_keys("sid_0", credentials={"fusion_weight": {str(spelling).lower(): [1]}})

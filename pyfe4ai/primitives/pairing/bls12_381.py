@@ -200,6 +200,60 @@ def multi_pair_prepared(rows: list, prepared) -> list:
     return _require().multi_pair_prepared([list(row) for row in rows], prepared)
 
 
+def g1_encodings(items) -> list:
+    """The compressed encodings (48 bytes) of serialised G1 elements, for :func:`pair_encoded` and
+    :func:`miller_encoded`: the text form is checked as ``PairingGroup.deserialize`` checks it (type tag ``1``,
+    canonical base64), the point is not decoded.
+
+    Raises:
+        ValueError: For an item that is not the text form of a G1 element, with the item's position as the second
+            argument.
+    """
+    out = []
+    for at, data in enumerate(items):
+        try:
+            kind, raw = _split(data)
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("invalid serialised BLS12-381 element", at) from exc
+        if kind != G1 or len(raw) != 48:
+            raise ValueError("not a serialised BLS12-381 G1 element", at)
+        out.append(raw)
+    return out
+
+
+def pair_encoded(rows: list, prepared, masks=None, mask_scalars=None, check: bool = True) -> list:
+    """``[multi_pair(row + [msm(masks[r], mask_scalars)], points)]`` for rows of G1 encodings (:func:`g1_encodings`)
+    and the points of *prepared*, decoded and paired in the extension, with the rows on
+    :func:`~pyfe4ai.backend.get_threads` threads; no decoded point reaches Python. ``check=False`` leaves out the
+    subgroup check of these points, which is sound only where they are used in this product alone, against checked
+    points of G2 (see ``bls_pair_encoded`` in ``rust/native/src/pairing.rs``); their encodings are then not unique
+    (anyone can add a point of order dividing the cofactor of G1 without changing the product), so nothing may hash,
+    deduplicate or identify by these bytes.
+
+    Raises:
+        ValueError: For the first row with an encoding that is no point, with ``(message, row, position)`` as its
+            arguments, and for rows of the wrong length.
+    """
+    return _require().pair_encoded(rows, prepared, masks, mask_scalars, bool(check))
+
+
+def miller_encoded(rows: list, prepared, start: int, check: bool = True):
+    """The Miller-loop values (opaque) of rows of G1 encodings over the prepared points ``start`` to
+    ``start + len(row)``: one sender's share of products of pairings whose other pairs come later. Multiply shares
+    with :func:`miller_mul` and finish with :func:`miller_final`. *check* and errors as for :func:`pair_encoded`."""
+    return _require().miller_encoded(rows, prepared, int(start), bool(check))
+
+
+def miller_mul(a, b):
+    """The row-by-row products of two sets of Miller-loop values of the same length."""
+    return _require().miller_mul(a, b)
+
+
+def miller_final(products) -> list:
+    """The elements of GT of Miller-loop values (one final exponentiation each)."""
+    return _require().miller_final(products)
+
+
 def msm(bases: list, scalars: list):
     """prod_i bases[i] ** scalars[i] for elements of one group (G1, G2 or GT)
     and int or ZR scalars, as one multi-scalar multiplication."""

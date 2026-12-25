@@ -4,7 +4,7 @@
 primes' roots), the schemes on the Python reference path, the native code
 (one 64-bit NTT per prime) against it bit for bit, the parameter cache and
 the refusals. The prime path (default) is checked to be unchanged. See
-docs/rns_modulus_review.rst.
+docs/rns_modulus.rst.
 """
 
 from __future__ import annotations
@@ -533,7 +533,7 @@ def test_rns_drbg_path_facct_tensor_is_the_reference(mode):
     """The production path (rnd=None, the call's DRBG): chunk j of an RNS
     tensor encryption reads stream j from offset 0 and samples r, e_0, e as the
     Python FACCT reference does, whatever the thread count; the offline /
-    online split gives the direct encryption (review of the integration)."""
+    online split gives the direct encryption."""
     rng = random.Random(7)
     n = 64
     q, fs = rlu.rns_ntt_modulus(gp.mpz(1) << 100, n, 7)

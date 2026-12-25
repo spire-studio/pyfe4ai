@@ -10,8 +10,10 @@ from pyfe4ai.schemes.mife.ring_lwe import MIFERingLWE, MIFERingLWEKeyGenerator
 from pyfe4ai.schemes.mife.fullysec_lwe import MIFEFullySecLWE, MIFEFullySecLWEKeyGenerator
 from pyfe4ai.schemes.mife.fh_ipe_pairing import MIFEFHIPEPairing, MIFEFHIPEPairingKeyGenerator
 from pyfe4ai.schemes.mife.fh_multi_ipe_pairing import MIFEFHMultiIPEPairing, MIFEFHMultiIPEPairingKeyGenerator
+from pyfe4ai.schemes.mife.ab_uipfe_pairing import MIFEABUIPFEPairing, MIFEABUIPFEPairingKeyGenerator
 from pyfe4ai.schemes.mife.ddh_threshold import ThresholdMIFEDDH, ThresholdMIFEDDHKeyGenerator
 from pyfe4ai.schemes.mife.lwe_threshold import ThresholdMIFELWE, ThresholdMIFELWEKeyGenerator
+from pyfe4ai.schemes.mife.cp_ab_pairing import MIFECPABPairing, MIFECPABPairingKeyGenerator
 
 __all__ = [
     "MIFEDDH",
@@ -32,8 +34,12 @@ __all__ = [
     "MIFEFHIPEPairingKeyGenerator",
     "MIFEFHMultiIPEPairing",
     "MIFEFHMultiIPEPairingKeyGenerator",
+    "MIFEABUIPFEPairing",
+    "MIFEABUIPFEPairingKeyGenerator",
     "ThresholdMIFEDDH",
     "ThresholdMIFEDDHKeyGenerator",
     "ThresholdMIFELWE",
     "ThresholdMIFELWEKeyGenerator",
+    "MIFECPABPairing",
+    "MIFECPABPairingKeyGenerator",
 ]

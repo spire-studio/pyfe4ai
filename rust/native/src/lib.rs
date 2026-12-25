@@ -21,6 +21,8 @@
 //! * shared by the others: `drbg` (the per-call DRBG and OS randomness),
 //!   `values` (Python values to and from words mod q) and `secret` (copies of
 //!   secret inputs and their wipes).
+//! * `bcfe`: the garbled circuits of the bounded-key FE schemes
+//!   (half-gates garbling and evaluation of the core's `garble` module).
 
 use pyfe4ai_core::osrand;
 use pyo3::prelude::*;
@@ -41,6 +43,9 @@ mod sampling;
 mod secret;
 mod threshold;
 mod values;
+mod bcfe;
+mod ed25519;
+mod lattice;
 
 #[pyfunction]
 fn build_info(py: Python<'_>) -> PyResult<Py<PyAny>> {
@@ -63,7 +68,7 @@ fn fork_thread_limit(threads: usize) -> usize {
 
 // The classes and functions of the domain modules in one list (this order is
 // the order of the module's namespace), then the ones `ec`, `pairing`, `rns`,
-// `replicated` and `threshold` add with their register functions. (Not a doc
+// `replicated`, `threshold`, `bcfe` and `ed25519` add with their register functions. (Not a doc
 // comment: #[pymodule] would make it the module's __doc__.)
 #[pymodule]
 fn _rust_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -71,6 +76,7 @@ fn _rust_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // for another to build one later; see pyfe4ai_core::thread_limit and bigauss::warm
     pyfe4ai_core::bigauss::warm();
     pairing::warm_statics(m.py())?;
+    sampling::warm_statics(m.py())?;
     m.add_class::<ring::RingCtx>()?;
     m.add_class::<mife::EncKeyObj>()?;
     m.add_class::<mcfe::PrecomputedObj>()?;
@@ -100,5 +106,8 @@ fn _rust_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     rns::register(m)?;
     replicated::register(m)?;
     threshold::register(m)?;
+    bcfe::register(m)?;
+    ed25519::register(m)?;
+    lattice::register(m)?;
     Ok(())
 }

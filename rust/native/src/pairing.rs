@@ -13,14 +13,20 @@
 //! `bls_multi_pair` take a number of threads, and give the same result on any
 //! number of them. `bls_prepare_g2` stores the lines of fixed G2 points, and
 //! `bls_multi_pair_prepared` takes one product of pairings per row of G1 points
-//! over those lines, with the same results as `bls_multi_pair`. Not
-//! constant-time in general.
+//! over those lines, with the same results as `bls_multi_pair`;
+//! `bls_pair_encoded` does the same from the compressed encodings of the G1
+//! points, and `bls_miller_encoded`, `bls_miller_mul` and `bls_miller_final`
+//! split such products into Miller-loop shares. G1 points are decoded by
+//! `decode_g1`, which accepts exactly what arkworks accepts and gives the same
+//! point, with a faster square root. Not constant-time in general.
 
 use crate::dlog::{self, TableCache};
 use crate::msm;
-use ark_bls12_381::{Bls12_381, Config, Fq12, Fq12Config, Fq2, Fr, G1Affine, G1Projective, G2Affine, G2Projective};
+use ark_bls12_381::g1::Config as G1Config;
+use ark_bls12_381::{Bls12_381, Config, Fq, Fq12, Fq12Config, Fq2, Fr, G1Affine, G1Projective, G2Affine, G2Projective};
 use ark_ec::bls12::{Bls12Config, G2Prepared};
 use ark_ec::pairing::{MillerLoopOutput, Pairing, PairingOutput};
+use ark_ec::short_weierstrass::SWCurveConfig;
 use ark_ec::{AffineRepr, CurveGroup, PrimeGroup};
 use ark_ff::{BigInteger, BitIteratorBE, CyclotomicMultSubgroup, Field, Fp12Config, One, PrimeField, Zero};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize, Compress, Validate};
@@ -176,6 +182,81 @@ fn gt_deserialize(data: &[u8]) -> Option<Gt> {
 /// Bytes of the compressed encodings of ZR, G1, G2 and GT.
 const ENCODED_LEN: [usize; 4] = [32, 48, 96, 576];
 
+/// (p + 1) / 4, the exponent of the square root in Fq (p = 3 mod 4), as little-endian limbs (379 bits). A constant,
+/// not a lazy static: no thread ever waits for another to build it (see `warm_statics`); a test checks it against p.
+const SQRT_EXPONENT: [u64; 6] = [
+    0xee7f_bfff_ffff_eaab, 0x07aa_ffff_ac54_ffff, 0xd9cc_34a8_3dac_3d89,
+    0xd91d_d2e1_3ce1_44af, 0x92c6_e9ed_90d2_eb35, 0x0680_447a_8e5f_f9a6,
+];
+
+/// base^e by a sliding window of 5 bits, e as little-endian limbs.
+fn pow_sliding(base: Fq, e: &[u64]) -> Fq {
+    const W: usize = 5;
+    let b2 = base.square();
+    let mut odd = Vec::with_capacity(1 << (W - 1));
+    odd.push(base);
+    for i in 1..(1 << (W - 1)) {
+        let next = odd[i - 1] * b2;
+        odd.push(next);
+    }
+    let bits: Vec<bool> = BitIteratorBE::without_leading_zeros(e).collect();
+    let mut acc = Fq::one();
+    let mut i = 0;
+    while i < bits.len() {
+        if !bits[i] {
+            acc.square_in_place();
+            i += 1;
+            continue;
+        }
+        let mut j = (i + W).min(bits.len());
+        while !bits[j - 1] {
+            j -= 1;
+        }
+        let mut digit = 0usize;
+        for &bit in &bits[i..j] {
+            digit = (digit << 1) | bit as usize;
+            acc.square_in_place();
+        }
+        acc *= odd[digit >> 1];
+        i = j;
+    }
+    acc
+}
+
+/// The square root of `a` that arkworks' `Fq::sqrt` gives (a^((p+1)/4) when its square is `a`), by a sliding window:
+/// 380 squarings and 82 multiplications (15 of them for the odd powers) instead of arkworks' 379 and 229.
+fn fq_sqrt(a: &Fq) -> Option<Fq> {
+    let r = pow_sliding(*a, &SQRT_EXPONENT);
+    (r.square() == *a).then_some(r)
+}
+
+/// The G1 point of a compressed encoding, read as arkworks' `G1Affine::deserialize_compressed` reads it (the same
+/// flags, a canonical x, the same choice of y; the tests compare the two), with `fq_sqrt`. The subgroup is checked
+/// with `check`; without it the point is a point of E(Fq), which may have a part of order dividing the cofactor of G1
+/// (`bls_pair_encoded` says where that is allowed).
+fn decode_g1(data: &[u8], check: bool) -> Option<G1Affine> {
+    let bytes: [u8; 48] = data.try_into().ok()?;
+    let (compressed, infinity, largest) = (bytes[0] & 0x80 != 0, bytes[0] & 0x40 != 0, bytes[0] & 0x20 != 0);
+    if !compressed || (largest && infinity) {
+        return None;
+    }
+    let mut x_bytes = bytes;
+    x_bytes[0] &= 0x1f;
+    if infinity {
+        return (x_bytes == [0u8; 48]).then(G1Affine::zero);
+    }
+    let mut limbs = [0u64; 6];
+    for (i, chunk) in x_bytes.chunks_exact(8).enumerate() {
+        limbs[5 - i] = u64::from_be_bytes(chunk.try_into().expect("8 bytes"));
+    }
+    let x = Fq::from_bigint(ark_ff::BigInt(limbs))?;
+    let y = fq_sqrt(&(x.square() * x + <G1Config as SWCurveConfig>::COEFF_B))?;
+    let neg_y = -y;
+    let (smaller, larger) = if y < neg_y { (y, neg_y) } else { (neg_y, y) };
+    let p = G1Affine::new_unchecked(x, if largest { larger } else { smaller });
+    (!check || p.is_in_correct_subgroup_assuming_on_curve()).then_some(p)
+}
+
 /// The element of type t of exactly its compressed encoding (no trailing bytes).
 fn deserialize_val(t: u8, data: &[u8]) -> PyResult<Val> {
     let bad = |_| PyValueError::new_err("invalid BLS12-381 encoding");
@@ -184,7 +265,7 @@ fn deserialize_val(t: u8, data: &[u8]) -> PyResult<Val> {
     }
     Ok(match t {
         ZR => Val::Zr(Fr::deserialize_compressed(data).map_err(bad)?),
-        G1 => Val::G1(ark_bls12_381::G1Affine::deserialize_compressed(data).map_err(bad)?.into()),
+        G1 => Val::G1(decode_g1(data, true).ok_or_else(|| PyValueError::new_err("invalid BLS12-381 encoding"))?.into()),
         G2 => Val::G2(ark_bls12_381::G2Affine::deserialize_compressed(data).map_err(bad)?.into()),
         GT => Val::Gt(gt_deserialize(data).ok_or_else(|| PyValueError::new_err("invalid BLS12-381 encoding"))?),
         _ => return Err(PyValueError::new_err("unknown group type")),
@@ -729,8 +810,15 @@ impl Lines {
 }
 
 /// prod_i e(ps[i], q_i) for the G2 points q_i of `lines`: one Miller loop over the pairs and one final exponentiation.
-/// The identity of G1 is left out, as in arkworks' `multi_miller_loop`: its coordinates (0, 0) are not a curve point.
 fn prepared_product(ps: &[G1Affine], lines: &[Lines]) -> Gt {
+    Bls12_381::final_exponentiation(MillerLoopOutput(miller_product(ps, lines)))
+        .expect("the Miller loop of curve points is nonzero")
+}
+
+/// The Miller loop of `prepared_product`, before the final exponentiation: the product of these values over several
+/// sets of pairs, then one final exponentiation, is the product of pairings over all of them. The identity of G1 is
+/// left out, as in arkworks' `multi_miller_loop`: its coordinates (0, 0) are not a curve point.
+fn miller_product(ps: &[G1Affine], lines: &[Lines]) -> Fq12 {
     let pairs: Vec<(&G1Affine, &Lines)> = ps.iter().zip(lines).filter(|(p, _)| !p.is_zero()).collect();
     let mut f = Fq12::one();
     let mut at = 0;
@@ -747,8 +835,8 @@ fn prepared_product(ps: &[G1Affine], lines: &[Lines]) -> Gt {
             multiply(&mut f);
         }
     }
-    f.cyclotomic_inverse_in_place(); // x is negative
-    Bls12_381::final_exponentiation(MillerLoopOutput(f)).expect("the Miller loop of curve points is nonzero")
+    f.cyclotomic_inverse_in_place(); // x is negative; the conjugation is multiplicative, so products of these hold
+    f
 }
 
 /// The lines of the Miller loops of some G2 points, in their order. A prepared point is as sensitive as the key
@@ -821,6 +909,163 @@ fn bls_multi_pair_prepared(py: Python<'_>, rows: Vec<Vec<Bound<'_, Elem>>>, prep
         map_threads(count, threads, |r| prepared_product(&ps[r * lines.len()..(r + 1) * lines.len()], lines))
     });
     Ok(out.into_iter().map(|t| elem(Val::Gt(t))).collect())
+}
+
+// ------------------------------------------------ products of pairings over encoded G1 points
+
+/// The points of one row of `bls_pair_encoded` / `bls_miller_encoded`, decoded (`decode_g1`), and the product of the
+/// powers of its masks appended; or the position of the first encoding that is no point (a mask counts after the
+/// row).
+fn encoded_row(row: &[Vec<u8>], mask: Option<(&[Vec<u8>], &[Fr])>, check: bool) -> Result<Vec<G1Affine>, usize> {
+    let mut ps = Vec::with_capacity(row.len() + 1);
+    for (at, data) in row.iter().enumerate() {
+        ps.push(decode_g1(data, check).ok_or(at)?);
+    }
+    if let Some((points, ks)) = mask {
+        let mut qs = Vec::with_capacity(points.len());
+        for (at, data) in points.iter().enumerate() {
+            qs.push(G1Projective::from(decode_g1(data, check).ok_or(row.len() + at)?));
+        }
+        ps.push(msm::curve_msm(&qs, ks).into_affine());
+    }
+    Ok(ps)
+}
+
+/// The ValueError for the encoding at `at` of row `r` that is no G1 point, with `(message, r, at)` as its arguments.
+fn encoding_error(what: &str, r: usize, at: usize) -> PyErr {
+    let message = format!("{what}: row {r}, position {at}: invalid BLS12-381 encoding of a G1 element");
+    PyValueError::new_err((message, r, at))
+}
+
+/// [prod_i e(p_i, q_i) for each row] as `bls_multi_pair_prepared`, from the compressed encodings of the G1 points
+/// (48 bytes each, not the text form): each row is decoded, completed with `prod_j masks[r][j] ** mask_scalars[j]` if
+/// `masks` is given, and paired on its thread, so that no decoded point reaches Python.
+///
+/// `check = False` leaves out the subgroup check of these points (the encoding, the canonical x and the curve are
+/// checked all the same). This is for points whose only use is this product, with checked points of G2: a point of
+/// E(Fq) is P + T with P in G1 and T of order dividing the cofactor h1 (gcd(h1, r) = 1, so rE(Fq) = E(Fq)[h1]); the
+/// reduced Tate pairing is defined on E(Fq) / rE(Fq), and the ate pairing on G2 x E(Fq) is a fixed power of it (Hess,
+/// Smart and Vercauteren use only that P is rational), so e(P + T, Q) = e(P, Q), also after a product of powers (GLV
+/// keeps E(Fq)[h1]). A sender of P + T gets the result of P = [h1 (h1^-1 mod r)](P + T), which anyone computes. The
+/// tests check e(P + T, Q) = e(P, Q) over these lines, also through the masks (Straus and Pippenger paths). The
+/// encodings are then not unique: anyone can turn the encoding of P into one of P + T (about 2^126 per point) with the
+/// same product, so nothing may hash, deduplicate or identify anything by these bytes; a scheme that uses
+/// `check = False` names this exception in docs/security.rst.
+///
+/// Raises ValueError with the arguments `(message, row, position)` for the first row (in order) with an encoding that
+/// is no point, and for rows that do not have one point per prepared point (counting the product of the masks).
+#[pyfunction]
+#[pyo3(signature = (rows, prepared, masks=None, mask_scalars=None, threads=1, check=true))]
+#[allow(clippy::too_many_arguments)]
+fn bls_pair_encoded(py: Python<'_>, rows: Vec<Vec<Vec<u8>>>, prepared: &Bound<'_, PreparedG2>,
+                    masks: Option<Vec<Vec<Vec<u8>>>>, mask_scalars: Option<&Bound<'_, PyAny>>, threads: usize,
+                    check: bool) -> PyResult<Vec<Elem>> {
+    let lines = prepared.get().lines.as_slice();
+    let ks = mask_scalars.map(frs_from_seq).transpose()?;
+    match (&masks, &ks) {
+        (None, None) => {}
+        (Some(masks), Some(ks)) => {
+            if masks.len() != rows.len() {
+                return Err(PyValueError::new_err("pair_encoded takes one row of masks per row"));
+            }
+            if masks.iter().any(|m| m.len() != ks.len()) {
+                return Err(PyValueError::new_err("pair_encoded takes one mask per mask scalar in every row"));
+            }
+        }
+        _ => return Err(PyValueError::new_err("pair_encoded takes masks and mask_scalars together")),
+    }
+    let extra = usize::from(masks.is_some());
+    for (r, row) in rows.iter().enumerate() {
+        if row.len() + extra != lines.len() {
+            return Err(PyValueError::new_err(format!(
+                "pair_encoded: row {r} has {} points, expected {}", row.len() + extra, lines.len()
+            )));
+        }
+    }
+    let out = py.detach(|| {
+        map_threads(rows.len(), threads, |r| {
+            let mask = masks.as_ref().zip(ks.as_ref()).map(|(m, k)| (m[r].as_slice(), k.as_slice()));
+            encoded_row(&rows[r], mask, check).map(|ps| prepared_product(&ps, lines))
+        })
+    });
+    let mut values = Vec::with_capacity(out.len());
+    for (r, value) in out.into_iter().enumerate() {
+        values.push(elem(Val::Gt(value.map_err(|at| encoding_error("pair_encoded", r, at))?)));
+    }
+    Ok(values)
+}
+
+/// Miller-loop values, one per row of a `bls_miller_encoded` call: products of pairings before their final
+/// exponentiation. Values of the same rows over other prepared points multiply (`bls_miller_mul`) into the value of
+/// all those pairs, and `bls_miller_final` makes them elements of GT. Opaque, with no text form: they come from the
+/// lines of a key.
+#[pyclass(frozen, module = "pyfe4ai._rust_native", name = "MillerProducts")]
+pub struct MillerProducts {
+    values: Vec<Fq12>,
+}
+
+#[pymethods]
+impl MillerProducts {
+    fn __len__(&self) -> usize {
+        self.values.len()
+    }
+
+    /// Refused: copy, deepcopy and pickle under every protocol (0 and 1 included) raise TypeError.
+    fn __reduce__(&self) -> PyResult<()> {
+        Err(PyTypeError::new_err("cannot pickle or copy MillerProducts: Miller-loop shares stay in their process"))
+    }
+}
+
+/// The Miller-loop values of the rows of encoded G1 points (as for `bls_pair_encoded`, without masks) over the
+/// prepared points `start` to `start + len(row)`: the share of one sender in products of pairings whose other pairs
+/// come later. `check` as for `bls_pair_encoded`.
+#[pyfunction]
+#[pyo3(signature = (rows, prepared, start, threads=1, check=true))]
+fn bls_miller_encoded(py: Python<'_>, rows: Vec<Vec<Vec<u8>>>, prepared: &Bound<'_, PreparedG2>, start: usize,
+                      threads: usize, check: bool) -> PyResult<MillerProducts> {
+    let lines = prepared.get().lines.as_slice();
+    for (r, row) in rows.iter().enumerate() {
+        if start.checked_add(row.len()).map_or(true, |end| end > lines.len()) {
+            return Err(PyValueError::new_err(format!(
+                "miller_encoded: row {r} has {} points from position {start}, there are {} prepared points",
+                row.len(), lines.len()
+            )));
+        }
+    }
+    let out = py.detach(|| {
+        map_threads(rows.len(), threads, |r| {
+            encoded_row(&rows[r], None, check).map(|ps| miller_product(&ps, &lines[start..start + ps.len()]))
+        })
+    });
+    let mut values = Vec::with_capacity(out.len());
+    for (r, value) in out.into_iter().enumerate() {
+        values.push(value.map_err(|at| encoding_error("miller_encoded", r, at))?);
+    }
+    Ok(MillerProducts { values })
+}
+
+/// The products, row by row, of two sets of Miller-loop values of the same number of rows.
+#[pyfunction]
+fn bls_miller_mul(a: &Bound<'_, MillerProducts>, b: &Bound<'_, MillerProducts>) -> PyResult<MillerProducts> {
+    let (a, b) = (&a.get().values, &b.get().values);
+    if a.len() != b.len() {
+        return Err(PyValueError::new_err(format!("miller_mul: {} rows and {} rows", a.len(), b.len())));
+    }
+    Ok(MillerProducts { values: a.iter().zip(b).map(|(x, y)| *x * y).collect() })
+}
+
+/// The elements of GT of Miller-loop values: one final exponentiation each.
+#[pyfunction]
+#[pyo3(signature = (products, threads=1))]
+fn bls_miller_final(py: Python<'_>, products: &Bound<'_, MillerProducts>, threads: usize) -> Vec<Elem> {
+    let values = &products.get().values;
+    let out = py.detach(|| {
+        map_threads(values.len(), threads, |r| {
+            Bls12_381::final_exponentiation(MillerLoopOutput(values[r]))
+                .expect("a product of Miller loops of curve points is nonzero")
+        })
+    });
+    out.into_iter().map(|t| elem(Val::Gt(t))).collect()
 }
 
 // ----------------------------------------------------------- dlog in GT
@@ -956,6 +1201,7 @@ fn bls_hash(t: u8, msg: &[u8], dst: &[u8]) -> PyResult<Elem> {
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Elem>()?;
     m.add_class::<PreparedG2>()?;
+    m.add_class::<MillerProducts>()?;
     for f in [
         wrap_pyfunction!(bls_random, m)?, wrap_pyfunction!(bls_init, m)?, wrap_pyfunction!(bls_generator, m)?,
         wrap_pyfunction!(bls_order, m)?, wrap_pyfunction!(bls_deserialize, m)?, wrap_pyfunction!(bls_pair, m)?,
@@ -963,9 +1209,210 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(bls_deserialize_many, m)?, wrap_pyfunction!(bls_serialize_many, m)?,
         wrap_pyfunction!(bls_msm, m)?, wrap_pyfunction!(bls_msm_many, m)?, wrap_pyfunction!(bls_pow_many, m)?,
         wrap_pyfunction!(bls_gt_dlog_cache, m)?, wrap_pyfunction!(bls_prepare_g2, m)?,
-        wrap_pyfunction!(bls_multi_pair_prepared, m)?,
+        wrap_pyfunction!(bls_multi_pair_prepared, m)?, wrap_pyfunction!(bls_pair_encoded, m)?,
+        wrap_pyfunction!(bls_miller_encoded, m)?, wrap_pyfunction!(bls_miller_mul, m)?,
+        wrap_pyfunction!(bls_miller_final, m)?,
     ] {
         m.add_function(f)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ark_ff::UniformRand;
+    use ark_std::rand::RngCore;
+
+    fn encode(p: &G1Affine) -> Vec<u8> {
+        let mut out = Vec::new();
+        p.serialize_compressed(&mut out).expect("serialization into a vector");
+        out
+    }
+
+    /// A point of E(Fq) of order dividing the cofactor of G1, not the identity: [r] R for a curve point R off G1;
+    /// with `three`, of order 3.
+    fn cofactor_point(rng: &mut impl RngCore, three: bool) -> G1Projective {
+        let h1: u128 = 0x396c8c005555e1568c00aaab0000aaab;
+        loop {
+            if let Some(r) = G1Affine::get_point_from_x_unchecked(Fq::rand(rng), false) {
+                let mut t = r.mul_bigint(<Fr as PrimeField>::MODULUS);
+                if three {
+                    t = t.into_affine().mul_bigint([(h1 / 3) as u64, ((h1 / 3) >> 64) as u64]);
+                }
+                if !t.is_zero() {
+                    return t;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sqrt_is_arkworks_sqrt() {
+        let mut rng = ark_std::test_rng();
+        for _ in 0..2000 {
+            let a = Fq::rand(&mut rng);
+            assert_eq!(fq_sqrt(&a), a.sqrt());
+            assert_eq!(fq_sqrt(&a.square()), a.square().sqrt());
+        }
+        assert_eq!(fq_sqrt(&Fq::zero()), Some(Fq::zero()));
+    }
+
+    #[test]
+    fn decode_g1_is_arkworks_decoding() {
+        let mut rng = ark_std::test_rng();
+        let arkworks =
+            |data: &[u8], validate: Validate| G1Affine::deserialize_with_mode(data, Compress::Yes, validate).ok();
+        let mut inputs: Vec<Vec<u8>> = Vec::new();
+        for _ in 0..500 {
+            let p = G1Projective::rand(&mut rng).into_affine();
+            inputs.push(encode(&p));
+            inputs.push(encode(&-p));
+            inputs.push(encode(&(G1Projective::from(p) + cofactor_point(&mut rng, false)).into_affine()));
+        }
+        inputs.push(encode(&G1Affine::zero()));
+        let mut edited = Vec::new();
+        for data in &inputs {
+            for flags in 0u8..8 {
+                let mut d = data.clone();
+                d[0] = (d[0] & 0x1f) | (flags << 5);
+                edited.push(d);
+            }
+            let mut d = data.clone();
+            d[47] ^= 1;
+            edited.push(d);
+        }
+        inputs.extend(edited);
+        for _ in 0..5000 {
+            let mut d = vec![0u8; 48];
+            rng.fill_bytes(&mut d);
+            inputs.push(d);
+        }
+        let mut p_bytes = [0u8; 48];
+        for (i, limb) in <Fq as PrimeField>::MODULUS.0.iter().rev().enumerate() {
+            p_bytes[8 * i..8 * i + 8].copy_from_slice(&limb.to_be_bytes());
+        }
+        for extra in [0x80u8, 0xa0] {
+            let mut d = p_bytes.to_vec();
+            d[0] |= extra;
+            inputs.push(d);
+        }
+        // x = p - 1, p + 1 and the largest 381-bit value, with and without the flag of the larger y
+        let mut near_p = Vec::new();
+        for delta in [-1i64, 1] {
+            let mut x = <Fq as PrimeField>::MODULUS;
+            if delta < 0 {
+                x.sub_with_borrow(&ark_ff::BigInt::from(1u64));
+            } else {
+                x.add_with_carry(&ark_ff::BigInt::from(1u64));
+            }
+            let mut d = [0u8; 48];
+            for (i, limb) in x.0.iter().rev().enumerate() {
+                d[8 * i..8 * i + 8].copy_from_slice(&limb.to_be_bytes());
+            }
+            near_p.push(d);
+        }
+        near_p.push([0xff; 48]);
+        for d in near_p {
+            for extra in [0x80u8, 0xa0] {
+                let mut d = d.to_vec();
+                d[0] = (d[0] & 0x1f) | extra;
+                inputs.push(d);
+            }
+        }
+        // the point at infinity: its encoding, and with x not zero (first byte, last byte), the flag of the larger y,
+        // or no flag of compression
+        for (first, last) in [(0xc0u8, 0u8), (0xc0, 1), (0xc1, 0), (0xdf, 0), (0xe0, 0), (0x40, 0), (0x00, 0)] {
+            let mut d = vec![0u8; 48];
+            d[0] = first;
+            d[47] = last;
+            inputs.push(d);
+        }
+        inputs.push(vec![0u8; 47]);
+        inputs.push(vec![0u8; 49]);
+        inputs.push(Vec::new());
+        // valid encodings one byte short and one byte long: deserialize_val took only exactly 48 bytes before
+        for p in (0..20).map(|_| G1Projective::rand(&mut rng).into_affine()) {
+            let d = encode(&p);
+            inputs.push(d[..47].to_vec());
+            inputs.push([d.as_slice(), &[0u8]].concat());
+            inputs.push([d.as_slice(), &[0x80u8]].concat());
+        }
+        let mut infinity = encode(&G1Affine::zero());
+        infinity.push(0);
+        inputs.push(infinity);
+        // the G1 decoding of deserialize_val in 1.0: exactly 48 bytes, then arkworks
+        let before = |data: &[u8], validate: Validate| {
+            if data.len() == ENCODED_LEN[G1 as usize] { arkworks(data, validate) } else { None }
+        };
+        let (mut accepted, mut off_subgroup) = (0, 0);
+        for data in &inputs {
+            let ours = decode_g1(data, true);
+            assert_eq!(ours, before(data, Validate::Yes), "checked: {data:?}");
+            let unchecked = decode_g1(data, false);
+            assert_eq!(unchecked, before(data, Validate::No), "unchecked: {data:?}");
+            if data.len() == 48 {
+                assert_eq!(ours, arkworks(data, Validate::Yes), "checked, 48 bytes: {data:?}");
+            }
+            accepted += usize::from(ours.is_some());
+            off_subgroup += usize::from(ours.is_none() && unchecked.is_some());
+        }
+        assert!(accepted > 1000, "the inputs hold valid encodings");
+        assert!(off_subgroup > 400, "the inputs hold curve points outside G1");
+    }
+
+    #[test]
+    fn sqrt_exponent_is_p_plus_one_over_four() {
+        let mut e = ark_ff::BigInt(SQRT_EXPONENT);
+        assert!(!e.mul2() && !e.mul2(), "no carry: 4 e < 2^384");
+        let mut p_plus_one = <Fq as PrimeField>::MODULUS;
+        assert!(!p_plus_one.add_with_carry(&ark_ff::BigInt::from(1u64)));
+        assert_eq!(e, p_plus_one);
+        assert_eq!(BitIteratorBE::without_leading_zeros(SQRT_EXPONENT).count(), 379);
+    }
+
+    #[test]
+    fn pairing_ignores_the_cofactor_part_of_g1() {
+        let mut rng = ark_std::test_rng();
+        for round in 0..12 {
+            let ps: Vec<G1Affine> = (0..4).map(|_| G1Projective::rand(&mut rng).into_affine()).collect();
+            let qs: Vec<G2Affine> = (0..5).map(|_| G2Projective::rand(&mut rng).into_affine()).collect();
+            let lines: Vec<Lines> = qs.iter().map(|q| Lines::of(*q, round % 2 == 0)).collect();
+            let masks: Vec<G1Affine> = (0..3).map(|_| G1Projective::rand(&mut rng).into_affine()).collect();
+            let ks: Vec<Fr> = (0..3).map(|_| Fr::rand(&mut rng)).collect();
+            let three = round % 3 == 0;
+            let mut shifted =
+                |p: &G1Affine| encode(&(G1Projective::from(*p) + cofactor_point(&mut rng, three)).into_affine());
+            let bad_row: Vec<Vec<u8>> = ps.iter().map(&mut shifted).collect();
+            let bad_masks: Vec<Vec<u8>> = masks.iter().map(&mut shifted).collect();
+            let row: Vec<Vec<u8>> = ps.iter().map(encode).collect();
+            let mask_row: Vec<Vec<u8>> = masks.iter().map(encode).collect();
+            let good = encoded_row(&row, Some((&mask_row, &ks)), true).expect("valid points");
+            let expected = prepared_product(&good, &lines);
+            let mut all: Vec<G1Affine> = ps.clone();
+            let mask_points: Vec<G1Projective> = masks.iter().map(|m| G1Projective::from(*m)).collect();
+            all.push(msm::curve_msm(&mask_points, &ks).into_affine());
+            assert_eq!(expected, Bls12_381::multi_pairing(all, qs.clone()), "the product of pairings");
+            assert_eq!(encoded_row(&bad_row, Some((&mask_row, &ks)), true).err(), Some(0), "checked: refused");
+            assert_eq!(encoded_row(&row, Some((&bad_masks, &ks)), true).err(), Some(4), "checked: mask refused");
+            let bad = encoded_row(&bad_row, Some((&bad_masks, &ks)), false).expect("on the curve");
+            assert!(!bad[0].is_in_correct_subgroup_assuming_on_curve());
+            assert_eq!(prepared_product(&bad, &lines), expected, "unchecked: the same product");
+        }
+    }
+
+    #[test]
+    fn miller_values_multiply_into_the_product() {
+        let mut rng = ark_std::test_rng();
+        let ps: Vec<G1Affine> = (0..9).map(|_| G1Projective::rand(&mut rng).into_affine()).collect();
+        let qs: Vec<G2Affine> = (0..9).map(|_| G2Projective::rand(&mut rng).into_affine()).collect();
+        let lines: Vec<Lines> = qs.iter().map(|q| Lines::of(*q, true)).collect();
+        let whole = prepared_product(&ps, &lines);
+        let mut f = Fq12::one();
+        for (start, end) in [(0, 4), (4, 5), (5, 9)] {
+            f *= miller_product(&ps[start..end], &lines[start..end]);
+        }
+        let split = Bls12_381::final_exponentiation(MillerLoopOutput(f)).expect("nonzero");
+        assert_eq!(split, whole);
+    }
 }

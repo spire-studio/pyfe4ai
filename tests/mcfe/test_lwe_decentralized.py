@@ -49,8 +49,10 @@ def test_key_generator(kg_config):
     assert pp["lwe_n"] == kg_config["lwe_n"]
     assert pp["lst_nid"] == kg_config["lst_nid"]
 
+    assert pp["mask_bits"] == kg.stat_param + 2  # stat_param + bits(n), n = 3
+
     sk = kg.get_private_keys("nid_0")
-    assert set(sk) == {"z", "s2", "label_hash"}
+    assert set(sk) == {"z", "s2", "label_hash", "mask_key"}
     assert len(sk["s2"]) == kg.dim
     assert all(sum(col) == 0 for col in zip(*kg.msk["s2"].values()))
 
@@ -168,3 +170,58 @@ def test_combined_key_equals_the_central_key(kg_config):
     dk = DecentralizedMCFELWE({"id": "agg", "keys": {"pp": pp}}).combine_function_decryption_key_share(shares)
     central = MCFELWEKeyGenerator._aggregate_key(kg, dct_y)
     assert [int(v) for v in dk["sk_y"]] == [int(v) for v in central]
+
+
+def test_status_is_experimental():
+    """The carry mask is this project's own argument, as in mcfe/ddh_decentralized: not in the stable tier."""
+    from pyfe4ai.core import registry, stability
+
+    entry = registry.get_scheme("mcfe/lwe_decentralized")
+    assert (entry.status.status, entry.status.fidelity) == (registry.EXPERIMENTAL, registry.AD_HOC)
+    assert stability.tier("mcfe/lwe_decentralized") == stability.EXPERIMENTAL_TIER
+
+
+def test_keys_and_parameters_without_the_carry_mask_are_refused(kg_config):
+    """Keys and public parameters written before the carry mask: an unmasked share would reveal the carry of the
+    s part, so the client refuses instead of deriving one."""
+    from pyfe4ai.core.exceptions import FEKeyError, FESchemeError
+
+    kg = DecentralizedMCFELWEKeyGenerator(kg_config)
+    kg.setup()
+    pp = kg.get_public_parameters()
+    weights = {"nid_0": [1], "nid_1": [2], "nid_2": [3]}
+    sk = kg.get_private_keys("nid_0")
+    del sk["mask_key"]
+    client = DecentralizedMCFELWE({"id": "nid_0", "keys": {"pp": pp, "sk": sk}})
+    with pytest.raises(FEKeyError, match="carry mask"):
+        client.derive_function_decryption_key_share(weights)
+    old_pp = {k: v for k, v in pp.items() if k != "mask_bits"}
+    client = DecentralizedMCFELWE({"id": "nid_0", "keys": {"pp": old_pp, "sk": kg.get_private_keys("nid_0")}})
+    with pytest.raises(FESchemeError, match="carry mask"):
+        client.derive_function_decryption_key_share(weights)
+
+
+@pytest.mark.parametrize("mask_bits", [0, -1, 65, "66", 1000])
+def test_mask_bits_other_than_stat_param_plus_bits_n_are_refused(kg_config, mask_bits):
+    """A smaller mask_bits would let the carry through (0 gives the bare carry), so the client checks it."""
+    from pyfe4ai.core.exceptions import FESchemeError
+
+    kg = DecentralizedMCFELWEKeyGenerator(kg_config)
+    kg.setup()
+    pp = dict(kg.get_public_parameters(), mask_bits=mask_bits)
+    client = DecentralizedMCFELWE({"id": "nid_0", "keys": {"pp": pp, "sk": kg.get_private_keys("nid_0")}})
+    with pytest.raises(FESchemeError, match="mask_bits"):
+        client.derive_function_decryption_key_share({"nid_0": [1], "nid_1": [2], "nid_2": [3]})
+
+
+@pytest.mark.parametrize("mask_key", ["", None, 5, "zz" * 32, "AB" * 32, "ab" * 31])
+def test_malformed_mask_keys_are_refused(kg_config, mask_key):
+    """An empty key would make every mask a public function of the label."""
+    from pyfe4ai.core.exceptions import FEKeyError
+
+    kg = DecentralizedMCFELWEKeyGenerator(kg_config)
+    kg.setup()
+    sk = dict(kg.get_private_keys("nid_0"), mask_key=mask_key)
+    client = DecentralizedMCFELWE({"id": "nid_0", "keys": {"pp": kg.get_public_parameters(), "sk": sk}})
+    with pytest.raises(FEKeyError, match="carry-mask key"):
+        client.derive_function_decryption_key_share({"nid_0": [1], "nid_1": [2], "nid_2": [3]})

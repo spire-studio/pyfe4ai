@@ -1,7 +1,10 @@
-"""Threshold MCFE in the ML adapter (``mcfe/ring_lwe_threshold``): the
-decryption servers the wrapper runs, their partial decryptions
-(:func:`partial_decrypt_gradients`, :class:`ThresholdPartial`) and the
-combination (:func:`combine_partial_decryptions`)."""
+"""Threshold MCFE in the ML adapter: the decryption servers the wrapper runs
+in-process for the threshold MCFE with the capability ``ml_servers``, their
+partial decryptions and the combination. For ``mcfe/ring_lwe_threshold`` these
+two steps are also public, with a wire form of the partial decryptions
+(:func:`partial_decrypt_gradients`, :class:`ThresholdPartial`,
+:func:`combine_partial_decryptions`); for the others they run inside
+:func:`~pyfe4ai.ml.aggregate_gradients` only."""
 
 from __future__ import annotations
 
@@ -23,7 +26,23 @@ from pyfe4ai.ml.wrapper import (
     _check_gradient_owners,
     _client_keyed,
     _require_served_threshold,
+    _server_ids,
 )
+
+#: How the wrapper calls the servers and the combiner of each threshold MCFE
+#: whose servers it runs (capability ``ml_servers``): ``True`` where
+#: ``compute_lst_ndarray_ct`` and ``decrypt_lst_ndarray_ct`` take the label as
+#: an argument and the servers take the weights ``{nid: [w]}`` themselves as
+#: their credentials; ``False`` where the servers take the credentials
+#: ``{"fusion_weight", "label"}`` and the combiner reads the label from the
+#: partial decryptions.
+_LABEL_ARGUMENT = {
+    ("mcfe", "ddh_threshold"): True,
+    ("mcfe", "fh_multi_ipe_pairing_threshold"): True,
+    ("mcfe", "lwe_threshold"): False,
+    ("mcfe", "ring_lwe_threshold"): False,
+}
+
 
 def _enrolled_servers(wrapper, servers) -> list:
     """The servers whose partial decryptions a threshold aggregation combines:
@@ -40,7 +59,7 @@ def _enrolled_servers(wrapper, servers) -> list:
             "flooding_accounting={!r}: every server needs a partial_budget of its own; run the servers "
             "with the scheme classes".format(wrapper.pp.get("flooding_accounting"))
         )
-    lst_sid, t = list(wrapper.pp["lst_sid"]), int(wrapper.pp["t"])
+    lst_sid, t = _server_ids(wrapper), int(wrapper.pp["t"])
     if servers is None:
         return lst_sid[:t]
     servers = [as_id(sid) for sid in servers]  # numpy integers read as ints
@@ -50,13 +69,26 @@ def _enrolled_servers(wrapper, servers) -> list:
     return servers
 
 
+def _split_key_shares(wrapper) -> bool:
+    """Whether the servers of the wrapper's threshold MCFE keep a weight key
+    share that the key shares of a round complete (``mcfe/ring_lwe_threshold``,
+    whose servers have ``add_weight_key_share``)."""
+    return hasattr(wrapper._crypto_cls, "add_weight_key_share")
+
+
 def _server_key_shares(wrapper, credentials: dict, servers: list) -> dict:
-    """``{sid: key share}`` of the enrolled servers for the round (by default
-    label key shares, with the chunk keys only), each server given its weight
-    key share first where it lacks it: once per weights and share set."""
+    """``{sid: key share}`` of the enrolled servers for the round. For split
+    key shares (``mcfe/ring_lwe_threshold``) by default label key shares, with
+    the chunk keys only, each server given its weight key share first where it
+    lacks it: once per weights and share set; for the other threshold MCFE the
+    server's share of the functional key of the weights."""
     out = {}
+    split = _split_key_shares(wrapper)
     for sid in servers:
-        dk = wrapper.kg.get_decryption_keys(sid, credentials=dict(credentials, label_term=False))
+        if split:
+            dk = wrapper.kg.get_decryption_keys(sid, credentials=dict(credentials, label_term=False))
+        else:
+            dk = wrapper.kg.get_decryption_keys(sid, credentials=credentials)
         _serving(wrapper, sid, dk, credentials["fusion_weight"])
         out[sid] = dk
     return out
@@ -65,11 +97,50 @@ def _server_key_shares(wrapper, credentials: dict, servers: list) -> dict:
 def _serving(wrapper, sid: str, dk: dict, fusion_weight: dict):
     """Server *sid* of the wrapper, given the weight key share that the label
     key share *dk* completes where it lacks it (first use, a copied wrapper's
-    new server objects, or a weight part its store dropped)."""
+    new server objects, or a weight part its store dropped; split key shares
+    only)."""
     server = wrapper._get_server(sid)
-    if not server.has_weight_key_share(dk):
+    if _split_key_shares(wrapper) and not server.has_weight_key_share(dk):
         server.add_weight_key_share(wrapper.kg.get_weight_key_share(sid, credentials={"fusion_weight": fusion_weight}))
     return server
+
+
+def _partial_layers(encrypted: dict, wrapper, prepared: PreparedAggregation, server) -> list:
+    """Server *server*'s partial decryptions of the gradients *encrypted*
+    (keyed by client ids, each filed under its own ``nid``) for a prepared
+    threshold aggregation, as the scheme's ``compute_lst_ndarray_ct`` returns
+    them; the wrapper runs the server, with its key share of *prepared*.
+
+    Raises:
+        ValueError: If *server* is not enrolled in *prepared* or the clients
+            are not those of its weights.
+    """
+    server = as_id(server)  # a numpy integer is the int it equals
+    if not prepared.servers or not is_id(server) or server not in prepared.servers:
+        raise ValueError("server {!r} is not enrolled in the prepared aggregation ({})".format(server, prepared.servers))
+    if set(encrypted) != set(prepared.fusion_weight):
+        raise ValueError("the prepared key is for the clients {}".format(id_list(prepared.fusion_weight)))
+    dct = {nid: enc.ciphertexts for nid, enc in encrypted.items()}
+    dk = prepared.dk[server]
+    obj = _serving(wrapper, server, dk, prepared.fusion_weight)
+    if _LABEL_ARGUMENT[(wrapper.scheme_type, wrapper.variant)]:
+        return obj.compute_lst_ndarray_ct(dct, prepared.fusion_weight, dk, prepared.servers, prepared.label)
+    return obj.compute_lst_ndarray_ct(dct, {"fusion_weight": prepared.fusion_weight, "label": prepared.label}, dk,
+                                      prepared.servers)
+
+
+def _combined(layers: dict, wrapper, prepared: PreparedAggregation) -> np.ndarray:
+    """The weighted sum that the combiner ``prepared.sid`` gets from the
+    enrolled servers' partial decryptions *layers* (``{sid:
+    compute_lst_ndarray_ct(...)}``), as :func:`aggregate_gradients` returns
+    it."""
+    combiner = wrapper._get_decryptor(prepared.sid)
+    if _LABEL_ARGUMENT[(wrapper.scheme_type, wrapper.variant)]:
+        result = combiner.decrypt_lst_ndarray_ct(layers, prepared.label)
+    else:
+        result = combiner.decrypt_lst_ndarray_ct(layers)
+    # floats, as the other schemes give them (mcfe/ddh_threshold combines into arrays of objects)
+    return _aggregated([np.asarray(ary, dtype=np.float64) for ary in result], prepared.weight_scale)
 
 
 #: Fields of one partial decryption (one chunk) of a :class:`ThresholdPartial`.
@@ -209,21 +280,15 @@ def partial_decrypt_gradients(
             are not those of its weights, *encrypted* is keyed by a value
             that is no client id (numpy integers are read as ints), or a
             gradient is filed under another client than its ``nid``.
+        NotImplementedError: For another scheme (the other threshold MCFE
+            with the capability ``ml_servers`` decrypt through
+            :func:`~pyfe4ai.ml.aggregate_gradients` only).
     """
     _require_served_threshold(wrapper, "partial_decrypt_gradients")
     encrypted = _client_keyed(encrypted, "encrypted gradients")
     _check_gradient_owners(encrypted)
     server = as_id(server)  # a numpy integer is the int it equals
-    if not prepared.servers or not is_id(server) or server not in prepared.servers:
-        raise ValueError("server {!r} is not enrolled in the prepared aggregation ({})".format(server, prepared.servers))
-    if set(encrypted) != set(prepared.fusion_weight):
-        raise ValueError("the prepared key is for the clients {}".format(id_list(prepared.fusion_weight)))
-    layers = _serving(wrapper, server, prepared.dk[server], prepared.fusion_weight).compute_lst_ndarray_ct(
-        {nid: enc.ciphertexts for nid, enc in encrypted.items()},
-        {"fusion_weight": prepared.fusion_weight, "label": prepared.label},
-        prepared.dk[server],
-        prepared.servers,
-    )
+    layers = _partial_layers(encrypted, wrapper, prepared, server)
     return ThresholdPartial(sid=server, label=prepared.label, layers=layers)
 
 
@@ -248,12 +313,11 @@ def combine_partial_decryptions(
             shared the label again between the servers' fetches): prepare the
             round again and have all servers decrypt with the new key shares
             (:func:`aggregate_gradients` does this once by itself).
+        NotImplementedError: For another scheme than ``mcfe/ring_lwe_threshold``.
     """
     _require_served_threshold(wrapper, "combine_partial_decryptions")
     if set(partials) != set(prepared.servers or []) or any(
             p.sid != sid or p.label != prepared.label for sid, p in partials.items()):
         raise ValueError("need the partial decryptions of the servers {} for label {!r}".format(
             prepared.servers, prepared.label))
-    combiner = wrapper._get_decryptor(prepared.sid)
-    return _aggregated(combiner.decrypt_lst_ndarray_ct({sid: p.layers for sid, p in partials.items()}),
-                       prepared.weight_scale)
+    return _combined({sid: p.layers for sid, p in partials.items()}, wrapper, prepared)

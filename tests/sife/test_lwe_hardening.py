@@ -1,4 +1,4 @@
-"""Regressions from the ABDP15 review of SIFE-LWE."""
+"""Regressions found while checking SIFE-LWE against ABDP15."""
 
 import numpy as np
 import pytest

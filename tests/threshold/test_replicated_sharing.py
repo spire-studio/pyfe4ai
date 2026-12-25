@@ -389,7 +389,7 @@ def test_the_sharings_have_their_own_parameter_records():
     assert new["A_seed"] != old["A_seed"] and new_kg.q == old_kg.q
 
 
-# ---------------------------------------------------- October 2026 review
+# ---------------------------------------------------- regression tests
 
 @pytest.mark.parametrize("kind", sorted(_CONFIGS))
 @pytest.mark.parametrize("t", [True, False, 2.0, None])

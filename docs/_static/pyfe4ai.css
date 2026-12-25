@@ -1,0 +1,149 @@
+/* PyFE4AI documentation: additions to the furo theme.
+   Colours come from html_theme_options in conf.py. The amber of the logo's
+   output point f(x) marks one thing in the navigation, the page you are on. */
+
+body {
+  --font-stack: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-stack--monospace: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --color-sidebar-caption-text: var(--color-foreground-primary);
+  --color-sidebar-link-text: var(--color-foreground-secondary);
+  --color-sidebar-link-text--top-level: var(--color-foreground-secondary);
+  --color-sidebar-brand-text: var(--color-foreground-muted);
+  --color-sidebar-item-background--hover: var(--color-background-hover);
+  --color-table-header-background: transparent;
+  --color-table-border: var(--color-background-border);
+  --sidebar-caption-font-size: 0.8125rem;
+  --sidebar-caption-space-above: 1.35rem;
+  --sidebar-item-font-size: 0.875rem;
+  --sidebar-item-spacing-vertical: 0.36rem;
+  --sidebar-tree-space-above: 0;
+  --toc-font-size: 0.8125rem;
+  --toc-title-font-size: 0.8125rem;
+}
+
+/* ---- headings ---- */
+article h1, article h2, article h3 { letter-spacing: -0.017em; text-wrap: balance; }
+/* furo pulls headings to the left by their padding: set the block margins only */
+article h1 { font-size: 2.25rem; line-height: 1.15; margin-block: 1.25rem; letter-spacing: -0.024em; }
+article h2 { font-size: 1.5rem; line-height: 1.25; margin-block: 3rem 0.75rem; }
+article h3 { font-size: 1.1875rem; line-height: 1.3; margin-block: 2.1rem 0.5rem; }
+article h4 { font-size: 1rem; margin-block: 1.6rem 0.4rem; }
+article { line-height: 1.62; }
+
+/* ---- sidebar ---- */
+.sidebar-brand { padding: 0.4rem var(--sidebar-item-spacing-horizontal) 0.75rem; }
+.sidebar-logo-container { display: block; margin: 0.5rem 0 0.25rem; }
+.sidebar-logo { width: 9.75rem; margin: 0; }
+.sidebar-brand-text { font-size: 0.8125rem; margin: 0.1rem 0 0; }
+
+.sidebar-tree .caption, .sidebar-tree :not(.caption) > .caption-text {
+  text-transform: none; font-weight: 650;
+}
+.toc-title { text-transform: none; font-weight: 650; color: var(--color-foreground-primary); }
+.sidebar-tree .reference { border-radius: 6px; }
+.sidebar-tree li.current-page > .reference {
+  position: relative;
+  color: var(--color-foreground-primary);
+  font-weight: 600;
+}
+.sidebar-tree li.current-page > .reference::before {
+  content: "";
+  position: absolute;
+  left: 0.3rem;
+  top: calc(0.36rem + 0.5lh - 0.1875rem);
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--fe-output);
+}
+
+/* ---- text and code ---- */
+article a { text-underline-offset: 0.18em; text-decoration-thickness: 0.06em; }
+code.literal { border: 0; border-radius: 4px; padding: 0.12em 0.32em; font-size: 0.86em; }
+a > code.literal { color: inherit; }
+.highlight { background: var(--color-code-background); border: 1px solid var(--color-background-border); border-radius: 8px; }
+.highlight pre { padding: 0.85rem 1rem; line-height: 1.6; }
+
+/* ---- tables: rules between rows only, top-aligned, a size below the text ---- */
+table.docutils { box-shadow: none; border-radius: 0; font-size: 0.875rem; line-height: 1.5; }
+table.docutils th, table.docutils td {
+  border-left: 0; border-right: 0;
+  padding: 0.35rem 0.75rem 0.35rem 0;
+  vertical-align: top; text-align: left;
+}
+table.docutils th { border-bottom: 1px solid var(--color-foreground-border); font-weight: 650; }
+table.docutils th p, table.docutils td p { margin: 0.1rem 0; text-align: left; }
+table.docutils tbody tr:last-child td { border-bottom: 0; }
+table.docutils ul { margin: 0.1rem 0; padding-left: 1.1rem; }
+/* the two tables of every scheme: the id leads its row, what qualifies it follows */
+table.scheme-table td > p + p { margin-top: 0.15rem; }
+table.scheme-table td:first-child > p + p { font-size: 0.8125rem; color: var(--color-foreground-secondary); }
+table.scheme-table td:nth-child(2) code .pre { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 40em) { table.docutils code, table.docutils code .pre { white-space: normal; overflow-wrap: anywhere; } }
+
+/* ---- review status, wherever it is generated ---- */
+.status-reviewed, .status-experimental, .status-unreviewed, .status-known-insecure {
+  font-weight: 600; white-space: nowrap;
+}
+.status-reviewed { color: var(--fe-reviewed); }
+.status-experimental { color: var(--fe-experimental); }
+.status-unreviewed { color: var(--fe-unreviewed); }
+.status-known-insecure { color: var(--fe-insecure); }
+
+/* ---- admonitions ---- */
+.admonition { border-radius: 0 8px 8px 0; box-shadow: none; background: var(--color-background-secondary); }
+.admonition p.admonition-title { font-weight: 650; }
+
+/* ---- start page ---- */
+.fe-lead > p { font-size: 1.125rem; line-height: 1.6; color: var(--color-foreground-secondary); }
+.fe-lead strong { color: var(--color-foreground-primary); }
+
+/* the start page: one key, one function of the data, one result per kind of function */
+.fe-hero { margin: 2.25rem 0 0.6rem; }
+.fe-hero p { margin: 0; }
+.fe-hero i, .fe-main, .fe-fn-f, .fe-fn-ex {
+  font-family: "STIX Two Math", "STIX Two Text", "Cambria Math", "Latin Modern Math", Georgia, serif;
+}
+.fe-main { font-size: 2rem; line-height: 1.2; color: var(--color-foreground-primary); }
+.fe-main sub { font-size: 0.58em; padding: 0 0.3em 0 0.02em; }
+.fe-fx { color: var(--fe-output); }
+.fe-fns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; margin-top: 1.4rem; }
+.fe-fn {
+  display: grid; grid-template-rows: auto auto 1fr auto; padding-top: 0.85rem;
+  border-top: 1px solid var(--color-foreground-border);
+}
+.fe-fn-name { font-size: 0.8125rem; font-weight: 600; color: var(--color-foreground-secondary); }
+.fe-tag { font-weight: 400; margin-left: 0.3rem; color: var(--color-foreground-muted); }
+.fe-fn-f { font-size: 1.5rem; line-height: 1.25; margin: 0.3rem 0 0.55rem; color: var(--color-foreground-primary); }
+.fe-fn-ex {
+  display: flex; flex-direction: column; gap: 0.05rem;
+  font-size: 0.9375rem; line-height: 1.45; color: var(--color-foreground-secondary);
+}
+.fe-fn-out {
+  justify-self: start; margin-top: 0.7rem; min-width: 1.9rem; height: 1.9rem; padding: 0 0.5rem;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: var(--fe-output); color: #111d33; font-size: 0.875rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fe-hero-note p { font-size: 0.875rem; color: var(--color-foreground-muted); margin-top: 0.75rem; }
+
+@media (max-width: 40em) {
+  .fe-main { font-size: 1.6rem; }
+  .fe-fns { grid-template-columns: 1fr; gap: 1.1rem; }
+  .fe-fn { grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; column-gap: 1rem; }
+  .fe-fn-out { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
+}
+
+/* the list of pages on the start page, in columns by group */
+.fe-pages { columns: 15rem 3; column-gap: 2rem; }
+.fe-pages .toctree-wrapper { break-inside: avoid; margin-bottom: 1.4rem; }
+article .fe-pages p.caption { text-align: left; text-transform: none; font-size: 1rem; font-weight: 650; margin: 0 0 0.3rem; }
+.fe-pages ul { list-style: none; margin: 0; padding: 0; }
+.fe-pages li { margin: 0.2rem 0; }
+.fe-pages li p, .fe-pages li ul { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}

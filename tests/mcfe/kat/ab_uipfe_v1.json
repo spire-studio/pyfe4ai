@@ -1,0 +1,27 @@
+{
+ "kat": "pyfe4ai mcfe/ab_uipfe_pairing building blocks, known answers",
+ "generator": "python -m tests.mcfe.test_ab_uipfe_pairing",
+ "values": {
+  "mask_prf": "PYFE4AI-V10-MCFE-ABUIPFE-MASK-SHAKE256",
+  "prf": [
+   "0x5f27b4bcf7d994c85a32e7db2d1cd8cb8a1cda4012f634d6df0134eb647cd802",
+   "0x4b5cdd331aa87a3dd66922a70909f53ae024d752015e65852b9fd09cca1717c3",
+   "0x2b1f30679e62ba55b5e027c046da6848cffa7c5535c5c6fcdafa97c1e543e168"
+  ],
+  "exponents_sha256": "9a24c2a9e8d969e77b94e8e3a2ab7b644bb8ac83ec6a6c05eb78eb77d6c4c132",
+  "key_lengths": [
+   15,
+   15,
+   15,
+   41,
+   41
+  ],
+  "ct_lengths": [
+   15,
+   15,
+   41,
+   41,
+   41
+  ]
+ }
+}

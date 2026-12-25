@@ -219,9 +219,11 @@ class SIFECPABPairingKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
         self.order = gp.mpz(int(self.group.order()))
 
     def setup(self) -> None:
+        self._setup_with(self.group.random(G1), self.group.random(G2))
+
+    def _setup_with(self, g1, g2) -> None:
+        """:meth:`setup` with the generators *g1*, *g2* (``mife/cp_ab_pairing`` gives all its slots the same ones)."""
         group, order = self.group, self.order
-        g1 = group.random(G1)
-        g2 = group.random(G2)
 
         a = [gp.mpz(1), gp.mpz(int(random_nonzero_zr(group)))]
         b = [gp.mpz(1), gp.mpz(int(random_nonzero_zr(group)))]
@@ -584,6 +586,12 @@ class SIFECPABPairing(IPFEAbsCrypto):
             ValueError: If the discrete log is not found: the key and the
                 ciphertext do not fit, whatever their fields say.
         """
+        target, base = self._decrypt_target(dct_ct, dk, fusion_weight)
+        return bounded_discrete_log_gt(self.group, base, target, self.eta * self.bound_x * self.bound_y)
+
+    def _decrypt_target(self, dct_ct: dict, dk: dict, fusion_weight: list | None = None):
+        """``([<x, y>]_T, e(g1, g2))``: :meth:`decrypt` before the discrete log, with its checks in its order
+        (``mife/cp_ab_pairing`` sums the targets of its slots)."""
         ct = read_record(CPABCiphertext, dct_ct, "ciphertext")
         key = read_record(CPABFunctionalKey, dk, "functional key")
 
@@ -639,7 +647,7 @@ class SIFECPABPairing(IPFEAbsCrypto):
         c1_inv = [multiexp([elem], [order - 1], group) for elem in c1]
         target = multi_pair([folded_y, folded_c[0], folded_c[1], c1_inv[0], c1_inv[1]],
                             [g2, k1[0], k1[1], folded_k[0], folded_k[1]])
-        return bounded_discrete_log_gt(group, pair(g1, g2), target, self.eta * self.bound_x * self.bound_y)
+        return target, pair(g1, g2)
 
     def encrypt_lst_ndarray(self, lst_ndarray: list, **kwargs) -> list | None:
         """Not implemented for this scheme; raises :class:`NotImplementedError`."""

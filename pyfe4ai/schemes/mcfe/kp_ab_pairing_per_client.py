@@ -10,8 +10,8 @@ each client
   when the set of every client satisfies the policy
 * setting:  asymmetric pairing group (default BLS12-381), random oracle (the hash of the tag to ``G1``)
 * status:   **known-insecure**. App. B.5 of the paper states Theorem 25 for this construction and sketches its proof as
-  changes to that of Thm. 14. A privacy defect of the published construction is known; the details will be published
-  once the authors have been notified. The scheme is kept for functionality and performance experiments. Its key
+  changes to that of Thm. 14. A privacy defect of the published construction is known; the authors were notified on
+  2026-12-21. The scheme is kept for functionality and performance experiments. Its key
   generator and crypto objects emit a ``FESecurityWarning`` that names the issue, and the ``standard`` security
   profile refuses it (``FEValidationError``, as for any refused scheme).
 

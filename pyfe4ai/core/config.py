@@ -743,6 +743,57 @@ class SIFEFullySecLWEConfig(LWEConfig):
     bound_y = BOUND_Y(default=20, allowed="a non-negative int")
 
 
+class SIFEIBLWEConfig(LWEConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.ib_lwe.SIFEIBLWEKeyGenerator` (toy only)."""
+
+    SCHEME = ("sife", "ib_lwe")
+    CRYPTO = {"anonymous": Option(
+        "leave the identity out of the ciphertexts (anonymous; a key of another identity then decrypts to a "
+        "meaningless value instead of an error)", default=False, allowed=(False, True),
+    )}
+    eta = ETA(default=4)
+    lwe_n = LWE_N(default=64, allowed="an int >= 8")
+    bound_x = BOUND_X(default=16, allowed="a non-negative int")
+    bound_y = BOUND_Y(default=16, allowed="a non-negative int")
+    lwe_sigma = Option("the LWE error width of the security reduction (sizes the ciphertext noise)", default=4,
+                       allowed="an int >= 1")
+
+
+class SIFEIBUnboundedLWEConfig(LWEConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.ib_unbounded_lwe.SIFEIBUnboundedLWEKeyGenerator` (toy only)."""
+
+    SCHEME = ("sife", "ib_unbounded_lwe")
+    lwe_n = LWE_N(default=16, allowed="an int >= 4")
+    max_length = Option("the longest vector a ciphertext or key may have (sizes q)", default=8,
+                        allowed="an int >= 1")
+    bound_x = BOUND_X(default=8, allowed="a non-negative int")
+    bound_y = BOUND_Y(default=8, allowed="a non-negative int")
+    lwe_sigma = Option("the LWE error width chi of the security argument (sizes the noise)", default=4,
+                       allowed="an int >= 1")
+    stat_param = Option("the flooding and leftover-hash slack kappa, in bits (a toy value; 128 gives a modulus of "
+                        "334 bits at lwe_n = 16 and the other defaults)", default=16, allowed="an int >= 8")
+
+
+class SIFEKPABLWEConfig(LWEConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.kp_ab_lwe.SIFEKPABLWEKeyGenerator` (toy only)."""
+
+    SCHEME = ("sife", "kp_ab_lwe")
+    universe = Option("the attribute labels of the setup (a ciphertext holds one row of m values per label)",
+                      default=None, allowed="required: 1 to 64 labels, each a ``str`` (see "
+                      ":mod:`pyfe4ai.policy.attributes`)")
+    lwe_n = LWE_N(default=8, allowed="an int >= 4")
+    max_depth = Option("the largest multiplicative depth of a policy's circuit (sizes q: about log2(4 n k m) bits "
+                       "per level)", default=2, allowed="an int from 0 to 8")
+    eta = ETA(default=4)
+    bound_x = BOUND_X(default=8, allowed="a non-negative int")
+    bound_y = BOUND_Y(default=8, allowed="a non-negative int")
+    lwe_sigma = Option("the LWE error width chi of the security argument (sizes the noise)", default=4,
+                       allowed="an int from 1 to 2^32")
+    stat_param = Option("the flooding and leftover-hash slack kappa, in bits (a toy value; with 128 the 128-bit "
+                        "dimension is at the end of the estimator table at depth 0 with small bounds and beyond it "
+                        "otherwise)", default=16, allowed="an int >= 8")
+
+
 class SIFEDDHDynamicConfig(DDHConfig):
     """Config of :class:`~pyfe4ai.schemes.sife.ddh_dynamic.SIFEDDHDynamicKeyGenerator`."""
 
@@ -805,6 +856,82 @@ class SIFEKPABPairingConfig(SchemeConfig):
                       allowed="a positive int")
     max_attributes = Option("labels that a ciphertext may carry (the limit on the size of a set of attributes)",
                             default=64, allowed="a positive int")
+
+
+class SIFECPABPairingAdaptiveConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.cp_ab_pairing_adaptive.SIFECPABPairingAdaptiveKeyGenerator`."""
+
+    SCHEME = ("sife", "cp_ab_pairing_adaptive")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    eta = ETA(default=5, doc="dimension of the vectors (the ciphertext and the public parameters grow linearly in it: "
+                             "keep it small)")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    universe = SIFECPABPairingConfig.universe
+    max_copies = SIFECPABPairingConfig.max_copies
+    max_columns = Option("columns of a policy's span program, as for ``sife/cp_ab_pairing``; each column takes "
+                         "``eta`` entries of the public parameters", default=16, allowed="a positive int")
+    max_rows = SIFECPABPairingConfig.max_rows
+
+
+class SIFEKPABPairingAdaptiveConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.kp_ab_pairing_adaptive.SIFEKPABPairingAdaptiveKeyGenerator`."""
+
+    SCHEME = ("sife", "kp_ab_pairing_adaptive")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    eta = ETA(default=5, doc="dimension of the vectors (the bases have eta + 7 and eta + 3 dimensions: ciphertexts, "
+                             "keys and decryption grow with it per label and per row; keep it small)")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    max_rows = SIFEKPABPairingConfig.max_rows
+    max_attributes = SIFEKPABPairingConfig.max_attributes
+    max_copies = Option("rows of a policy that one label may be on: each row takes a copy of the label, an attribute "
+                        "of its own, and a ciphertext carries every copy of each of its labels", default=1,
+                        allowed="a positive int, at most ``max_rows``")
+
+
+class SIFEMAABPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.ma_ab_pairing.SIFEMAABPairingKeyGenerator`."""
+
+    SCHEME = ("sife", "ma_ab_pairing")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = Option("pairing group", default="BLS12-381",
+                                 allowed=("BLS12-381",))
+    eta = ETA(default=4, allowed="a positive int, at most 4096")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    max_columns = Option("the width ``d`` of every ciphertext and key (DP23's ``s_max``): the columns a policy's span "
+                         "program may have; a ciphertext holds ``eta (1 + rows d)`` GT elements", default=4,
+                         allowed="an int from 2 to 64")
+    max_rows = Option("rows of a policy's span program (the authorities a policy may name)", default=16,
+                      allowed="a positive int, at most 64")
+
+
+class SIFEIBPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.ib_pairing.SIFEIBPairingKeyGenerator`."""
+
+    SCHEME = ("sife", "ib_pairing")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    eta = ETA(default=5, doc="dimension of the vectors (the ciphertext and the public parameters grow linearly in it)",
+              allowed="a positive int, at most 4096")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+
+
+class SIFEIBPairingROMConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.sife.ib_pairing_rom.SIFEIBPairingROMKeyGenerator`."""
+
+    SCHEME = ("sife", "ib_pairing_rom")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = Option("pairing group (RFC 9380 hashing into G1)", default="BLS12-381",
+                                 allowed=("BLS12-381",))
+    eta = ETA(default=5, doc="dimension of the vectors (a ciphertext holds eta + 1 GT elements of 576 bytes)",
+              allowed="a positive int, at most 4096")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
 
 
 # ---------------------------------------------------------------------------
@@ -877,6 +1004,23 @@ class MIFEFHMultiIPEPairingConfig(PairingIPEConfig):
     sec_level = Option("``k`` of the k-Lin assumption", default=2, allowed="a positive int")
 
 
+class MIFEABUIPFEPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.mife.ab_uipfe_pairing.MIFEABUIPFEPairingKeyGenerator`."""
+
+    SCHEME = ("mife", "ab_uipfe_pairing")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    n = SchemeConfig.n(allowed="required: a positive int, the number of slots (``FEConfigError`` without it)")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    max_dim = Option("entries of the longest vector a slot encrypts, and the highest index a key weights",
+                     default=4096, allowed="a positive int; n * max_dim * bound_x * bound_y at most 2^48")
+    max_rows = Option("rows of a policy's span program (the limit on the policy's size)", default=64,
+                      allowed="a positive int")
+    max_attributes = Option("labels that a ciphertext may carry (the limit on the size of a set of attributes)",
+                            default=64, allowed="a positive int")
+
+
 class ThresholdMIFEDDHConfig(MIFEDDHConfig, ThresholdConfig):
     """Config of :class:`~pyfe4ai.schemes.mife.ddh_threshold.ThresholdMIFEDDHKeyGenerator`."""
 
@@ -895,6 +1039,26 @@ class ThresholdMIFELWEConfig(MIFELWEConfig, ThresholdSharingConfig):
 
 # ---------------------------------------------------------------------------
 # MCFE
+
+
+class MIFECPABPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.mife.cp_ab_pairing.MIFECPABPairingKeyGenerator`."""
+
+    SCHEME = ("mife", "cp_ab_pairing")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    n = SchemeConfig.n(allowed="required: a positive int")
+    eta = ETA(default=5)
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    universe = SIFECPABPairingConfig.universe
+    max_copies = SIFECPABPairingConfig.max_copies
+    max_columns = SIFECPABPairingConfig.max_columns
+    max_rows = SIFECPABPairingConfig.max_rows
+    policies = Option("the policy of every slot, fixed at setup (a ``Formula`` or its text): one for all slots, or "
+                      "a dict from each id of ``lst_nid`` to its policy", default=None,
+                      allowed="required; each policy within ``universe``, ``max_columns``, ``max_rows`` and "
+                              "``max_copies``")
 
 
 class MCFEDDHConfig(DDHConfig):
@@ -1059,6 +1223,37 @@ class MCFEKPABPairingPerClientConfig(MCFEKPABPairingConfig):
     SCHEME = ("mcfe", "kp_ab_pairing_per_client")
 
 
+class MCFEABUIPFEPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.mcfe.ab_uipfe_pairing.MCFEABUIPFEPairingKeyGenerator`."""
+
+    SCHEME = ("mcfe", "ab_uipfe_pairing")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    n = SchemeConfig.n(allowed="required: a positive int (``FEConfigError`` without it)")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    max_dim = Option("entries of the longest vector a client encrypts, and the highest index a key weights",
+                     default=4096, allowed="a positive int; n * max_dim * bound_x * bound_y at most 2^48")
+    max_rows = Option("rows of a policy's span program (the limit on the policy's size)", default=64,
+                      allowed="a positive int")
+    max_attributes = Option("labels that a ciphertext may carry (the limit on the size of a set of attributes)",
+                            default=64, allowed="a positive int")
+
+
+class DecentralizedMCFEUIPFEPairingConfig(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.mcfe.uipfe_pairing_decentralized.DecentralizedMCFEUIPFEPairingKeyGenerator`."""
+
+    SCHEME = ("mcfe", "uipfe_pairing_decentralized")
+    sec_param = PairingIPEConfig.sec_param
+    pairing_group_param = PAIRING_GROUP_PARAM
+    n = SchemeConfig.n(allowed="required: a positive int, the parties registered at setup (``FEConfigError`` "
+                       "without it)")
+    bound_x = BOUND_X(default=16)
+    bound_y = BOUND_Y(default=16)
+    max_dim = Option("entries of the longest vector a party encrypts, and the highest index a key weights",
+                     default=4096, allowed="a positive int; n * max_dim * bound_x * bound_y at most 2^48")
+
+
 # ---------------------------------------------------------------------------
 # quadratic FE
 
@@ -1096,6 +1291,86 @@ class QuadraticMIQFEConfig(SchemeConfig):
     bound_x = BOUND_X(default=8)
     bound_c = Option("bound on the coefficients of the quadratic function", default=8, allowed="a positive int")
     mddh_k = Option("``k`` of the bilateral MDDH assumption", default=2, allowed="an int >= 2")
+
+
+# ---------------------------------------------------------------------------
+# bounded-key FE (0.6)
+
+
+class BCFEGCRistretto255Config(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.bcfe.gc_ristretto255.BCFEGCRistretto255KeyGenerator`."""
+
+    SCHEME = ("bcfe", "gc_ristretto255")
+    sec_param = SchemeConfig.sec_param(doc="recorded only (the group and the 128-bit labels are fixed)")
+    circuit = Option("the public circuit ``C(w, x)`` with its layouts (a library circuit of "
+                     ":mod:`pyfe4ai.circuits`); the scheme garbles ``guard(C)``", default=None,
+                     allowed="required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` without it)")
+    max_keys = Option("the cap on the slots (keys of distinct functions or requesters) the setup issues in all",
+                      default=16, allowed="an int in ``[1, 2^63)``; ``set_max_keys`` may raise it after setup, never "
+                      "below the slots listed")
+    data_wires = Option("how the data bits enter the garbling: known to the garbler (folded into the tables), or as "
+                        "input labels in the ciphertext (SS10's form; 1.3 to 1.6 times the size for the library "
+                        "circuits)", default="hardwired",
+                        allowed=("hardwired", "labels"))
+    key_mode = Option("who makes a slot's selected key pairs: the authority, which keeps or hands out the key "
+                      "(``issue_key``, h1), or the key holder, which sends its public keys (``authorize``, h2)",
+                      default="h1", allowed=("h1", "h2"))
+    keep_issued_keys = Option("h1: the authority keeps each key it issues and hands it out again on a repeated "
+                              "request of the same requester and function", default=True, allowed="a bool")
+    issuance_policy = Option("who may get a key: a policy over the requester's attributes, checked before any slot "
+                             "is taken (not a cryptographic access control)", default=None,
+                             allowed="a ``pyfe4ai.policy`` formula, or ``None`` (every requester)")
+    gc_hash = Option("the gate hash of the garbling", default="shake128", allowed=("shake128",))
+    label_bits = Option("the length of the wire labels in bits", default=128, allowed=(128,))
+    CRYPTO = {
+        "authority_vk": Option("the authority's pinned Ed25519 verification key (its ``verification_key``, obtained "
+                               "over a channel the encryptor trusts): ``encrypt`` uses only a slot list signed under "
+                               "it, and never one older than, or diverging from, a list the same object already encrypted to", default=None,
+                               allowed="``None``, 64 lowercase hex digits or 32 bytes of a valid key"),
+        "security_profile": Option("the encryptor's rule for a slot list that is not authenticated: ``standard`` "
+                                   "refuses to encrypt without a pinned ``authority_vk``, ``toy`` warns",
+                                   default="toy", allowed=("toy", "standard")),
+        "min_slot_list_version": Option("``encrypt`` refuses a slot list of a lower version (an older list replayed); "
+                                        "it binds only with a pinned ``authority_vk`` (a forger signs any version)",
+                                        default=0, allowed="an int in ``[0, 2^63)``"),
+    }
+
+
+class BCFEGCMLKEMConfig(BCFEGCRistretto255Config):
+    """Config of :class:`~pyfe4ai.schemes.bcfe.gc_mlkem.BCFEGCMLKEMKeyGenerator`: the options of
+    ``bcfe/gc_ristretto255``."""
+
+    SCHEME = ("bcfe", "gc_mlkem")
+
+
+class BCFEGVW12Ristretto255Config(SchemeConfig):
+    """Config of :class:`~pyfe4ai.schemes.bcfe.gvw12_ristretto255.BCFEGVW12Ristretto255KeyGenerator`."""
+
+    SCHEME = ("bcfe", "gvw12_ristretto255")
+    sec_param = SchemeConfig.sec_param(doc="recorded only (the group and the 128-bit labels are fixed)")
+    stat_param = SchemeConfig.stat_param(
+        doc="sigma: the combinatorial events of GVW12 Sec. 5.2 (key sets that intersect too much, zero-sharings "
+        "that are not fresh) fail with probability at most ``2^-sigma``; sets the number of instances",
+        default=Derived("40 (``toy``), 128 (``standard``)"), allowed="an int in ``[1, 256]``",
+        standard="at least 128")
+    circuit = Option("the public circuit ``C(w, x)`` with its layouts; its data degree must be at most 16",
+                     default=None, allowed="required: a ``pyfe4ai.circuits.ParamCircuit`` (``FEConfigError`` "
+                     "without it)")
+    q = Option("the collusion bound: coalitions of at most ``q`` keys are covered", default=2,
+               allowed="an int in ``[1, 16]``")
+    data_wires = Option("how the shares enter the garbling of each instance", default="hardwired",
+                        allowed=("hardwired", "labels"))
+    max_bytes = Option("refuse a setting whose public key, ciphertext or key exceeds this many bytes",
+                       default=256 * 2 ** 20, allowed="an int in ``[1, 2^40]``")
+    max_group_ops = Option("refuse a setting whose setup, encryption or decryption exceeds this many variable-base "
+                           "scalar multiplications", default=2 ** 24, allowed="an int in ``[1, 2^40]``")
+
+
+class BCFEGVW12Ristretto255AdaptiveConfig(BCFEGVW12Ristretto255Config):
+    """Config of :class:`~pyfe4ai.schemes.bcfe.gvw12_ristretto255_adaptive.BCFEGVW12Ristretto255AdaptiveKeyGenerator`
+    (the options of ``bcfe/gvw12_ristretto255``)."""
+
+    SCHEME = ("bcfe", "gvw12_ristretto255_adaptive")
 
 
 # ---------------------------------------------------------------------------
@@ -1191,9 +1466,9 @@ COMBINATIONS = (
                 "128-bit table, or bounds too large for any tabulated dimension", "``FEValidationError``"),
     Combination("``sife/ring_lwe``, ``sife/fullysec_ring_lwe``", "``ring_modulus`` other than ``prime``",
                 "``FEValidationError``"),
-    Combination("``mife/ring_lwe``, ``mcfe/ring_lwe``, ``mcfe/ring_lwe_decentralized``", "``ring_modulus = "
+    Combination("``mcfe/ring_lwe``, ``mcfe/ring_lwe_decentralized``", "``ring_modulus = "
                 "'rns'`` with a modulus that two NTT primes below 2^62 cannot hold (above about 124 bits; large "
-                "bounds)", "``FEValidationError``"),
+                "bounds; ``mife/ring_lwe`` then takes three or more)", "``FEValidationError``"),
     Combination("``sife/fullysec_ring_lwe``", "``m <= 4``", "``FEValidationError``"),
     Combination("``mife/lwe_threshold``, ``mcfe/lwe_threshold``, ``mcfe/ring_lwe_threshold``",
                 "``sharing = 'shamir'`` with ``t < s``", "``FEValidationError`` under ``standard``, "
@@ -1237,7 +1512,15 @@ COMBINATIONS = (
                 "``bound < subspace_dim * coeff_bound`` (at a public encryption)", "``FEValidationError``"),
     Combination("``sife/cp_ab_pairing``", "no ``universe``; ``eta * bound_x * bound_y`` above ``2^48``",
                 "``FEConfigError`` (no ``universe``); ``FEValidationError`` (the bound)"),
+    Combination("``sife/cp_ab_pairing_adaptive``", "no ``universe``; ``eta * bound_x * bound_y`` above ``2^36`` "
+                "(the discrete log of each decryption has a base of its own)",
+                "``FEConfigError`` (no ``universe``); ``FEValidationError`` (the bound)"),
     Combination("``sife/kp_ab_pairing``", "``eta * bound_x * bound_y`` above ``2^48``", "``FEValidationError``"),
+    Combination("``sife/kp_ab_pairing_adaptive``", "``eta * bound_x * bound_y`` above ``2^48``; ``max_copies`` "
+                "above ``max_rows``", "``FEValidationError``"),
+    Combination("``mife/cp_ab_pairing``", "no ``n``, ``universe`` or ``policies``; ``policies`` as a dict that "
+                "does not name every id of ``lst_nid``; a policy outside the limits; ``n * eta * bound_x * bound_y`` "
+                "above ``2^48``", "``FEConfigError`` (a missing option); ``FEValidationError`` (the others)"),
     Combination("``mcfe/kp_ab_pairing`` and ``mcfe/kp_ab_pairing_per_client``",
                 "no ``n``; ``eta`` other than 1; ``n * bound_x * bound_y`` above ``2^48``",
                 "``FEConfigError`` (no ``n``); ``FEValidationError`` (the others)"),
@@ -1248,6 +1531,25 @@ COMBINATIONS = (
     Combination("the other pairing and quadratic schemes", "a discrete-log bound above ``2^48`` (e.g. "
                 "``eta bound_x bound_y``, ``n m bound^3``)", "``ValueError`` at decryption (quadratic "
                 "schemes: ``None`` and a warning)"),
+)
+# the stateless bounded-collusion schemes
+COMBINATIONS = COMBINATIONS + (
+    Combination("``bcfe/gvw12_ristretto255`` and ``bcfe/gvw12_ristretto255_adaptive``",
+                "no ``circuit``; a circuit of data degree above 16; ``q``, ``stat_param``, ``max_bytes``, "
+                "``max_group_ops`` out of range (``stat_param`` below 128 under ``standard``); public key, "
+                "ciphertext, key or work above ``max_bytes`` / ``max_group_ops``",
+                "``FEConfigError`` (no ``circuit``); ``FEValidationError`` (the others, with the sizes)"),
+)
+# 0.6: the bounded-key scheme
+COMBINATIONS = COMBINATIONS + (
+    Combination("``bcfe/gc_ristretto255``", "no ``circuit``; a ``circuit`` that is not a ``ParamCircuit``, "
+                "``max_keys`` not a positive int, ``keep_issued_keys`` not a bool, an ``issuance_policy`` that is "
+                "not a formula, or a value of ``data_wires``, ``key_mode``, ``gc_hash``, ``label_bits`` not listed",
+                "``FEConfigError`` (no ``circuit``); ``FEValidationError`` (the others)"),
+    Combination("``bcfe/gc_ristretto255`` (crypto objects)", "``security_profile = 'standard'`` without "
+                "``authority_vk``; an unsigned slot list (``bcfe_version`` 1) or one of another key with "
+                "``authority_vk``; ``security_profile = 'toy'`` without ``authority_vk``",
+                "``FEConfigError`` at ``encrypt``; ``FEValidationError``; a ``FESecurityWarning`` at ``encrypt``"),
 )
 
 
@@ -1393,14 +1695,24 @@ def options_rst() -> str:
                     ("option", "meaning", "default", "accepted"))
     lines += _heading("Options of each scheme", "-")
     lines += ["The options of every key generator above, where a scheme changes them, and the scheme's own.", ""]
+    from pyfe4ai.core import stability
+
     for scheme, cls in _CONFIGS.items():
-        lines += _heading("``{}/{}``".format(*scheme), "~")
-        lines += [":class:`~pyfe4ai.core.config.{}`; kind ``{}``.".format(cls.__name__, SCHEME_KIND.get(scheme)), ""]
+        scheme_id = "{}/{}".format(*scheme)
+        experimental = stability.EXPERIMENTAL_OPTIONS.get(scheme_id, {})
+        lines += _heading("``{}``".format(scheme_id), "~")
+        lines += [":class:`~pyfe4ai.core.config.{}`; kind ``{}``; tier ``{}`` (:doc:`compatibility`).".format(
+            cls.__name__, SCHEME_KIND.get(scheme), stability.tier(scheme_id)), ""]
         rows = []
         for name, option in cls.OPTIONS.items():
             if option is SchemeConfig.OPTIONS.get(name) and not _standard(cls, name, option):
                 continue
-            rows.append((name, option.doc, _value(option.default), _standard(cls, name, option),
+            doc = option.doc
+            if name in experimental:
+                doc += "; **experimental** value{}: {} (not covered by the compatibility policy)".format(
+                    "s" if len(experimental[name]) > 1 else "",
+                    ", ".join("``{}``".format(v) for v in sorted(experimental[name])))
+            rows.append((name, doc, _value(option.default), _standard(cls, name, option),
                          _allowed(option.allowed)))
         lines += _table(rows, ("option", "meaning", "default", "``standard``", "accepted"))
         if cls.CRYPTO:

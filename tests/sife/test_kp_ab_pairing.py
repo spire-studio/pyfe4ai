@@ -201,7 +201,7 @@ def test_the_public_key_agrees_with_the_master_key(make_kp):
         assert pair(t_i, p["g2"]) == gt ** int(s_i) * gt_mu ** int(u_i)
 
 
-def test_master_key_holds_group_elements(make_kp):      # D-2
+def test_master_key_holds_group_elements(make_kp):
     kg, _ = make_kp()
     assert set(kg.msk) == {"z", "s", "u", "f_star", "h_star"}
     assert len(kg.msk["f_star"]) == 3 and len(kg.msk["h_star"]) == 3

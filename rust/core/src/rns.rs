@@ -6,7 +6,7 @@
 //! CRT of the primes' roots (ring_lwe_utils._get_ntt_root), as the kernels of
 //! `rlwe` do for a prime q.
 
-use crate::arith::Modulus;
+use crate::arith::{Modulus, Word};
 use crate::facct::{self, RandBits};
 use crate::gauss::{gauss_bytes, gauss_fill};
 use crate::keccak::{hash_to_zq_mode, HashMode};
@@ -59,7 +59,7 @@ impl RnsRing {
     /// x mod q_i for any 128-bit x.
     #[inline(always)]
     fn res(m: &Modulus<u64>, x: u128) -> u64 {
-        m.add(m.to_mont((x >> 64) as u64), m.reduce(x as u64))
+        m.add(m.to_mont((x >> 64) as u64), m.reduce_ct(x as u64))
     }
 
     /// The residues of standard values (n of them) into `out` (2n).
@@ -76,8 +76,7 @@ impl RnsRing {
     #[inline(always)]
     pub fn join1(&self, x1: u64, x2: u64) -> u128 {
         let m2 = &self.r[1].m;
-        let t = m2.shoup(m2.sub(x2, m2.reduce(x1)), self.q1inv, self.q1inv_p);
-        let t = if t >= m2.q { t - m2.q } else { t };
+        let t = m2.shoup(m2.sub(x2, m2.reduce_ct(x1)), self.q1inv, self.q1inv_p).csub(m2.q);
         x1 as u128 + self.q1 as u128 * t as u128
     }
 
@@ -94,7 +93,7 @@ impl RnsRing {
         let n = self.n;
         for (i, rg) in self.r.iter().enumerate() {
             for (o, &s) in out[i * n..(i + 1) * n].iter_mut().zip(v) {
-                *o = rg.m.reduce_i128(s as i128);
+                *o = rg.m.reduce_i64(s);
             }
         }
     }
@@ -250,7 +249,7 @@ fn encrypt_chunk_with(
             let m = &rg.m;
             for j in 0..n {
                 let k = i * n + j;
-                o[k] = m.add(m.add(o[k], m.reduce_i128(smp[j] as i128)), m.mul(wr[k], key.delta_m[i]));
+                o[k] = m.add(m.add(o[k], m.reduce_i64(smp[j])), m.mul(wr[k], key.delta_m[i]));
             }
         }
         ring.join(&o, &mut ct0[row * n..(row + 1) * n]);
@@ -261,7 +260,7 @@ fn encrypt_chunk_with(
     for (i, rg) in ring.r.iter().enumerate() {
         let m = &rg.m;
         for j in 0..n {
-            o[i * n + j] = m.add(o[i * n + j], m.reduce_i128(smp[j] as i128));
+            o[i * n + j] = m.add(o[i * n + j], m.reduce_i64(smp[j]));
         }
     }
     ring.join(&o, ct1);
@@ -334,7 +333,7 @@ fn chunk_w(ring: &RnsRing, key: &RnsKey, u: &[u64], material: Option<&[u8]>, x: 
     let kk = n.min(x.len().saturating_sub(k0));
     for (i, rg) in ring.r.iter().enumerate() {
         for t in 0..kk {
-            w[i * n + t] = rg.m.add(w[i * n + t], rg.m.reduce_i128(x[k0 + t] as i128));
+            w[i * n + t] = rg.m.add(w[i * n + t], rg.m.reduce_i64(x[k0 + t]));
         }
     }
 }
@@ -604,7 +603,7 @@ where
             let c1 = &data[2 * n * jj + n..2 * n * (jj + 1)];
             let k0 = j * n;
             for i in 0..n.min(x.len() - k0) {
-                c0[i] = m.add(c0[i], m.mul(m.reduce_i128(x[k0 + i] as i128), key.delta_mq));
+                c0[i] = m.add(c0[i], m.mul(m.reduce_i64(x[k0 + i]), key.delta_mq));
             }
             emit(j, &c0, c1);
             for v in c0.iter_mut() {
@@ -670,6 +669,32 @@ mod tests {
         let q1 = ntt_prime_u64(bits, n);
         let q2 = ntt_prime_u64(bits + 1, n);
         RnsRing::new(q1 as u128 * q2 as u128, n, [q1, q2], [root_of(q1, n), root_of(q2, n)]).unwrap()
+    }
+
+    /// split and join with q1 > q2 (join1 reduces x1 mod q2) and q1 < q2.
+    #[test]
+    fn split_and_join_in_either_order() {
+        let n = 8;
+        for (b1, b2) in [(61u32, 30u32), (61, 60), (30, 61)] {
+            let (q1, q2) = (ntt_prime_u64(b1, n), ntt_prime_u64(b2, n));
+            let q = q1 as u128 * q2 as u128;
+            let ring = RnsRing::new(q, n, [q1, q2], [root_of(q1, n), root_of(q2, n)]).unwrap();
+            let mut rng = Lcg(q ^ 0x0dd);
+            for round in 0..200 {
+                let mut x: Vec<u128> = (0..n).map(|_| rng.next() % q).collect();
+                if round == 0 {
+                    x[..6].copy_from_slice(&[0, 1, q - 1, q1 as u128 - 1, q1 as u128, q2 as u128]);
+                }
+                let mut res = vec![0u64; 2 * n];
+                ring.split(&x, &mut res);
+                for i in 0..n {
+                    assert_eq!((res[i] as u128, res[n + i] as u128), (x[i] % q1 as u128, x[i] % q2 as u128));
+                }
+                let mut back = vec![0u128; n];
+                ring.join(&res, &mut back);
+                assert_eq!(back, x);
+            }
+        }
     }
 
     fn schoolbook(a: &[u128], b: &[u128], q: u128) -> Vec<u128> {

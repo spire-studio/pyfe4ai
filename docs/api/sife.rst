@@ -50,6 +50,27 @@ Fully-Secure LWE
    :members:
    :undoc-members:
 
+Identity-Based LWE (toy only)
+-----------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.ib_lwe
+   :members:
+   :undoc-members:
+
+Identity-Based Unbounded LWE (toy only)
+---------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.ib_unbounded_lwe
+   :members:
+   :undoc-members:
+
+Key-Policy Attribute-Based LWE (toy only)
+-----------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.kp_ab_lwe
+   :members:
+   :undoc-members:
+
 Ring-LWE
 --------
 
@@ -92,9 +113,56 @@ Ciphertext-Policy Attribute-Based IPFE (Pairing)
    :members:
    :undoc-members:
 
+Threshold Key Issuance for CP-AB-IPFE (experimental)
+----------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.cp_ab_pairing_keyissue
+   :members:
+
 Key-Policy Attribute-Based IPFE (Pairing)
 -----------------------------------------
 
 .. automodule:: pyfe4ai.schemes.sife.kp_ab_pairing
+   :members:
+   :undoc-members:
+
+Adaptive Ciphertext-Policy Attribute-Based IPFE (Pairing, experimental)
+-----------------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.cp_ab_pairing_adaptive
+   :members:
+   :undoc-members:
+
+Adaptive Key-Policy Attribute-Based IPFE (Pairing, experimental)
+----------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.kp_ab_pairing_adaptive
+   :members:
+   :undoc-members:
+
+Threshold Key Issuance for adaptive KP-AB-IPFE (experimental)
+-------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue
+   :members:
+
+Multi-Authority Attribute-Based IPFE (Pairing, experimental)
+------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.ma_ab_pairing
+   :members:
+   :undoc-members:
+
+Identity-Based IPFE over Pairings, Standard Model (experimental)
+-----------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.ib_pairing
+   :members:
+   :undoc-members:
+
+Identity-Based IPFE over Pairings, Random Oracle (experimental)
+----------------------------------------------------------------
+
+.. automodule:: pyfe4ai.schemes.sife.ib_pairing_rom
    :members:
    :undoc-members:

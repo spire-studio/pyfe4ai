@@ -49,7 +49,7 @@ Deviations from the paper:
   from about ``2^-47`` (elementwise ``eta = 1``, ``X = 100``) over
   ``2^-44.5`` (packed ``eta = 1``) to ``2^-40.5`` (``eta = 4``, ``X = Y =
   4``), negligible above ``sigma1 = 2^40`` -- and about ``2^-12`` at ``eta =
-  1`` with the double-precision path's artifacts (crypto review, October
+  1`` with the double-precision path's artifacts (measured in October
   2026), terms the proof does not account for. Python FACCT is slower than the rounded
   sampler at the key width ``sigma1`` but faster beyond ``2^40`` (the
   encryption widths), where the rounded sampler needs MPFR Box-Muller.
@@ -202,7 +202,7 @@ class SIFEFullySecRingLWEKeyGenerator(IPFEAbsKeyGenerator, ParameterCacheMixin):
             FEValidationError: For an unknown ``ndarray_layout`` or sampler,
                 or a ``ring_modulus`` other than ``"prime"`` (the adaptive
                 proof's Ring-LHL, Theorem 2, is for a prime ``q``; see
-                :doc:`/rns_modulus_review`).
+                :doc:`/rns_modulus`).
         """
         if config.get("ring_modulus", "prime") != "prime":
             raise FEValidationError(

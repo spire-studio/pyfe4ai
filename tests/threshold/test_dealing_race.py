@@ -10,7 +10,7 @@ sharings of one key do not reconstruct it: the partial decryptions did not
 combine (``None``). The key generators now keep the sharing stored first
 (``dict_dk.setdefault``) and issue every key share from it. The tests
 replay that interleaving with real threads (the threshold LWE layers: see
-tests/review/test_refactor_batch7_review.py; the threshold FH-MCFE:
+tests/security/test_concurrent_key_share_issuance.py; the threshold FH-MCFE:
 tests/mcfe/test_fh_multi_ipe_pairing_threshold.py).
 """
 

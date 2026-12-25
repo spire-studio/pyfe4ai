@@ -36,6 +36,21 @@ key shares)
 (pickled state)
 record ids (``construction``,  regenerated                   :func:`record_matches`, :func:`caches_record`
 ``param_version``, ...)
+``bcfe_version`` (bcfe pp,     refused (no earlier version)  :func:`check_bcfe_markers`
+keys, ciphertexts, requests,
+grants)
+``kem``, ``gc``, ``gc_hash``   refused (no earlier version)  :func:`check_bcfe_markers`
+(bcfe pp)
+``sig`` (bcfe pp of            refused; a version-1 pp has   :func:`check_bcfe_markers`
+``bcfe_version`` 2)            none (unsigned slot list)
+``slot_list_version`` (bcfe    refused (no earlier version)  :func:`check_bcfe_markers`
+pp, keys, ciphertexts,
+grants)
+``ma_ab_hash``                 refused (no earlier version)  the global parameters of
+(``sife/ma_ab_pairing`` pp)                                  :mod:`~pyfe4ai.schemes.sife.ma_ab_pairing`
+``construction``               refused (no earlier version)  the public parameters of
+(``sife/ib_pairing_rom`` and                                 :mod:`~pyfe4ai.schemes.sife.ib_pairing_rom` and
+``sife/ib_pairing`` pp)                                      :mod:`~pyfe4ai.schemes.sife.ib_pairing`
 =============================  ============================  ===============================================
 
 Shamir key shares with ``t < s`` (the sharing of versions <= 0.3.0) are
@@ -68,16 +83,38 @@ MIFE_LWE_RECORD = "acfgu18-abdp15-lwe-seeded-a/v2"
 SIFE_FULLYSEC_LWE_RECORD = "als16-lwe/v5"
 #: Record id of MIFE FullySec LWE (``m = 4 n log2 q``, ``B_tau ~ sqrt(m)``; record field ``construction``).
 MIFE_FULLYSEC_LWE_RECORD = "acfgu18-als16-lwe/v4"
+#: Record id of SIFE IB-LWE (ACGU20 Sec. 4 with the MP12 computational trapdoor and the parameters of
+#: :mod:`~pyfe4ai.primitives.lattice.ib_lwe_params`; record field ``construction``).
+SIFE_IB_LWE_RECORD = "acgu20-sec4-gpv-als-mp12/v1"
+#: Record id of SIFE IB-unbounded-LWE (CT26 Sec. 5 with the explicit constants of
+#: :mod:`~pyfe4ai.primitives.lattice.ib_unbounded_lwe_params`; record field ``construction``).
+SIFE_IB_UNBOUNDED_LWE_RECORD = "ct26-sec5-mp12/v1"
+#: Record id of SIFE KP-AB-LWE (PD21 Sec. 4 with the explicit constants of
+#: :mod:`~pyfe4ai.primitives.lattice.kp_ab_lwe_params`; record field ``construction``).
+SIFE_KP_AB_LWE_RECORD = "pd21-sec4-bgg14-mp12/v1"
 #: Record id of SIFE Ring-LWE (``p = 2 l X Y + 2``, Sec. 4.2 widths, seeded ``a``; record field ``param_version``).
+#: Since 1.0 only for ``eta <= 2``, where the widths of :data:`SIFE_RING_LWE_PACKED_RECORD` are these.
 SIFE_RING_LWE_RECORD = "bmms21-sec4.2/v3"
+#: Record id of SIFE Ring-LWE with ``eta >= 3``, since 1.0 (the widths of :data:`SIFE_RING_LWE_RECORD` with
+#: ``sigma1`` times ``sqrt(min(eta - 1, ring_n))``, which cover ciphertexts of up to ``ring_n`` vectors
+#: (:func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_packing_factor`); ``param_version``). Records of
+#: ``eta >= 3`` with the earlier id were derived for one vector per ciphertext and are regenerated.
+SIFE_RING_LWE_PACKED_RECORD = "bmms21-sec4.2-packed/v1"
 #: Record id of SIFE FullySec Ring-LWE, element-wise layout (``a`` expanded from a stored seed; ``param_version``).
 SIFE_FULLYSEC_RING_LWE_RECORD = "bmms21-sec5/v2"
 #: Record id of SIFE FullySec Ring-LWE, packed layout (leveraging over the span of the
 #: differences; v2: ``eta = 1`` with the basis ``[1]``; ``param_version``).
 SIFE_FULLYSEC_RING_LWE_PACKED_RECORD = "bmms21-sec5-packed/v2"
 #: Record id of the MIFE / MCFE / dMCFE / tMCFE Ring-LWE family (sized for ``n eta``, ``p = 2T + 2``,
-#: Sec. 4.2 widths for ``3X``, seeded ``a``; record field ``construction``).
+#: Sec. 4.2 widths for ``3X``, seeded ``a``; record field ``construction``). Since 1.0 the MIFE records carry it
+#: only where their packing factor is 1 (:data:`MIFE_RING_LWE_PACKED_RECORD`); the MCFE ones always.
 RING_LWE_RECORD = "acfgu18-bmms21/v5"
+#: Record id of MIFE Ring-LWE whose packing factor exceeds 1, since 1.0 (the widths of :data:`RING_LWE_RECORD`
+#: with ``sigma1`` times ``sqrt(max(1, D* / n))`` for a prime ``q`` and ``sqrt(max(1, F(D*) / n))`` for an RNS
+#: one, ``D* = min(eta - 1, ring_n)``, which cover ciphertexts of up to ``ring_n`` vectors per slot,
+#: :func:`~pyfe4ai.primitives.lattice.ring_lwe_utils.bmms21_packing_factor`; ``construction``). Such MIFE
+#: records with the earlier id were derived for one vector per ciphertext and are regenerated.
+MIFE_RING_LWE_PACKED_RECORD = "acfgu18-bmms21-packed/v1"
 #: Record format of the SIFE and MIFE Paillier records (versions <= 0.2.0 also stored ``p`` and ``q``;
 #: record field ``param_format``).
 PAILLIER_RECORD = "modulus-only/v1+g-seed"
@@ -98,6 +135,10 @@ DMCFE_PAILLIER_RECORD = "abmpsw20-fig14-dcr-dcr/v1"
 MIFE_DDH_CONSTRUCTION = "acfgu18-abdp15/v2"
 #: Public-parameter ``construction`` of MIFE DDH over ristretto255 (published, not checked).
 MIFE_DDH_RISTRETTO255_CONSTRUCTION = "acfgu18-abdp15-ristretto255/v1"
+#: The policy compiler of the attribute-based records (record field ``policy_compiler``), listed here with the
+#: other markers; it is defined with the compiler, :data:`pyfe4ai.policy.encoding.POLICY_COMPILER` (this module
+#: does not import :mod:`pyfe4ai.policy`, so the value is repeated, and ``tests/compat`` checks the two agree).
+POLICY_COMPILER = "c1"
 
 #: The meaning of an absent field of a parameter record (a record of an
 #: earlier version) -- the prime modulus of the Ring-LWE family, the
@@ -588,3 +629,177 @@ def check_state(obj, state: dict, version: str) -> None:
                 type(obj).__name__)
         )
     obj.__dict__.update(state)
+
+
+# ---------------------------------------------------------------------------
+# bounded-key FE (bcfe, 0.6): the markers of its records. The family has no
+# earlier version, so a missing marker is refused like an unknown one.
+
+#: The format version of the ``bcfe`` records (``bcfe_version``) that new setups write: 2, whose setups bind
+#: the authority's Ed25519 key and whose public parameters carry the signature of the slot list.
+BCFE_VERSION = 2
+#: Every ``bcfe_version`` this version reads: 1, the unsigned slot lists of the first version, and 2. A record of
+#: an instance carries the version of its setup (see :mod:`pyfe4ai.schemes.bcfe.gc_ristretto255`, *The slot list
+#: is signed*, for what an encryptor does with an unsigned one).
+BCFE_VERSIONS_READ = (1, 2)
+#: The label KEM of ``bcfe/gc_ristretto255`` (``kem``): hashed ElGamal over ristretto255, one ``R`` per
+#: (ciphertext, slot).
+BCFE_KEM = "ristretto255-hashed-elgamal-v1"
+#: The label KEM of ``bcfe/gc_mlkem`` (``kem``): hashed ElGamal over ristretto255 and ML-KEM-768, the mask a random
+#: oracle of both shared secrets (:mod:`pyfe4ai.primitives.bcfe_hybrid_kem`).
+BCFE_KEM_HYBRID = "ristretto255-mlkem768-hybrid-v1"
+#: The garbling scheme (``gc``): half-gates (ZRE15 Fig. 2) with the instance salt of :func:`pyfe4ai.primitives.garbling.gate_hash`.
+BCFE_GC = "half-gates-v1"
+#: The gate hash (``gc_hash``).
+BCFE_GC_HASH = "shake128"
+#: The hash inputs and DSTs of the multi-authority attribute-based IPFE (``sife/ma_ab_pairing``, field ``ma_ab_hash``
+#: of its global parameters; experimental): :func:`~pyfe4ai.schemes.sife.ma_ab_pairing.h1_message` and the DSTs there.
+MA_AB_HASH = "wan26-su-h123-v1"
+#: The construction of the identity-based IPFE of ET25 Sec. 5 in a type-3 group (``sife/ib_pairing_rom``, field
+#: ``construction`` of its public parameters; experimental): the placement of the elements (``H(id)``, ``h2`` and the
+#: key in G1, ``g2^s`` and ``h1`` in G2), the hash input and DST of ``H``
+#: (:func:`~pyfe4ai.schemes.sife.ib_pairing_rom.h_message`) and the PRF of ``r_id``.
+IB_PAIRING_ROM_CONSTRUCTION = "et25-s5-type3-g1keys-v1"
+#: The construction of the identity-based IPFE of ET25 Sec. 3 over ACGU20 Sec. 3.2 Fig. 7 with the function encoding
+#: of App. C.1 (``sife/ib_pairing``, field ``construction`` of its public parameters; experimental): the variables of
+#: the encoding, the map of an identity to Z_p (:func:`~pyfe4ai.schemes.sife.ib_pairing.identity_scalar`) and the PRF
+#: of ``r_id``.
+IB_PAIRING_CONSTRUCTION = "et25-s3-acgu20-fig7-c1-v1"
+#: The signature of the slot list (``sig``, setups of ``bcfe_version`` 2): Ed25519 (RFC 8032) with the strict
+#: verifier of :mod:`pyfe4ai.primitives.ed25519`.
+BCFE_SIG = "ed25519-v1"
+#: The accepted values of each ``bcfe`` marker.
+BCFE_MARKERS = {
+    "bcfe_version": BCFE_VERSIONS_READ,
+    "kem": (BCFE_KEM, BCFE_KEM_HYBRID),
+    "gc": (BCFE_GC,),
+    "gc_hash": (BCFE_GC_HASH,),
+    "sig": (BCFE_SIG,),
+}
+
+
+def check_bcfe_markers(record, markers, error=FEValidationError, what: str = "the record") -> None:
+    """Refuse a ``bcfe`` record (public parameters, key, ciphertext, request,
+    grant) whose *markers* are missing or unknown: ``bcfe_version``, ``kem``,
+    ``gc``, ``gc_hash`` and ``sig`` must hold a value of :data:`BCFE_MARKERS` (an int
+    for ``bcfe_version``, not a ``bool``), ``slot_list_version`` a
+    non-negative int (not a ``bool``).
+
+    Args:
+        record: The record's dict.
+        markers: The names of the markers the record carries.
+        error: The exception to raise: ``FEValidationError`` for public
+            parameters, ciphertexts and requests, ``FEKeyError`` for keys and
+            grants.
+        what: The record, for the message.
+
+    Raises:
+        FEValidationError: For a record that is not a dict, or a missing or unknown marker (the class given as
+            *error*: ``FEKeyError`` for keys).
+    """
+    if not isinstance(record, dict):
+        raise error("{} is not a dict".format(what))
+    for name in markers:
+        if name not in record:
+            raise error("{} has no {} (a record of another scheme or version?)".format(what, name))
+        value = record[name]
+        if name == "slot_list_version":
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise error("{}: slot_list_version must be a non-negative int".format(what))
+            continue
+        accepted = BCFE_MARKERS[name]
+        if isinstance(value, bool) or type(value) is not type(accepted[0]) or value not in accepted:
+            raise error("{}: unknown {} {!r}; this version reads {}".format(
+                what, name, value, ", ".join(repr(a) for a in accepted)))
+
+
+# ---------------------------------------------------------------------------
+# identity directory (pyfe4ai.ac)
+
+#: Format id of the identity directory and of the ciphertexts and keys bound to
+#: its entries (:mod:`pyfe4ai.ac.identity_directory`; field ``version``).
+IDENTITY_DIRECTORY_VERSION = "fullysec-ring-lwe-identity-directory/v1"
+
+
+# ---------------------------------------------------------------------------
+# threshold key issuance of sife/cp_ab_pairing
+
+#: Protocol id of the threshold key issuance of ``sife/cp_ab_pairing``
+#: (:mod:`pyfe4ai.schemes.sife.cp_ab_pairing_keyissue`; field ``protocol`` of
+#: the key-server record, and through its digest bound into every request).
+CP_AB_KEYISSUE_PROTOCOL = "acgu20-cp-ab-threshold-issue/v1"
+#: Format id of the public key-server record (field ``version``).
+CP_AB_KEYSERVERS_VERSION = "cp_ab_keyservers/v1"
+#: Format id of a key server's secret share (field ``version``).
+CP_AB_KEYSERVER_SHARE_VERSION = "cp_ab_keyserver_share/v1"
+#: Format id of a key request (field ``version``).
+CP_AB_KEYREQUEST_VERSION = "cp_ab_keyrequest/v1"
+#: Format id of a partial key (field ``version``).
+CP_AB_PARTIAL_KEY_VERSION = "cp_ab_partial_key/v1"
+
+
+# ---------------------------------------------------------------------------
+# threshold key issuance of sife/kp_ab_pairing_adaptive
+
+#: Protocol id of the threshold key issuance of ``sife/kp_ab_pairing_adaptive``
+#: (:mod:`pyfe4ai.schemes.sife.kp_ab_pairing_adaptive_keyissue`: Shamir shares of
+#: the basis vectors, PRSS coins, a quorum of ``2 tau + 1``; field ``protocol`` of
+#: the key-server record, and through its digest bound into every request).
+KP_AB_KEYISSUE_PROTOCOL = "npp22-kp-ab-adaptive-threshold-issue/v1"
+#: Format id of the public key-server record (field ``version``).
+KP_AB_KEYSERVERS_VERSION = "kp_ab_keyservers/v1"
+#: Format id of a key server's secret share (field ``version``).
+KP_AB_KEYSERVER_SHARE_VERSION = "kp_ab_keyserver_share/v1"
+#: Format id of a key request (field ``version``).
+KP_AB_KEYREQUEST_VERSION = "kp_ab_keyrequest/v1"
+#: Format id of a partial key (field ``version``).
+KP_AB_PARTIAL_KEY_VERSION = "kp_ab_partial_key/v1"
+
+
+# ---------------------------------------------------------------------------
+# stateless bounded-collusion FE (bcfe/gvw12_*): the markers of its records. No
+# earlier version, so a missing marker is refused like an unknown one.
+
+#: The bit encryption of ``bcfe/gvw12_ristretto255_adaptive`` (``kem``): GVW12 Sec. 4.1, hashed ElGamal over
+#: ristretto255 on single bits, one ``R`` per (ciphertext, instance).
+GVW12_KEM_NC = "ristretto255-hashed-elgamal-nc-bit-v1"
+#: The sharing of GVW12 Sec. 5 (``sharing``): polynomial shares over GF(2^k) with zero-sharings.
+GVW12_SHARING = "gvw12-bgw-gf2k-v1"
+#: The format version of the ``bcfe/gvw12_*`` records (field ``bcfe_version``, also an input of their public
+#: parameters' digest): 1. It is the version of these records alone and independent of :data:`BCFE_VERSION`, the
+#: version of ``bcfe/gc_ristretto255`` and ``bcfe/gc_mlkem`` (whose version 2 signs the slot list: the GVW12
+#: schemes have no slot list).
+GVW12_BCFE_VERSION = 1
+#: The accepted values of each ``bcfe/gvw12_*`` marker (``kem`` by scheme).
+GVW12_MARKERS = {
+    "bcfe_version": (GVW12_BCFE_VERSION,),
+    "gc": (BCFE_GC,),
+    "gc_hash": (BCFE_GC_HASH,),
+    "sharing": (GVW12_SHARING,),
+}
+#: The ``kem`` marker of each ``bcfe/gvw12_*`` scheme.
+GVW12_KEMS = {
+    "bcfe/gvw12_ristretto255": BCFE_KEM,
+    "bcfe/gvw12_ristretto255_adaptive": GVW12_KEM_NC,
+}
+
+
+def check_gvw12_markers(record, markers, scheme: str, error=FEValidationError, what: str = "the record") -> None:
+    """Refuse a ``bcfe/gvw12_*`` record whose *markers* are missing or unknown: ``bcfe_version``, ``gc``,
+    ``gc_hash``, ``sharing`` must hold the value of :data:`GVW12_MARKERS` and ``kem`` that of :data:`GVW12_KEMS`
+    for *scheme* (an int for ``bcfe_version``, not a ``bool``).
+
+    Raises:
+        FEValidationError: For a record that is not a dict or a missing or unknown marker (the class given as
+            *error*: ``FEKeyError`` for keys).
+    """
+    if not isinstance(record, dict):
+        raise error("{} is not a dict".format(what))
+    for name in markers:
+        if name not in record:
+            raise error("{} has no {} (a record of another scheme or version?)".format(what, name))
+        value = record[name]
+        accepted = (GVW12_KEMS[scheme],) if name == "kem" else GVW12_MARKERS[name]
+        if isinstance(value, bool) or type(value) is not type(accepted[0]) or value not in accepted:
+            raise error("{}: unknown {} {!r}; this version reads {}".format(
+                what, name, value, ", ".join(repr(a) for a in accepted)))

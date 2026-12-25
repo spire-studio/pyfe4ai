@@ -35,6 +35,57 @@ docker build -f docker/Dockerfile.pairing -t pyfe4ai-pairing .
 docker run --rm -e PYFE4AI_TEST_PAIRING_GROUP=MNT224 pyfe4ai-pairing
 ```
 
+### The Rust extension
+
+`pip install` builds `pyfe4ai._rust_native` with cargo when a Rust toolchain is
+on the `PATH`; `python tools/build_rust.py` rebuilds it in place (`--offline`:
+cached crates only). There are two build modes:
+
+| | Default | Stable ABI |
+|---|---|---|
+| Select | -- (`tools/build_rust.py --no-abi3` also when `PYFE4AI_ABI3` is set) | `PYFE4AI_ABI3=1` or `tools/build_rust.py --abi3` (cargo feature `abi3`, PyO3's `abi3-py310`) |
+| Library | `pyfe4ai/_rust_native.cpython-3XY-<platform>.so` | `pyfe4ai/_rust_native.abi3.so` (`.pyd` on Windows) |
+| Runs on | the interpreter that built it | every CPython from 3.10 on |
+| Wheel tag (`pip wheel .`) | `cp3XY-cp3XY-<platform>` | `cp310-abi3-<platform>` |
+
+Both compute the same values; `rust/native` keeps a fallback under
+`cfg(Py_LIMITED_API)` for each CPython call the stable ABI lacks (in
+`values.rs` and `sampling.rs`), and the version-specific build keeps the
+original code. Against the default build (M4 Max, one thread, median of
+alternating rounds) the stable-ABI one costs:
+
+- about +4 % on reading decimal ciphertext text (`gather`; +3 % on the JSON
+  aggregator of `mcfe/ring_lwe`): C API calls per string (`PyList_GetItem`,
+  `PyUnicode_GetLength`, `PyUnicode_AsUTF8AndSize`) where the default build
+  reads the list and the str in place;
+- +2 % (rounded) and +4 % (FACCT) on the wide Gaussian sampler, whose
+  samples are Python ints: a `bytes` object and a call of `int.from_bytes`
+  per sample, as the stable ABI before 3.14 has no C function that makes an
+  int from bytes;
+- about 1-3 % or less elsewhere (decimal text out, binary ciphertexts, the
+  other schemes and samplers).
+
+Both builds return equal values; one difference that is
+not a value: in the stable-ABI build a one-digit decimal value is CPython's
+shared one-character str (as in the Python backend), so `is` and pickle's
+memo can tell the builds' outputs apart. An in-place stable-ABI build removes
+the version-specific libraries in `pyfe4ai/` (of any Python version), which
+their interpreters would load first; a version-specific build leaves
+`_rust_native.abi3.so` in place, and other Python versions keep loading it.
+After changing
+Rust code that calls the C API directly, build and test both modes:
+
+```bash
+python tools/build_rust.py && python -m pytest -m native -q
+python tools/build_rust.py --abi3 && python -m pytest -m native -q
+```
+
+A wheel with the extension carries `LICENSE-THIRD-PARTY`, the licenses of the
+Rust crates it links (from `rust/native/Cargo.lock`). After a change to a
+`Cargo.lock`, regenerate it offline with `python tools/third_party_licenses.py`
+(`--check` tells whether it is current); the script fails on a license that
+asks for more than attribution.
+
 ## Running Tests
 
 Run all tests, or the `core` lane, which needs no pairing backend (selected by marks, see below):
@@ -68,10 +119,12 @@ The tests are grouped by topic, one directory each:
 | `tests/offline/` | offline / online phases and their one-time use |
 | `tests/state/` | process-wide state, fork safety, the caches of the objects |
 | `tests/ml/` | the ML adapter and quantization |
-| `tests/hardening/` | input validation and decryption hardening across schemes, review fixes outside `tests/review/` |
+| `tests/hardening/` | input validation and decryption hardening across schemes, security fixes outside `tests/security/` |
 | `tests/sife/`, `tests/mife/`, `tests/mcfe/`, `tests/quadratic/` | the schemes, one module per scheme |
+| `tests/bcfe/` | the circuit schemes: circuits, garbling, label encryption, slots, known answers |
+| `tests/compat/` | the records of 1.0 that every 1.x release must read, and the rules of the freeze |
 | `tests/policy/` | the policy language, its compilers and encodings |
-| `tests/review/` | regression tests of the crypto reviews, one per finding (kept as the review wrote them) |
+| `tests/security/` | security regression tests: one test per defect found and fixed, kept as written |
 | `tests/examples/` | the scripts of `examples/` run as programs (exit code and the lines that show what each is for) |
 
 Helpers shared by several groups stay where they are: `tests/pairing_group.py`
@@ -83,7 +136,7 @@ tests), and the byte streams and fixtures of
 `pyproject.toml`, and `--strict-markers` refuses others):
 
 - its group, the directory's name: `-m threshold`, `-m "api or config"`,
-  `-m "not review"` (except `tests/native/`, see `native`);
+  `-m "not security"` (except `tests/native/`, see `native`);
 - `core` or `extended`: `extended` marks the tests of the pairing schemes,
   the pairing-group checks, quadratic FE, the ML adapter with the
   attribute-based scheme and the examples of the pairing schemes
@@ -96,8 +149,8 @@ tests), and the byte streams and fixtures of
   whose reason names the extension, a `"native"` backend parameter, a pairing
   module on BLS12-381; mark a test that skips itself in its body with
   `@pytest.mark.native` (with `tests.pairing_group.GROUP_MARKS` /
-  `needs_group` if it needs the tests' pairing group; the review tests are
-  listed in `NATIVE_IN_REVIEW` in `tests/conftest.py`). With the extension,
+  `needs_group` if it needs the tests' pairing group; the security tests are
+  listed in `NATIVE_IN_SECURITY` in `tests/conftest.py`). With the extension,
   `-m "not native"` runs exactly the tests that also run without it;
 - `slow`: 2 s or more on an M2 Max in one of the five configurations (listed
   in `SLOW` in `tests/conftest.py`; about two thirds of the run time).

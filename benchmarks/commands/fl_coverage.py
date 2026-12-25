@@ -57,6 +57,10 @@ CONFIGS: dict[tuple[str, str], dict] = {
     ("sife", "damgard"): {"sec_param": 64, "modulus_length": 64, "bound": 10},
     ("sife", "ring_lwe"): {"sec_param": 64, "ring_n": 16, "bound_x": 2, "bound_y": 2},
     ("sife", "fullysec_lwe"): {"sec_param": 64, "lwe_n": 24, "bound_x": 10, "bound_y": 10},
+    ("sife", "ib_lwe"): {"lwe_n": 8, "eta": 2, "bound_x": 4, "bound_y": 4},
+    ("sife", "ib_unbounded_lwe"): {"lwe_n": 4, "max_length": 2, "bound_x": 4, "bound_y": 4},
+    ("sife", "kp_ab_lwe"): {"universe": ["org:x", "role:a"], "lwe_n": 4, "max_depth": 1, "eta": 2, "bound_x": 4,
+                            "bound_y": 4},
     ("sife", "fullysec_ring_lwe"): {"sec_param": 64, "bound_x": 4, "bound_y": 4},
     ("sife", "ddh_dynamic"): {"sec_param": 128},
     ("sife", "fh_ipe_pairing"): {"sec_param": 64, "bound_x": 8, "bound_y": 8, "pairing_group_param": DEFAULT_PAIRING_GROUP},
@@ -71,6 +75,16 @@ CONFIGS: dict[tuple[str, str], dict] = {
     ("sife", "kp_ab_pairing"): {
         "sec_param": 64, "bound_x": 8, "bound_y": 8, "pairing_group_param": DEFAULT_PAIRING_GROUP,
     },
+    ("sife", "cp_ab_pairing_adaptive"): {
+        "sec_param": 64, "bound_x": 8, "bound_y": 8, "universe": ["org:A", "org:B", "role:auditor"],
+        "pairing_group_param": DEFAULT_PAIRING_GROUP,
+    },
+    ("sife", "kp_ab_pairing_adaptive"): {
+        "sec_param": 64, "bound_x": 8, "bound_y": 8, "pairing_group_param": DEFAULT_PAIRING_GROUP,
+    },
+    ("sife", "ma_ab_pairing"): {"bound_x": 8, "bound_y": 8, "max_columns": 2},
+    ("sife", "ib_pairing"): {"bound_x": 8, "bound_y": 8},
+    ("sife", "ib_pairing_rom"): {"bound_x": 8, "bound_y": 8},
     ("mife", "ddh"): {"sec_param": 256, **_MULTI},
     ("mife", "ddh_ristretto255"): {**_MULTI},
     ("mife", "lwe"): {"sec_param": 64, "lwe_n": 16, "bound_x": 6, "bound_y": 6, **_MULTI},
@@ -87,6 +101,10 @@ CONFIGS: dict[tuple[str, str], dict] = {
     },
     ("mife", "ddh_threshold"): {"sec_param": 256, **_THRESHOLD},
     ("mife", "lwe_threshold"): {"sec_param": 64, "lwe_n": 16, "bound_x": 6, "bound_y": 6, **_THRESHOLD},
+    ("mife", "cp_ab_pairing"): {
+        "sec_param": 64, "bound_x": 8, "bound_y": 8, "universe": ["org:A", "org:B", "role:auditor"],
+        "policies": "and(org:A, role:auditor)", "pairing_group_param": DEFAULT_PAIRING_GROUP, **_MULTI,
+    },
     ("mcfe", "ddh"): {"sec_param": 256, **_MULTI},
     ("mcfe", "ddh_ristretto255"): {**_MULTI},
     ("mcfe", "lwe"): {
@@ -144,6 +162,17 @@ CONFIGS: dict[tuple[str, str], dict] = {
     ("mcfe", "kp_ab_pairing_per_client"): {
         "sec_param": 64, "bound_x": 4, "bound_y": 4, "pairing_group_param": DEFAULT_PAIRING_GROUP, **_MULTI,
     },
+    # DMPT25 App. A.1 and Sec. 7.1: the adapter refuses both (multi-input: no labels; decentralized key issuance)
+    ("mife", "ab_uipfe_pairing"): {
+        "sec_param": 64, "bound_x": 4, "bound_y": 4, "pairing_group_param": DEFAULT_PAIRING_GROUP, **_MULTI,
+    },
+    ("mcfe", "uipfe_pairing_decentralized"): {
+        "sec_param": 64, "bound_x": 4, "bound_y": 4, "pairing_group_param": DEFAULT_PAIRING_GROUP, **_MULTI,
+    },
+    # DMPT25 Sec. 6.1: every client encrypts for a set of its own, each must satisfy the policy
+    ("mcfe", "ab_uipfe_pairing"): {
+        "sec_param": 64, "bound_x": 4, "bound_y": 4, "pairing_group_param": DEFAULT_PAIRING_GROUP, **_MULTI,
+    },
     ("quadratic", "quad"): {"sec_param": 64, "n": 4, "m": 3, "bound": 5, "pairing_group_param": DEFAULT_PAIRING_GROUP},
     ("quadratic", "sgp"): {"sec_param": 64, "n": 5, "bound": 6, "pairing_group_param": DEFAULT_PAIRING_GROUP},
     ("quadratic", "miqfe"): {
@@ -151,6 +180,15 @@ CONFIGS: dict[tuple[str, str], dict] = {
         "bound_x": 5, "bound_c": 3, "pairing_group_param": DEFAULT_PAIRING_GROUP,
     },
 }
+# 0.6: the bounded-key family has no FL path (FESchemeWrapper refuses it, NotImplementedError: a circuit of one data
+# owner's x, nothing aggregated; its inference path is pyfe4ai.ml.CircuitModel): listed so that every registry entry
+# has a row, which reads "unusable" with that reason
+CONFIGS[("bcfe", "gc_ristretto255")] = {}
+CONFIGS[("bcfe", "gc_mlkem")] = {}
+# the stateless bounded-collusion schemes (GVW12 Sec. 5): no FL path either (FESchemeWrapper refuses them too, and
+# pyfe4ai.ml.circuit_inference does not run them; bounded-degree circuits only, sizes q^4)
+CONFIGS[("bcfe", "gvw12_ristretto255")] = {}
+CONFIGS[("bcfe", "gvw12_ristretto255_adaptive")] = {}
 
 
 #: The attribute-based multi-client scheme: every client encrypts for the same attributes (``encrypt_gradient(...,
@@ -158,8 +196,10 @@ CONFIGS: dict[tuple[str, str], dict] = {
 #: scheme takes either argument.
 ATTRIBUTES = ["org:A", "role:auditor"]
 POLICY = "and(org:A, role:auditor)"
-ENCRYPT_ARGS: dict[tuple[str, str], dict] = {("mcfe", "kp_ab_pairing"): {"attributes": ATTRIBUTES}}
-AGGREGATE_ARGS: dict[tuple[str, str], dict] = {("mcfe", "kp_ab_pairing"): {"policy": POLICY}}
+ENCRYPT_ARGS: dict[tuple[str, str], dict] = {("mcfe", "kp_ab_pairing"): {"attributes": ATTRIBUTES},
+                                              ("mcfe", "ab_uipfe_pairing"): {"attributes": ATTRIBUTES}}
+AGGREGATE_ARGS: dict[tuple[str, str], dict] = {("mcfe", "kp_ab_pairing"): {"policy": POLICY},
+                                               ("mcfe", "ab_uipfe_pairing"): {"policy": POLICY}}
 
 
 def _needs_pairing(scheme_type: str, variant: str) -> bool:

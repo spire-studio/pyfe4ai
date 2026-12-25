@@ -1,4 +1,4 @@
-"""Regressions from the BMMS21 review of SIFE-Ring-LWE."""
+"""Regressions found while checking SIFE-Ring-LWE against BMMS21."""
 
 import json
 import os
