@@ -15,7 +15,9 @@ ABI instead: one library, ``pyfe4ai/_rust_native.abi3.so``
 feature ``abi3``, which enables PyO3's ``abi3-py310``). The version-specific
 build stays the default; the stable-ABI one is what a wheel for several
 Python versions carries; ``--no-abi3`` builds the default one also when
-``PYFE4AI_ABI3`` is set. An in-place stable-ABI build removes the
+``PYFE4AI_ABI3`` is set. On CPython 3.14 and later the stable ABI is the
+default and the only build: the version-specific one uses a C API function
+that is gone there. The free-threaded builds of CPython are not supported. An in-place stable-ABI build removes the
 version-specific libraries in ``pyfe4ai/`` (of any Python version), which
 their interpreters would load first.
 
@@ -45,9 +47,14 @@ def main() -> None:
     parser.add_argument("--offline", action="store_true", help="use only crates already in the cargo cache")
     parser.add_argument("--debug", action="store_true", help="debug build")
     parser.add_argument("--abi3", action=argparse.BooleanOptionalAction, default=abi3_requested(),
-                        help="build for the stable ABI, CPython 3.10 and later; the default is set by PYFE4AI_ABI3")
+                        help="build for the stable ABI, CPython 3.10 and later; the default is set by PYFE4AI_ABI3, "
+                             "and is on for CPython 3.14 and later")
     parser.add_argument("--dest", default=None, help="where to put the library (default: in the source tree)")
     args = parser.parse_args()
+    if sysconfig.get_config_var("Py_GIL_DISABLED"):
+        sys.exit("the extension does not support the free-threaded build of CPython")
+    if not args.abi3 and sys.version_info >= (3, 14):
+        sys.exit("CPython 3.14 and later need the stable-ABI build (--abi3)")
     cargo = shutil.which("cargo") or shutil.which("cargo", path="/opt/homebrew/opt/rustup/bin")
     if cargo is None:
         sys.exit("cargo not found (install Rust, or add it to PATH)")
@@ -80,8 +87,9 @@ def main() -> None:
 
 
 def abi3_requested() -> bool:
-    """Whether ``PYFE4AI_ABI3`` asks for the stable-ABI build (set, and neither empty nor ``0``)."""
-    return os.environ.get("PYFE4AI_ABI3", "") not in ("", "0")
+    """Whether to build for the stable ABI unless told otherwise: ``PYFE4AI_ABI3`` is set, and neither
+    empty nor ``0``, or this is CPython 3.14 or later."""
+    return os.environ.get("PYFE4AI_ABI3", "") not in ("", "0") or sys.version_info >= (3, 14)
 
 
 def version_specific(package: Path) -> list[Path]:
@@ -93,11 +101,12 @@ def version_specific(package: Path) -> list[Path]:
 
 def suffix(abi3: bool) -> str:
     """The library's file suffix: this interpreter's ``EXT_SUFFIX``, or the stable-ABI suffix
-    (``.abi3.so``; ``.pyd`` on Windows), as setuptools names an extension with ``py_limited_api``."""
+    (``.abi3.so``; ``.pyd`` on Windows). CPython 3.15 also knows ``.abi3-<platform>.so``, which the
+    versions before it do not load."""
     if not abi3:
         return sysconfig.get_config_var("EXT_SUFFIX")
-    for s in importlib.machinery.EXTENSION_SUFFIXES:
-        if ".abi3" in s or s == ".pyd":
+    for s in (".abi3.so", ".pyd"):
+        if s in importlib.machinery.EXTENSION_SUFFIXES:
             return s
     sys.exit("this interpreter loads no stable-ABI extensions")
 

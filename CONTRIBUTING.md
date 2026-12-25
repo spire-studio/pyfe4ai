@@ -41,7 +41,7 @@ docker run --rm -e PYFE4AI_TEST_PAIRING_GROUP=MNT224 pyfe4ai-pairing
 on the `PATH`; `python tools/build_rust.py` rebuilds it in place (`--offline`:
 cached crates only). There are two build modes:
 
-| | Default | Stable ABI |
+| | Default up to CPython 3.13 | Stable ABI (always on 3.14 and later) |
 |---|---|---|
 | Select | -- (`tools/build_rust.py --no-abi3` also when `PYFE4AI_ABI3` is set) | `PYFE4AI_ABI3=1` or `tools/build_rust.py --abi3` (cargo feature `abi3`, PyO3's `abi3-py310`) |
 | Library | `pyfe4ai/_rust_native.cpython-3XY-<platform>.so` | `pyfe4ai/_rust_native.abi3.so` (`.pyd` on Windows) |
@@ -86,6 +86,22 @@ Rust crates it links (from `rust/native/Cargo.lock`). After a change to a
 (`--check` tells whether it is current); the script fails on a license that
 asks for more than attribution.
 
+### Release files
+
+`.github/workflows/wheels.yml` builds the wheels (Linux and macOS, x86-64 and
+ARM64, stable ABI) and the source distribution, and runs the full suite on
+every wheel. It runs on pull requests that touch the packaging, and by hand;
+only a run by hand can upload to TestPyPI or PyPI, after an approval in the
+environment of that name, and to PyPI only from the tag of the version. Upload
+no wheel built on your own machine: the library names its directories. To look
+at a build of your own:
+
+```bash
+PYFE4AI_ABI3=1 python -m build                        # the sdist and, from it, this platform's abi3 wheel
+python tools/check_dist.py dist/                      # names, licenses, unexpected files, local paths
+python tools/smoke_test.py --expect native            # after installing the wheel in a fresh environment
+```
+
 ## Running Tests
 
 Run all tests, or the `core` lane, which needs no pairing backend (selected by marks, see below):
@@ -107,7 +123,7 @@ The tests are grouped by topic, one directory each:
 
 | Directory | What |
 |---|---|
-| `tests/api/` | `pyfe4ai.create()`, the registry and its derived tables, the scheme status, exceptions and warnings, the benchmark commands |
+| `tests/api/` | `pyfe4ai.create()`, the registry and its derived tables, the scheme status, exceptions and warnings, the benchmark commands, the packaging |
 | `tests/config/` | typed configurations, client lists, the parameter cache, the serialized records and their versions |
 | `tests/params/` | security profiles, the Ring-LWE parameters, the wide-error LWE bounds |
 | `tests/backend/` | the backend interface (both implementations, the static boundary of the extension), `backend_info()`, the missing-extension notice |

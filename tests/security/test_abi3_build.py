@@ -16,6 +16,7 @@ import importlib.machinery
 import os
 import pickle
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -207,21 +208,61 @@ def test_forked_child_converts_wide_samples_like_the_parent():
 # ---------------------------------------------------------------- build switch
 
 
-def test_build_rust_names_the_stable_abi_library_as_setuptools_does():
-    sys.path.insert(0, str(ROOT / "tools"))
-    try:
-        import build_rust
-    finally:
-        sys.path.pop(0)
-    assert build_rust.suffix(False) == sysconfig.get_config_var("EXT_SUFFIX")
-    abi3 = build_rust.suffix(True)
-    assert abi3 in importlib.machinery.EXTENSION_SUFFIXES and (".abi3" in abi3 or abi3 == ".pyd")
-    get_abi3_suffix = pytest.importorskip("setuptools.command.build_ext").get_abi3_suffix
+def test_the_stable_abi_library_has_the_name_every_version_loads(monkeypatch):
+    """Failed on CPython 3.15 before the fix: tools/build_rust.py and setuptools took its new suffix
+    .abi3-<platform>.so, which 3.10 to 3.14 do not load, for a wheel that says it is for them too."""
+    build_rust = runpy.run_path(str(ROOT / "tools" / "build_rust.py"))
+    assert build_rust["suffix"](False) == sysconfig.get_config_var("EXT_SUFFIX")
+    abi3 = build_rust["suffix"](True)
+    assert abi3 in importlib.machinery.EXTENSION_SUFFIXES and abi3 in (".abi3.so", ".pyd")
 
-    assert abi3 == get_abi3_suffix()
+    setuptools = pytest.importorskip("setuptools")
+    if sysconfig.get_config_var("Py_GIL_DISABLED"):
+        pytest.skip("no extension on a free-threaded build")
+    monkeypatch.setenv("PYFE4AI_ABI3", "1")
+    monkeypatch.delenv("PYFE4AI_NO_NATIVE", raising=False)
+    calls = []
+    monkeypatch.setattr(setuptools, "setup", lambda **kw: calls.append(kw))
+    runpy.run_path(str(ROOT / "setup.py"))
+    cmd = setuptools.Distribution({"name": "pyfe4ai", **calls[0]}).get_command_obj("build_ext")
+    cmd.ensure_finalized()
+    assert os.path.basename(cmd.get_ext_filename("pyfe4ai._rust_native")) == "_rust_native" + abi3
 
 
 # ---------------------------------------------------------------- NOTICE-THIRD-PARTY
+
+
+@pytest.mark.parametrize("version, value, abi3", [
+    ((3, 13), None, False), ((3, 13), "0", False), ((3, 13), "1", True),
+    ((3, 14), None, True), ((3, 14), "0", True), ((3, 15), None, True),
+])
+def test_the_stable_abi_is_the_default_from_python_3_14_on(monkeypatch, version, value, abi3):
+    """Failed before the fix: the version-specific build calls a C API function that CPython 3.14 took
+    away, so an installation from source had no extension there, and pip said nothing."""
+    setuptools = pytest.importorskip("setuptools")
+
+    monkeypatch.delenv("PYFE4AI_NO_NATIVE", raising=False)
+    monkeypatch.delenv("PYFE4AI_ABI3", raising=False)
+    if value is not None:
+        monkeypatch.setenv("PYFE4AI_ABI3", value)
+    monkeypatch.setattr(sys, "version_info", version)
+    monkeypatch.setattr(sysconfig, "get_config_var", lambda name: None)
+    calls = []
+    monkeypatch.setattr(setuptools, "setup", lambda **kw: calls.append(kw))
+    runpy.run_path(str(ROOT / "setup.py"))
+    assert [e.py_limited_api for e in calls[0]["ext_modules"]] == [abi3]
+    assert runpy.run_path(str(ROOT / "tools" / "build_rust.py"))["abi3_requested"]() == abi3
+
+
+def test_free_threaded_python_gets_no_extension(monkeypatch):
+    setuptools = pytest.importorskip("setuptools")
+
+    monkeypatch.delenv("PYFE4AI_NO_NATIVE", raising=False)
+    monkeypatch.setattr(sysconfig, "get_config_var", lambda name: 1 if name == "Py_GIL_DISABLED" else None)
+    calls = []
+    monkeypatch.setattr(setuptools, "setup", lambda **kw: calls.append(kw))
+    runpy.run_path(str(ROOT / "setup.py"))
+    assert calls[0]["ext_modules"] == []
 
 
 def _licenses():
@@ -240,11 +281,10 @@ def test_the_project_has_one_license_file():
     assert names == ["LICENSE"]
 
 
-@pytest.mark.filterwarnings("ignore")    # setuptools on the form of the license field
 def test_the_notice_goes_into_the_wheel(monkeypatch):
     """setuptools copies the files its license-files patterns match into every wheel and sdist; the
     notice of the crates must be one of them, next to LICENSE."""
-    dist = pytest.importorskip("setuptools").Distribution()
+    dist = pytest.importorskip("setuptools", minversion="77").Distribution()     # PEP 639, as pyproject.toml asks
     monkeypatch.chdir(ROOT)
     dist.parse_config_files(["pyproject.toml"])
     assert {"LICENSE", _licenses().OUT.name} <= set(dist.metadata.license_files)
