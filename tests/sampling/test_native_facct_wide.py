@@ -363,6 +363,62 @@ def test_a_busy_xof_random_refuses_other_draws():
     assert rng._counter == 6
 
 
+class _InterruptedLock:
+    """``_XOF_LOCK`` with *handler* run once right after it is taken, as CPython
+    3.14 runs a signal handler at the ``with`` statement."""
+
+    def __init__(self, handler):
+        self.lock, self.handler = su._XOF_LOCK, handler
+
+    def __enter__(self):
+        assert self.lock.acquire(timeout=5), "the handler waits for the lock of the code it interrupts"
+        handler, self.handler = self.handler, None
+        if handler is not None:
+            handler()
+
+    def __exit__(self, *exc):
+        self.lock.release()
+
+
+@pytest.mark.parametrize("same", [False, True], ids=["another-instance", "the-same-instance"])
+@pytest.mark.parametrize("native", [False, True], ids=["one-call", "native-draw"])
+def test_a_draw_in_a_handler_that_interrupts_a_claim(monkeypatch, same, native):
+    rng, other = su.XofRandom(b"\x07" * 32), su.XofRandom(b"\x08" * 32)
+    drawn_from, starts = (rng if same else other), []
+    monkeypatch.setattr(su, "_XOF_LOCK", _InterruptedLock(lambda: starts.append(drawn_from._claim(3))))
+    if native:
+        starts.append(rng._claim_dynamic(lambda start: (start, 2)))
+    else:
+        starts.append(rng._claim(2))
+    assert starts == [0, 3 if same else 0]  # no block is claimed twice
+    assert rng._counter == (5 if same else 2) and rng._busy is None and other._counter == (0 if same else 3)
+
+
+def test_the_end_of_a_native_draw_does_not_wait_for_the_lock():
+    """A handler that interrupts a claim (lock held) may wait for another
+    thread's native draw; that draw must be able to end."""
+    rng = su.XofRandom(b"\x09" * 32)
+    drawing, go_on, done = threading.Event(), threading.Event(), threading.Event()
+
+    def draw(start):
+        drawing.set()
+        assert go_on.wait(10)
+        return None, 4
+
+    def run():
+        rng._claim_dynamic(draw)
+        done.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert drawing.wait(10)
+    with su._XOF_LOCK:
+        go_on.set()
+        assert done.wait(5), "the draw waits for the lock"
+    thread.join(10)
+    assert rng._counter == 4 and rng._busy is None
+
+
 _SIGNAL = """
 import signal, sys, time
 from pyfe4ai import backend as nb

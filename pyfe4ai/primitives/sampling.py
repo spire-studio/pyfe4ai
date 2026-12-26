@@ -259,13 +259,15 @@ def discrete_gaussian_matrix(
     return [flat[i * cols:(i + 1) * cols] for i in range(rows)]
 
 
-# Guards the counter claims of every XofRandom. Its critical sections make no
-# calls, so no signal handler or finalizer can run inside them (CPython runs
-# those only at calls and backward jumps) and none of them waits for it; it is
-# never held while drawing. A forked child gets a new one, as the parent's may
-# be held at the fork.
-_XOF_LOCK = threading.Lock()
-forksafe.renew_lock(sys.modules[__name__], "_XOF_LOCK")
+# Guards the counter claims of every XofRandom; never held while drawing. It is
+# reentrant: CPython 3.14 runs signal handlers and finalizers right after a
+# ``with`` statement has taken its lock, and one that draws from an XofRandom
+# must not wait for the code it interrupts. That code reads the counter only
+# after it has marked the instance busy, so a claim made in between is seen and
+# no block is claimed twice. A forked child gets a new lock, as the parent's
+# may be held at the fork.
+_XOF_LOCK = threading.RLock()
+forksafe.renew_lock(sys.modules[__name__], "_XOF_LOCK", threading.RLock)
 
 
 class XofRandom:
@@ -301,9 +303,13 @@ class XofRandom:
         while True:
             with _XOF_LOCK:
                 owner = self._busy
-                start = self._counter
                 if owner is None:
-                    self._counter = start + calls
+                    self._busy = me  # before the counter is read, see _XOF_LOCK
+                    try:
+                        start = self._counter
+                        self._counter = start + calls
+                    finally:
+                        self._busy = None
             if owner is None:
                 return start
             self._wait_or_refuse(owner, me)
@@ -315,20 +321,21 @@ class XofRandom:
         *draw* runs without any lock held, then the counter advances by
         *calls*. Returns *result*."""
         me = threading.get_ident()
-        while True:
-            with _XOF_LOCK:
-                owner = self._busy
-                start = self._counter
-                if owner is None:
-                    self._busy = me
-            if owner is None:
-                break
-            self._wait_or_refuse(owner, me)
-        calls = 0
+        start, calls = None, 0
         try:
+            while start is None:
+                with _XOF_LOCK:
+                    owner = self._busy
+                    if owner is None:
+                        self._busy = me  # before the counter is read, see _XOF_LOCK
+                        start = self._counter
+                if start is None:
+                    self._wait_or_refuse(owner, me)
             result, calls = draw(start)
         finally:
-            with _XOF_LOCK:
+            if start is not None:
+                # Without the lock: while the mark is set only this thread writes the
+                # counter, and the thread holding the lock may be waiting for this end.
                 self._counter = start + calls
                 self._busy = None
         return result

@@ -9,8 +9,9 @@ the schemes run their Python implementation, and pairing-based schemes need
 a charm-crypto group (BLS12-381 comes only from the extension). Set
 ``PYFE4AI_NO_NATIVE=1`` to skip it. ``PYFE4AI_ABI3=1`` builds it for the
 stable ABI instead of this interpreter (``_rust_native.abi3.so``, one library
-for CPython 3.10 and later, and a ``cp310-abi3`` wheel). In a source
-checkout::
+for CPython 3.10 and later, and a ``cp310-abi3`` wheel); on CPython 3.14 and
+later that is the default. The free-threaded builds of CPython get no
+extension. In a source checkout::
 
     python tools/build_rust.py [--abi3]
 """
@@ -19,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import sysconfig
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
@@ -28,6 +30,11 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 class BuildRust(build_ext):
     """build_ext that builds the Rust extension with cargo instead of a C compiler."""
+
+    def get_ext_filename(self, fullname: str) -> str:
+        # setuptools names a stable-ABI library .abi3-<platform>.so on CPython 3.15, which the versions
+        # before it do not load, although the wheel (cp310-abi3) is for them too
+        return re.sub(r"\.abi3-[^.]+\.so$", ".abi3.so", super().get_ext_filename(fullname))
 
     def build_extension(self, ext) -> None:
         dest = os.path.abspath(self.get_ext_fullpath(ext.name))
@@ -55,12 +62,12 @@ class BuildRust(build_ext):
 
 
 def _abi3() -> bool:
-    """``PYFE4AI_ABI3`` set, and neither empty nor ``0`` (as ``tools/build_rust.py`` reads it)."""
-    return os.environ.get("PYFE4AI_ABI3", "") not in ("", "0")
+    """``PYFE4AI_ABI3`` set, and neither empty nor ``0``, or CPython 3.14 or later (as in ``tools/build_rust.py``)."""
+    return os.environ.get("PYFE4AI_ABI3", "") not in ("", "0") or sys.version_info >= (3, 14)
 
 
 def _extensions() -> list:
-    if os.environ.get("PYFE4AI_NO_NATIVE"):
+    if os.environ.get("PYFE4AI_NO_NATIVE") or sysconfig.get_config_var("Py_GIL_DISABLED"):
         return []
     return [Extension("pyfe4ai._rust_native", sources=[], optional=True, py_limited_api=_abi3())]
 

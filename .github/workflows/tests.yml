@@ -21,14 +21,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Conda
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@v4
         with:
           activate-environment: pyfe4ai
           environment-file: environment.yml
-          auto-activate-base: false
+          auto-activate: false
+          conda-remove-defaults: true
 
       # the dependencies are those of pyproject.toml; this lane tests the
       # Python implementation, so the native extension is not built
@@ -84,10 +85,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -154,7 +155,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install build dependencies
         run: |
@@ -196,11 +197,12 @@ jobs:
           dpkg -s libpbc-dev | grep '^Version'
 
       - name: Set up Conda
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@v4
         with:
           activate-environment: pyfe4ai
           environment-file: environment.yml
-          auto-activate-base: false
+          auto-activate: false
+          conda-remove-defaults: true
 
       - name: Install project with test and pairing extras
         shell: bash -l {0}

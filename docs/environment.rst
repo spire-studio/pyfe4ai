@@ -49,7 +49,8 @@ the same settings at runtime.
    * - ``PYFE4AI_ABI3``
      - set at **installation** (``1``): ``pip install`` and
        ``tools/build_rust.py`` build the Rust extension for the stable ABI,
-       one library for CPython 3.10 and later (:doc:`install`)
+       one library for CPython 3.10 and later (:doc:`install`). On CPython
+       3.14 and later they always do
      - --
 
 :func:`pyfe4ai.backend_info() <pyfe4ai.backend.backend_info>` reports the values in effect. Set the
