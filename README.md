@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/spire-studio/pyfe4ai/releases"><img src="https://img.shields.io/github/v/release/spire-studio/pyfe4ai?color=green" alt="Latest release"></a>
+  <a href="https://pypi.org/project/pyfe4ai/"><img src="https://img.shields.io/pypi/v/pyfe4ai?color=green" alt="PyPI version"></a>
   <a href="https://github.com/spire-studio/pyfe4ai/actions/workflows/tests.yml"><img src="https://github.com/spire-studio/pyfe4ai/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
   <a href="https://github.com/spire-studio/pyfe4ai/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"></a>
   <a href="https://github.com/spire-studio/pyfe4ai/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-orange" alt="License: Apache 2.0"></a>
@@ -70,15 +70,16 @@ PyFE4AI needs Python 3.10 or later:
 pip install pyfe4ai
 ```
 
-The wheels for Linux (x86-64 and ARM64, glibc 2.28 or later) and macOS (Apple
-silicon and Intel) contain the optional Rust extension. It runs the Ring-LWE,
-dense-LWE and threshold hot paths with the same outputs as the Python code, and
-provides ristretto255 and BLS12-381, the default group of the pairing-based
-schemes. On other platforms `pip` installs the source distribution, which
-builds the extension only with a Rust toolchain (`cargo`, 1.87 or later) on the
-`PATH`. Without the extension the library runs its Python implementation, about
-5 to 40 times slower on the lattice schemes, and says so once with an
-`FEWarning`. Windows is not tested.
+If an earlier version is installed, use `pip install --upgrade pyfe4ai`; without
+`--upgrade`, `pip` keeps the old one.
+
+The wheels for Linux (glibc 2.28 or later) and macOS contain the optional Rust
+extension. On other platforms, and in a clone, `pip` builds from source, with
+the extension only if a Rust toolchain is installed. Without the extension the
+lattice schemes run in Python, about 5 to 40 times slower, and the
+pairing-based schemes are not available unless charm-crypto is installed.
+Windows is not tested. [Installation](https://spire-studio.github.io/pyfe4ai/docs/install.html) has the details, and
+`pyfe4ai.backend_info()` reports which implementation runs.
 
 To work on the library, install it from a clone:
 
@@ -91,10 +92,8 @@ pip install -e ".[test]"              # editable, with pytest
 python -m pytest -m core -q           # the tests that need no pairing backend
 ```
 
-`pyfe4ai.backend_info()` reports which implementation runs.
-[Installation](https://spire-studio.github.io/pyfe4ai/docs/install.html) covers the build options and
-[Environment variables](https://spire-studio.github.io/pyfe4ai/docs/environment.html) the runtime settings; pairing
-curves other than BLS12-381 need charm-crypto (see
+[Environment variables](https://spire-studio.github.io/pyfe4ai/docs/environment.html) lists the runtime settings.
+Pairing curves other than BLS12-381 need charm-crypto (see
 [Pairing-Based Schemes](#pairing-based-schemes)).
 
 ## Usage
@@ -174,7 +173,9 @@ experimental (such as `distributed_keygen` and `ml_servers`), the identity
 directory `pyfe4ai.ac` and pickles are not covered; see the
 [compatibility policy](https://spire-studio.github.io/pyfe4ai/docs/compatibility.html).
 
-**Upgrading from 0.4 or 0.5.** Check these points first:
+**Upgrading from 0.4 or 0.5.** The command is `pip install --upgrade pyfe4ai`;
+without `--upgrade`, `pip` keeps the installed version. Check these points
+first:
 
 - `mcfe/lwe_decentralized` is now *experimental* and refuses to derive key
   shares from earlier keys: run the setup again.
@@ -549,8 +550,14 @@ and [PBC 1.0.0](https://crypto.stanford.edu/pbc/) first (e.g.
 [`docker/Dockerfile.pairing`](https://github.com/spire-studio/pyfe4ai/blob/main/docker/Dockerfile.pairing)):
 
 ```bash
+pip install "pyfe4ai[pairing]"
+```
+
+In a clone, with the pairing tests on MNT224:
+
+```bash
 pip install -e ".[test,pairing]"
-PYFE4AI_TEST_PAIRING_GROUP=MNT224 python -m pytest -m extended -q   # the pairing tests on MNT224
+PYFE4AI_TEST_PAIRING_GROUP=MNT224 python -m pytest -m extended -q
 ```
 
 The Docker image has all of them (it does not build the Rust extension, so

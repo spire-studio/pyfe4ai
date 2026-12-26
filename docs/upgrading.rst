@@ -125,9 +125,10 @@ Rebuild the Rust extension
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The native code of 0.4.0 to 0.5.0 had timing differences that depended on
-secret values (:ref:`side-channels`). 1.0 changes these paths, so rebuild the
-extension when you upgrade (``pip install -e .``, or ``python
-tools/build_rust.py`` in a checkout) and check with ``pyfe4ai.backend_info()``
+secret values (:ref:`side-channels`). 1.0 changes these paths, so replace the
+extension when you upgrade (``pip install --upgrade pyfe4ai``, whose binary wheels
+contain the new one; in a clone ``pip install -e .`` or ``python
+tools/build_rust.py``) and check with ``pyfe4ai.backend_info()``
 that its version is the new one (:doc:`install`). Nothing is guaranteed to be
 constant-time.
 

@@ -215,7 +215,8 @@ other means: the combiner refuses partials of two sharings of one key
 (:class:`~pyfe4ai.core.versions.MixedSharingsError`; prepare
 the round again), but partials without an id combine only with each other,
 so dropping it on every side would let two sharings be mixed unnoticed.
-``examples/mcfe_ring_lwe_threshold_demo.py`` runs both the scheme classes and
+``examples/mcfe_ring_lwe_threshold_demo.py`` in the repository runs both the
+scheme classes and
 the adapter.
 
 Policy-gated aggregation
@@ -995,7 +996,8 @@ inference through :func:`~pyfe4ai.ml.encrypt_features` and :func:`~pyfe4ai.ml.co
 classes)*: inference through the scheme class only, for the reason given
 above; *none*: not for federated learning or inference, for the reason given
 above. The assumptions of each scheme are in :doc:`/choosing`, its review
-status in :doc:`/security`. ``python benchmarks/run.py fl-coverage`` checks the
+status in :doc:`/security`. ``python benchmarks/run.py fl-coverage`` in a
+source checkout checks the
 aggregation path scheme by scheme.
 
 .. list-table::
@@ -1244,7 +1246,8 @@ authority can always obtain the predictions. A data owner that encrypts
 repeatedly keeps one :class:`~pyfe4ai.ml.ModelInputEncryptor`, which refuses a
 rolled-back or forked slot list across its encryptions.
 
-``examples/bcfe_ml_inference.py`` runs it. The architectures are
+``examples/bcfe_ml_inference.py`` in the repository runs it. The architectures
+are
 :meth:`~pyfe4ai.ml.CircuitModel.logistic_regression` (a decision),
 :meth:`~pyfe4ai.ml.CircuitModel.linear_classifier` (an argmax over ``k``
 classes) and :meth:`~pyfe4ai.ml.CircuitModel.mlp` (one hidden ReLU layer,

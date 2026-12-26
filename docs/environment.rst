@@ -43,14 +43,17 @@ the same settings at runtime.
        key generator's config takes precedence
      - ``cache_dir`` in the config
    * - ``PYFE4AI_NO_NATIVE``
-     - set at **installation**: ``pip install`` does not build the Rust
-       extension
+     - set at **installation**, when ``pip`` builds the package (from a
+       clone or the source distribution): the Rust extension is not built.
+       A binary wheel contains it already; ``PYFE4AI_BACKEND=python`` runs
+       the Python code instead
      - --
    * - ``PYFE4AI_ABI3``
-     - set at **installation** (``1``): ``pip install`` and
-       ``tools/build_rust.py`` build the Rust extension for the stable ABI,
-       one library for CPython 3.10 and later (:doc:`install`). On CPython
-       3.14 and later they always do
+     - set at **installation** (``1``), when ``pip`` builds the package:
+       ``pip install`` and ``tools/build_rust.py`` build the Rust extension
+       for the stable ABI, one library for CPython 3.10 and later
+       (:doc:`install`). On CPython 3.14 and later they always do. The
+       binary wheels are built this way
      - --
 
 :func:`pyfe4ai.backend_info() <pyfe4ai.backend.backend_info>` reports the values in effect. Set the
