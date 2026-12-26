@@ -461,11 +461,11 @@ dependencies = [
 
 [[package]]
 name = "pyfe4ai-core"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "pyfe4ai-native"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "ark-bls12-381",
  "ark-ec",

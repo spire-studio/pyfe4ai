@@ -59,19 +59,13 @@ environment variable ``PYFE4AI_BACKEND=native``, not under an explicit
 ``"python"`` -- the library issues one
 :class:`~pyfe4ai.core.exceptions.FEWarning` per process
 (:data:`MISSING_EXTENSION_NOTICE`, attributed to the application's call): the
-Python implementation is about 5 to 35 times slower on the lattice schemes
-(one thread, ``security_profile="standard"``, ``benchmarks/run.py fl-compare``
-on an Apple M2 Max, October 2026, each scheme's default ciphertext format:
-MCFE Ring-LWE with 10^4 elements and JSON ciphertexts 341 / 157 ms per
-client / aggregator against 18 / 7.5 ms natively; dense-LWE MCFE with 200
-elements 541 / 548 ms against 92 / 100 ms; threshold MCFE with 10^4
-elements and binary ciphertexts, ``s = 3``, ``t = 2``: 488 ms per client,
-275 ms per partial decryption and 684 ms for the aggregator against 26, 8
-and 28 ms; ``benchmarks/PERFORMANCE.md`` has the binary format of MCFE
-Ring-LWE and more; the gap grows with native threads), and the BLS12-381
-pairing group has no Python implementation. Build the extension
-(``python tools/build_rust.py`` in a
-source checkout, or ``pip install`` with a Rust toolchain on the ``PATH``);
+Python implementation is about 5 to 40 times slower on the lattice schemes
+(one thread, ``security_profile="standard"``; ``benchmarks/PERFORMANCE.md``
+in the repository has the measurements, and the gap grows with native
+threads), and the BLS12-381 pairing group has no Python implementation. The
+binary wheels for Linux and macOS contain the extension; elsewhere, build it
+(``pip install`` with a Rust toolchain on the ``PATH``, or
+``python tools/build_rust.py`` in a source checkout);
 or select ``"python"`` (``PYFE4AI_BACKEND=python``, :func:`set_backend`) or
 filter the warning to silence it, e.g.
 ``warnings.filterwarnings("ignore", "the native extension", FEWarning)``.
@@ -209,8 +203,9 @@ _bigint_widen = 0
 #: The text of the missing-extension notice (see the module docstring).
 MISSING_EXTENSION_NOTICE = (
     "the native extension pyfe4ai._rust_native is not built: pyfe4ai runs its Python implementation, about 5 to "
-    "35 times slower on the lattice schemes, and has no BLS12-381 pairing group. Install pyfe4ai from source with "
-    "a Rust toolchain (cargo) on the PATH to build it, as described under Installation in the documentation; "
+    "40 times slower on the lattice schemes, and has no BLS12-381 pairing group. The binary wheels for Linux and "
+    "macOS contain it; elsewhere, install pyfe4ai from source with a Rust toolchain (cargo) on the PATH, as "
+    "described under Installation in the documentation; "
     "PYFE4AI_BACKEND=python or a warnings filter on this FEWarning silences this notice"
 )
 

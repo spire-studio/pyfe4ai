@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/lockup-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/lockup.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/spire-studio/pyfe4ai/main/assets/branding/lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/spire-studio/pyfe4ai/main/assets/branding/lockup.svg">
     <img src="https://raw.githubusercontent.com/spire-studio/pyfe4ai/main/assets/branding/lockup.png" alt="PyFE4AI" width="340">
   </picture>
 </p>
@@ -64,7 +64,23 @@ speeds up the lattice schemes.
 
 ## Quick Start
 
-PyFE4AI is installed from a clone of this repository (Python 3.10 or later):
+PyFE4AI needs Python 3.10 or later:
+
+```bash
+pip install pyfe4ai
+```
+
+The wheels for Linux (x86-64 and ARM64, glibc 2.28 or later) and macOS (Apple
+silicon and Intel) contain the optional Rust extension. It runs the Ring-LWE,
+dense-LWE and threshold hot paths with the same outputs as the Python code, and
+provides ristretto255 and BLS12-381, the default group of the pairing-based
+schemes. On other platforms `pip` installs the source distribution, which
+builds the extension only with a Rust toolchain (`cargo`, 1.87 or later) on the
+`PATH`. Without the extension the library runs its Python implementation, about
+5 to 40 times slower on the lattice schemes, and says so once with an
+`FEWarning`. Windows is not tested.
+
+To work on the library, install it from a clone:
 
 ```bash
 git clone https://github.com/spire-studio/pyfe4ai.git
@@ -74,14 +90,6 @@ conda activate pyfe4ai
 pip install -e ".[test]"              # editable, with pytest
 python -m pytest -m core -q           # the tests that need no pairing backend
 ```
-
-With a Rust toolchain (`cargo`) on the `PATH`, `pip install` also builds the
-optional Rust extension; the first build downloads its crates from crates.io.
-The extension runs the Ring-LWE, dense-LWE and threshold hot paths with the
-same outputs as the Python code, and provides ristretto255 and BLS12-381, the
-default group of the pairing-based schemes. Without it the library runs its
-Python implementation, about 5 to 40 times slower on the lattice schemes, and
-says so once with an `FEWarning`.
 
 `pyfe4ai.backend_info()` reports which implementation runs.
 [Installation](https://spire-studio.github.io/pyfe4ai/docs/install.html) covers the build options and
@@ -151,7 +159,7 @@ list. The classes can also be imported by name, for example
 
 Next steps: [Quick start](https://spire-studio.github.io/pyfe4ai/docs/quickstart.html) continues with several clients
 and real parameters, [Choosing a scheme](https://spire-studio.github.io/pyfe4ai/docs/choosing.html) explains the
-families, and [`examples/`](examples/README.md) has a runnable script per
+families, and [`examples/`](https://github.com/spire-studio/pyfe4ai/blob/main/examples/README.md) has a runnable script per
 family.
 
 ## Stability and Upgrading
@@ -206,13 +214,13 @@ need a pairing group.
 | **MIFE** (multi-input) | DDH, Damgård-DDH, LWE, FullySec-LWE, Paillier | [ACFGU18](https://eprint.iacr.org/2017/972.pdf) (CRYPTO '18), Fig. 4 + ALS16 / ABDP15 |
 | | DDH over ristretto255 *(unreviewed)* | ACFGU18 Fig. 4 + ABDP15 in ristretto255 |
 | | Ring-LWE | ACFGU18 Fig. 4 as in [BMMS21](https://eprint.iacr.org/2021/046.pdf), Sec. 6 |
-| | FH-IPE *(pairing)* | ACFGU18, Fig. 12 |
+| | FH-IPE *(pairing)* | ACFGU18, Fig. 18 |
 | | FH-Multi-IPE *(pairing)* | [DOT18](https://eprint.iacr.org/2018/061.pdf) (PKC '18), Sec. 3.1 |
 | **MCFE** (multi-client) | DDH | [CDGPP18](https://eprint.iacr.org/2017/989.pdf) (ASIACRYPT '18) |
 | | DDH over ristretto255 *(unreviewed)* | CDGPP18 in ristretto255, labels hashed with [RFC 9380](https://www.rfc-editor.org/rfc/rfc9380) |
 | | Damgård-DDH (MDDH), Paillier (DCR), LWE, FullySec-LWE | [ABMPSW20](https://inria.hal.science/hal-02948657) (SCN '20), Figs. 2–4 of the HAL version (ePrint 2020/788 numbers them differently) |
 | | Ring-LWE | BMMS21, Sec. 6 (identity-based MCFE) |
-| | FH-Multi-IPE *(pairing)* | [AGT21b](https://doi.org/10.1007/978-3-030-90453-1_8) (TCC '21), Sec. 6.2 |
+| | FH-Multi-IPE *(pairing)* | [AGT21b](https://doi.org/10.1007/978-3-030-90453-1_8) (TCC '21), Sec. 4.2 |
 | | KP-AB, attribute-based *(pairing, known-insecure)* | NPP22, Sec. 5.2 (see [Known Issues](#known-issues--security-notice)) |
 | | KP-AB with an attribute set per client *(pairing, known-insecure)* | NPP22, Sec. 5.4 (see [Known Issues](#known-issues--security-notice)) |
 | **Decentralized** | dMCFE-DDH *(experimental carry mask)*, dMCFE-LWE *(experimental carry mask)*, dMCFE-Paillier | ABMPSW20 (HAL version), App. D, Fig. 14 (DMCFE from MCFE) |
@@ -301,7 +309,7 @@ together, and none holds the master key. The **identity directory**
 ## Scheme Status
 
 Every scheme has a review status, declared in the registry
-[`pyfe4ai/core/registry.py`](pyfe4ai/core/registry.py) and available at runtime
+[`pyfe4ai/core/registry.py`](https://github.com/spire-studio/pyfe4ai/blob/main/pyfe4ai/core/registry.py) and available at runtime
 as `pyfe4ai.get_scheme_status("family/variant")`:
 
 - **reviewed**: checked against the cited construction; no defect known.
@@ -375,7 +383,7 @@ The *Tier* column is the scheme's tier in the 1.x compatibility policy, derived 
 | `mife/damgard` | reviewed | adapted | stable | ACFGU18 Fig. 4 + ALS16 (DDH, Fig. 7) | slots share the group and h (the matrix A of Fig. 7) |
 | `mife/ring_lwe` | reviewed | adapted | stable | BMMS21 Sec. 6 MIFE-compiler (ACFGU18) | slots share a; parameters sized for dimension n * eta, with the Sec. 4.2 widths for bound 3X (ACFGU18 Fig. 4, footnote 12) and sigma1 times a packing factor for ciphertexts of up to ring_n vectors; the IPFE of every slot (BMMS21 Sec. 4) is selectively secure, so the guarantee is the selective analogue of ACFGU18 Thm. 3 (which assumes a many-AD-IND IPFE; the paper does not state this analogue) |
 | `mife/fullysec_lwe` | reviewed | adapted | stable | ACFGU18 Fig. 4 + ALS16 (LWE, Fig. 8) | slots share A; parameters derived for dimension n * eta and bound 3X (ACFGU18 footnote 14), m = 4 n log2 q |
-| `mife/fh_ipe_pairing` | reviewed | adapted | stable | ACFGU18 Fig. 12 (k = 1) | one r per key shared by all slots; per-slot FH-IPFE as in mcfe/fh_ipe (LV16 padding of App. B); asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
+| `mife/fh_ipe_pairing` | reviewed | adapted | stable | ACFGU18 Fig. 18 (Fig. 12 over Fig. 7, k = 1) | one r per key shared by all slots; per-slot FH-IPFE as in mcfe/fh_ipe (LV16 padding of App. B); asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
 | `mife/fh_multi_ipe_pairing` | reviewed | adapted | stable | DOT18 Sec. 3.1 (bounded, k-LIN, k = sec_level) | n >= 2 enforced (zero sharing r_i); no Remark B.1 SKE layer, so hiding assumes every slot contributes a ciphertext; slot i's client holds B^_i and can decode its own slot of a key; keys are group elements only, decryption does not need y |
 | `mife/ab_uipfe_pairing` | experimental | faithful | experimental | DMPT25 App. A.1.1 (weak MI-AB-UIPFE) over Sec. 5.1 with the slotted IPFE of LL20 App. A Constr. 52; k = 1 | no labels: a key holder combines any ciphertexts of a slot (not for FL: it reads the change of a client's input between rounds); Thm. 10 (security against legitimate keys, a proof sketch); the published security argument does not cover the construction as printed (the details will be published once the authors have been notified); App. A.2 (any keys) not implemented; no ndarray helpers |
 | `mife/ddh_threshold` | reviewed | adapted | stable | ACFGU18 Fig. 4 + ABDP15 + Shamir (TAPFed setting) | the functional key (d_i, z) is Shamir-shared mod q; any t servers interpolate in the exponent (threshold-ElGamal style), as mcfe/ddh_threshold; the ABDP15 IPFE of every slot is selectively secure, so the guarantee is the selective analogue of ACFGU18 Thm. 3 (which assumes a many-AD-IND IPFE; the paper does not state this analogue); the threshold layer rests on the standard simulation of partial decryptions (static corruption of fewer than t servers, honest-but-curious) and has no proof of correctness or robustness; the theorem of TAPFed (Thm. 1) is about another construction |
@@ -388,7 +396,7 @@ The *Tier* column is the scheme's tier in the 1.x compatibility policy, derived 
 | `mcfe/damgard` | reviewed | faithful | stable | ABMPSW20 (HAL) Fig. 2 (D_k-MDDH) | k = mddh_k (default 1, where it equals CDGPP18) |
 | `mcfe/ring_lwe` | reviewed | adapted | stable | BMMS21 Sec. 6 MCFE-compiler (identity-based) | functional keys are bound to a label; ndarray values are packed into one ciphertext per chunk, each chunk with its own label pad; parameters as mife/ring_lwe (widths for bound 3X) without its packing factor |
 | `mcfe/fullysec_lwe` | reviewed | adapted | stable | ABMPSW20 (HAL) Fig. 4, adaptive parameters | signed messages and weights (K = 2nXY + 1, centred decoding); t <- D_{Z,sigma_t} exactly (FACCT) by default, rounded selectable under toy; m0 grows with n log2(2X + 1) |
-| `mcfe/fh_multi_ipe_pairing` | reviewed | adapted | stable | AGT21b Sec. 6.2 (as recapped in NPS24 Sec. 2) | FH-IPFE = ACFGU18 Fig. 12 (n = 1, SXDH) with LV16 padding; asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
+| `mcfe/fh_multi_ipe_pairing` | reviewed | adapted | stable | AGT21b Sec. 4.2, Fig. 1 (Sec. 6.2 of the full version; as recapped in NPS24 Sec. 2) | FH-IPFE = ACFGU18 Fig. 12 (n = 1, SXDH) with LV16 padding; asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
 | `mcfe/fh_multi_ipe_pairing_threshold` | experimental | ad-hoc | experimental | AGT21b FH-MCFE + Shamir | FH-MCFE layer as published; the key exponents Shamir-shared in the exponent ([e^(k)]_2, [z^(k)]_T), partial decryptions in G_T and labelled, client-tagged ciphertexts are our own; FH-IPFE = ACFGU18 Fig. 12 (n = 1, SXDH) with LV16 padding; asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
 | `mcfe/fh_multi_ipe_pairing_decentralized` | reviewed | adapted | stable; experimental: ml_servers | NPS24 Fig. 1 (selective FH-DMCFE) | explicit tag-f, each client's key depends on (tag-f, y_i) only and is derived deterministically; one key per client and tag-f (enforced per client object); FH-IPFE = ACFGU18 Fig. 12 (n = 1, SXDH) with LV16 padding; asymmetric pairing (default BLS12-381); keys carry a random id, never a digest of y |
 | `mcfe/ddh_threshold` | reviewed | adapted | stable; experimental: ml_servers | CDGPP18 + Shamir (TAPFed setting) | the aggregated key is Shamir-shared; any t servers interpolate in the exponent (threshold-ElGamal style); the threshold layer rests on the standard simulation of partial decryptions (static corruption of fewer than t servers, honest-but-curious) and has no proof of correctness or robustness; the theorem of TAPFed (Thm. 1) is about another construction |
@@ -415,7 +423,7 @@ The *Tier* column is the scheme's tier in the 1.x compatibility policy, derived 
 ## Security Profiles
 
 Every key generator accepts a `security_profile` entry in its config
-([`pyfe4ai/core/profiles.py`](pyfe4ai/core/profiles.py)). The default,
+([`pyfe4ai/core/profiles.py`](https://github.com/spire-studio/pyfe4ai/blob/main/pyfe4ai/core/profiles.py)). The default,
 `"toy"`, keeps the small default parameters -- fast, and **not secure**.
 `"standard"` fills in parameters aiming at 128-bit classical security and
 rejects explicit values below them with `FEValidationError`:
@@ -489,7 +497,7 @@ medians of seven runs in a Linux virtual machine on an Apple M4 Pro.
 To run it yourself: `python benchmarks/run.py fl-compare --families ring_lwe
 ring_lwe_threshold lwe --backend native` (or `python`). `PYFE4AI_THREADS=k` lets
 one native call use `k` threads.
-[`benchmarks/PERFORMANCE.md`](benchmarks/PERFORMANCE.md) covers the offline and
+[`benchmarks/PERFORMANCE.md`](https://github.com/spire-studio/pyfe4ai/blob/main/benchmarks/PERFORMANCE.md) covers the offline and
 online phases, the ciphertext formats, several threads and more schemes.
 
 ## Known Issues / Security Notice
@@ -517,8 +525,8 @@ Before you rely on a scheme, read the
   issuance (`distributed_keygen`) needs confidential channels, and the
   identity-based schemes and the identity directory mean key escrow.
 
-Fixed issues are listed in [`SECURITY.md`](SECURITY.md) and
-[`CHANGELOG.md`](CHANGELOG.md).
+Fixed issues are listed in [`SECURITY.md`](https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md) and
+[`CHANGELOG.md`](https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md).
 
 ## Pairing-Based Schemes
 
@@ -538,7 +546,7 @@ Other curves (`pairing_group_param`, e.g. `MNT224` or `BN254`) need
 `charm-crypto-framework`, which is built from source and needs GMP, OpenSSL
 and [PBC 1.0.0](https://crypto.stanford.edu/pbc/) first (e.g.
 `brew install gmp openssl@3 pbc` on macOS; on Linux, build PBC as in
-[`docker/Dockerfile.pairing`](docker/Dockerfile.pairing)):
+[`docker/Dockerfile.pairing`](https://github.com/spire-studio/pyfe4ai/blob/main/docker/Dockerfile.pairing)):
 
 ```bash
 pip install -e ".[test,pairing]"
@@ -573,13 +581,13 @@ CI runs the core lane without the extension and, in the `rust-native` job,
 and on the Python backend (Python 3.10); the `full-research` job (manual
 dispatch, before a release) adds charm-crypto and the pairing tests on
 MNT224. The marks and test groups are described in
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+[`CONTRIBUTING.md`](https://github.com/spire-studio/pyfe4ai/blob/main/CONTRIBUTING.md).
 
 <a id="examples"></a>
-**Examples and benchmarks.** [`examples/`](examples/README.md) has a minimal
+**Examples and benchmarks.** [`examples/`](https://github.com/spire-studio/pyfe4ai/blob/main/examples/README.md) has a minimal
 runnable script per family (`python examples/sife_minimal.py`), all with toy
 parameters; the benchmarks run through `python benchmarks/run.py <command>`
-([`benchmarks/README.md`](benchmarks/README.md)).
+([`benchmarks/README.md`](https://github.com/spire-studio/pyfe4ai/blob/main/benchmarks/README.md)).
 
 <a id="naming-convention"></a>
 **Naming.** A scheme `family/variant` lives in
@@ -625,10 +633,10 @@ variants, then the family, then the rest of the variant in CamelCase, and
   - `_validation.py`: strict integer checks and rounding of scheme inputs
 - `rust/`: sources of the native extension (`rust/native`, PyO3) and of its computation core (`rust/core`)
 - `docs/`: Sphinx documentation (see [Documentation](#documentation))
-- `tests/`: end-to-end and regression tests, by topic (`api/`, `config/`, `params/`, `backend/`, `native/`, `sampling/`, `lattice/`, `primitives/`, `threshold/`, `offline/`, `state/`, `ml/`, `hardening/`, `policy/`, `examples/`), the schemes by family (`sife/`, `mife/`, `mcfe/`, `quadratic/`, `bcfe/`), the security regressions (`security/`) and the records that 1.x must keep reading (`compat/`); pytest marks select groups (see [`CONTRIBUTING.md`](CONTRIBUTING.md))
+- `tests/`: end-to-end and regression tests, by topic (`api/`, `config/`, `params/`, `backend/`, `native/`, `sampling/`, `lattice/`, `primitives/`, `threshold/`, `offline/`, `state/`, `ml/`, `hardening/`, `policy/`, `examples/`), the schemes by family (`sife/`, `mife/`, `mcfe/`, `quadratic/`, `bcfe/`), the security regressions (`security/`) and the records that 1.x must keep reading (`compat/`); pytest marks select groups (see [`CONTRIBUTING.md`](https://github.com/spire-studio/pyfe4ai/blob/main/CONTRIBUTING.md))
 - `examples/`: minimal runnable usage examples
 - `benchmarks/`: the benchmarks, one command each of `benchmarks/run.py` (`python benchmarks/run.py --help`)
-- `tools/`: `build_rust.py` (builds the native extension); `third_party_licenses.py` (writes `NOTICE-THIRD-PARTY`); `gen_site_matrix.py` (the scheme matrix of the project page, from the registry); `ct_bcfe.py` and `gen_ct_data.py` (timing tests of the native code); `params/` (`estimate_dense_lwe.py`, `estimate_wide_lwe.py`, `estimate_ring_lwe.py`, `estimate_rns_modulus.py` regenerate the LWE and Ring-LWE security tables with SageMath and the lattice estimator)
+- `tools/`: `build_rust.py` (builds the native extension); `third_party_licenses.py` (writes `NOTICE-THIRD-PARTY`); `check_dist.py` and `smoke_test.py` (check the release files and an installed package); `gen_site_matrix.py` (the scheme matrix of the project page, from the registry); `ct_bcfe.py` and `gen_ct_data.py` (timing tests of the native code); `params/` (`estimate_dense_lwe.py`, `estimate_wide_lwe.py`, `estimate_ring_lwe.py`, `estimate_rns_modulus.py` regenerate the LWE and Ring-LWE security tables with SageMath and the lattice estimator)
 - `site/`: project landing page (published with the docs to GitHub Pages)
 - `pyproject.toml`: package metadata and the dependencies (extras `test`, `pairing`, `doc`)
 - `environment.yml`: Conda environment (Python and the conda-forge packages); the dependencies come from `pyproject.toml` (`pip install -e ".[test]"`)
@@ -675,22 +683,22 @@ If you use PyFE4AI in your research, please cite it:
   title   = {{PyFE4AI}: Python-based Functional Encryption
              for {AI} Security and Privacy},
   year    = {2026},
-  version = {1.0.0},
+  version = {1.0.1},
   license = {Apache-2.0},
   url     = {https://github.com/spire-studio/pyfe4ai}
 }
 ```
 
-Citation metadata is also in [`CITATION.cff`](CITATION.cff) -- GitHub's
+Citation metadata is also in [`CITATION.cff`](https://github.com/spire-studio/pyfe4ai/blob/main/CITATION.cff) -- GitHub's
 **"Cite this repository"** button in the sidebar gives APA and BibTeX.
 
 ## License
 
-Apache License 2.0; see [`LICENSE`](LICENSE). The licenses of the Rust crates
-that the extension links are in [`NOTICE-THIRD-PARTY`](NOTICE-THIRD-PARTY).
+Apache License 2.0; see [`LICENSE`](https://github.com/spire-studio/pyfe4ai/blob/main/LICENSE). The licenses of the Rust crates
+that the extension links are in [`NOTICE-THIRD-PARTY`](https://github.com/spire-studio/pyfe4ai/blob/main/NOTICE-THIRD-PARTY).
 
 ## Project Policies
 
-- Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Security reporting (privately, not in public issues): [`SECURITY.md`](SECURITY.md)
-- Code of conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- Contributing: [`CONTRIBUTING.md`](https://github.com/spire-studio/pyfe4ai/blob/main/CONTRIBUTING.md)
+- Security reporting (privately, not in public issues): [`SECURITY.md`](https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md)
+- Code of conduct: [`CODE_OF_CONDUCT.md`](https://github.com/spire-studio/pyfe4ai/blob/main/CODE_OF_CONDUCT.md)

@@ -7,6 +7,62 @@ compatibility).
 
 ## [Unreleased]
 
+The first release on PyPI: `pip install pyfe4ai`. No scheme, key, record or
+result differs from 1.0.0, and the native code is the same.
+
+### Added — binary wheels
+
+- Wheels with the Rust extension for Linux (x86-64 and ARM64, glibc 2.28 or
+  later) and macOS (Apple silicon and Intel), one per platform for CPython
+  3.10 and later, and a source distribution. Without a Rust toolchain the
+  source distribution installs too, without the extension. Windows is not
+  tested. `docs/install.rst` lists what each platform gets.
+- `.github/workflows/wheels.yml` (a draft until now) builds them, runs the
+  full suite on every wheel, and uploads only when asked to and approved;
+  `tools/check_dist.py` looks through the files first, and
+  `tools/smoke_test.py` runs the README's programs on an installed package.
+
+### Fixed — the extension on CPython 3.14 and later
+
+- Installed from source on CPython 3.14 or later, the package silently had no
+  Rust extension: the version-specific build uses a C API function that is no
+  longer there. `setup.py` and `tools/build_rust.py` now build for the stable
+  ABI on these versions, as the wheels do. Free-threaded builds of CPython get
+  no extension, and no attempt to build one.
+- The source distribution has all files of the Rust tests.
+
+### Fixed — draws in a signal handler on CPython 3.14
+
+- On CPython 3.14 a program could hang when a signal handler drew from an
+  `XofRandom` (the seeded bit source of `pyfe4ai.primitives.sampling`) while
+  the main program drew from one: this version runs handlers right after a
+  `with` statement has taken its lock, and the handler then waited for the lock
+  of the code it had interrupted. The lock is reentrant now, and the order of
+  the steps under it keeps two draws from ever using the same block. The
+  numbers drawn are the same.
+
+### Changed — packaging and texts
+
+- The license metadata is the SPDX expression `Apache-2.0` with the license
+  files (PEP 639; building from source needs setuptools 77 or later). The
+  classifiers name Python 3.10 to 3.15, Linux and macOS, and *Beta* instead of
+  *Alpha*: the stable tier has had its compatibility promise since 1.0.0.
+- The notice for a missing extension, and the errors of the pairing schemes
+  without it, name the wheels; the notice gives the factor of the current
+  measurements, 5 to 40 (it was 5 to 35).
+- Two references of the scheme table are exact now: `mife/fh_ipe_pairing` is
+  ACFGU18 Fig. 18, the instantiation of the generic Fig. 12, and
+  `mcfe/fh_multi_ipe_pairing` is Sec. 4.2, Fig. 1 of the TCC 2021 paper
+  AGT21b (Sec. 6.2 of its full version).
+- The links of the README are absolute, so that they work on PyPI too.
+- The workflows use current versions of their actions.
+
+### Changed — social card
+
+- The social card (`assets/branding/social-card*`, the Open Graph image of the
+  project page) follows the design of the 1.0 project page: a key opens f(x)
+  in a block of ciphertext.
+
 ## [1.0.0] — 2026-12-25
 
 ### Added — bounded-key FE (experimental)

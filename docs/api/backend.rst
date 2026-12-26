@@ -3,8 +3,8 @@ Native Backend
 
 The optional Rust extension ``pyfe4ai._rust_native`` (sources in ``rust/``)
 runs the Ring-LWE, dense-LWE and threshold hot paths, ristretto255 and the
-BLS12-381 pairing group. ``pip install`` builds it when ``cargo`` is on the
-``PATH`` (in a source checkout also ``python tools/build_rust.py``;
+BLS12-381 pairing group. The binary wheels contain it; from source,
+``pip install`` builds it when ``cargo`` is on the ``PATH`` (in a source checkout also ``python tools/build_rust.py``;
 ``PYFE4AI_NO_NATIVE=1`` skips it). The Python code stays the reference and
 the fallback: the native code computes the same values, and the tests check
 it bit for bit. The backend is chosen per process, per block or with the

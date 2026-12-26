@@ -79,8 +79,9 @@ class PairingGroup(metaclass=_PairingGroupMeta):
         if is_native_group(name):
             if not _bls.available():
                 raise ImportError(
-                    "{} needs the Rust extension pyfe4ai._rust_native "
-                    "(python tools/build_rust.py); charm curves such as MNT224 "
+                    "{} needs the Rust extension pyfe4ai._rust_native, which is in the "
+                    "binary wheels for Linux and macOS (elsewhere, install pyfe4ai from "
+                    "source with a Rust toolchain); charm curves such as MNT224 "
                     "or BN254 work without it".format(_bls.NAME)
                 )
             return _bls.PairingGroup(_bls.NAME)
@@ -302,13 +303,14 @@ def require_pairing_backend(name=None) -> None:
         if _bls.available():
             return
         raise ImportError(
-            "{} needs the Rust extension pyfe4ai._rust_native (python tools/build_rust.py)".format(_bls.NAME)
+            "{} needs the Rust extension pyfe4ai._rust_native, which is in the binary wheels for Linux and macOS; elsewhere, "
+            "install pyfe4ai from source with a Rust toolchain (cargo) on the PATH".format(_bls.NAME)
         )
     if PAIRING_IMPORT_ERROR is not None:
         raise ImportError(
             "Pairing groups other than {} require the optional dependency "
             "`charm-crypto-framework`. Install it with "
-            "`pip install charm-crypto-framework` or `pip install -e \".[pairing]\"` "
+            "`pip install \"pyfe4ai[pairing]\"` "
             "and ensure any required system libraries are available.".format(_bls.NAME)
         ) from PAIRING_IMPORT_ERROR
 

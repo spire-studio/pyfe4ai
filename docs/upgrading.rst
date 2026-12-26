@@ -11,7 +11,8 @@ Version 0.5.0 was on ``main`` from 2026-11-22 until 1.0.0 and has no tag, so an
 installation from a clone of that time is 0.5.0. The
 `changelog <https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md>`__
 has every change. From 1.0 on, reviewed schemes keep their API and records
-compatible within 1.x (:doc:`compatibility`).
+compatible within 1.x (:doc:`compatibility`). 1.0.1 changes no scheme, key or
+record of 1.0.0: nothing has to be done.
 
 From 0.4 or 0.5
 ---------------

@@ -64,7 +64,8 @@ def available() -> bool:
 def _require():
     if _kernels is None:
         raise ImportError(
-            "BLS12-381 needs the Rust extension pyfe4ai._rust_native (python tools/build_rust.py)"
+            "BLS12-381 needs the Rust extension pyfe4ai._rust_native, which is in the binary wheels for Linux and "
+            "macOS; elsewhere, install pyfe4ai from source with a Rust toolchain (cargo) on the PATH"
         )
     return _kernels
 
