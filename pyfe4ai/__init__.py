@@ -24,7 +24,7 @@ adapter by :mod:`pyfe4ai.ml`.
 
 import logging
 
-__version__ = "1.0.1"
+__version__ = "1.0.1rc1"
 
 from pyfe4ai.core.exceptions import FEConfigError  # noqa: E402
 from pyfe4ai.core.exceptions import FEDeprecationWarning  # noqa: E402
