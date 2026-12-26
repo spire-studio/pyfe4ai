@@ -69,6 +69,14 @@ def in_child(check):
     return os.waitstatus_to_exitcode(status), b"".join(chunks).decode()
 
 
+def is_held(lock):
+    """Does another thread hold *lock*? (``RLock.locked`` is new in 3.14.)"""
+    if lock.acquire(blocking=False):
+        lock.release()
+        return False
+    return True
+
+
 def held_by_another_thread(owner, name):
     """Context: ``owner.<name>`` held by another thread until the block ends."""
     class Holder:
@@ -103,10 +111,10 @@ def test_a_process_wide_lock_is_new_and_free_in_the_child(owner, name):
             new = getattr(owner, name)
             assert new is not old, "the parent's lock"
             assert new.acquire(timeout=2), "the new lock is held"
-            assert old.locked(), "the parent's lock object changed in the child"
+            assert is_held(old), "the parent's lock object changed in the child"
 
         assert in_child(child) == (0, "")
-        assert getattr(owner, name) is old and old.locked(), "the parent's lock changed"
+        assert getattr(owner, name) is old and is_held(old), "the parent's lock changed"
 
 
 @needs_fork
