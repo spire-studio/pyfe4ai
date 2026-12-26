@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor bumps may break
 compatibility).
 
-## [Unreleased]
+## [1.0.1] — 2026-12-26
 
 The first release on PyPI: `pip install pyfe4ai`. No scheme, key, record or
 result differs from 1.0.0, and the native code is the same.
@@ -3480,7 +3480,8 @@ before using them.
 
 Initial public release.
 
-[Unreleased]: https://github.com/spire-studio/pyfe4ai/compare/v1.0.0...main
+[Unreleased]: https://github.com/spire-studio/pyfe4ai/compare/v1.0.1...main
+[1.0.1]: https://github.com/spire-studio/pyfe4ai/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.1...v1.0.0
 [0.5.0]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.1...b2cc1815674ebb08010d291e658c0c824297bfa7
 [0.4.1]: https://github.com/spire-studio/pyfe4ai/compare/v0.4.0...v0.4.1
