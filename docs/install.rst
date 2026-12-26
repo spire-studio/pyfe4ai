@@ -1,12 +1,45 @@
 Installation
 ============
 
-PyFE4AI is not distributed through PyPI: it is installed from a clone of its
-repository. It needs Python 3.10 or later, ``gmpy2`` and ``numpy``; an optional Rust extension makes the
-lattice schemes much faster and provides the BLS12-381 pairing group.
+PyFE4AI needs Python 3.10 or later, ``gmpy2`` and ``numpy``; an optional Rust
+extension makes the lattice schemes much faster and provides the BLS12-381
+pairing group.
 
-From source
------------
+.. code-block:: bash
+
+   pip install pyfe4ai
+
+What ``pip`` installs depends on the platform:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Platform
+     - What you get
+   * - Linux, x86-64 and ARM64, with glibc 2.28 or later (Debian 10,
+       Ubuntu 20.04, RHEL 8 or newer); macOS 11 or later on Apple silicon,
+       10.13 or later on Intel
+     - a binary wheel with the Rust extension, for every CPython from 3.10
+       on; no compiler is needed
+   * - other platforms, such as Alpine Linux
+     - the source distribution: the extension is built if a Rust toolchain
+       is on the ``PATH``, and left out otherwise, without an error.
+       ``gmpy2`` may have to be built too, which needs a C compiler, GMP,
+       MPFR and MPC
+   * - the free-threaded builds of CPython
+     - the source distribution, without the extension, which does not
+       support them
+   * - Windows
+     - the source distribution too. PyFE4AI has not been built or tested on
+       Windows; the Windows Subsystem for Linux takes the Linux wheel
+
+Whether the extension is there is easy to check, see `The Rust extension`_.
+
+From a clone
+------------
+
+To work on the library, or for the current ``main``:
 
 .. code-block:: bash
 
@@ -17,7 +50,7 @@ From source
    pip install -e .                       # the package (".[test]" adds pytest)
 
 The clone gives the current ``main``. For a release, check out its tag
-after cloning, for example ``git checkout v1.0.0``. ``pip install -e
+after cloning, for example ``git checkout v1.0.1``. ``pip install -e
 ".[test]"`` adds what the test suite needs.
 
 The dependencies are declared in ``pyproject.toml``; ``environment.yml``
@@ -29,8 +62,9 @@ wheels exist for the platform.
 The Rust extension
 ------------------
 
-With a Rust toolchain (``cargo``) on the ``PATH``, ``pip install`` also
-builds the native extension ``pyfe4ai._rust_native`` (sources in ``rust/``).
+The native extension ``pyfe4ai._rust_native`` (sources in ``rust/``) is in the
+binary wheels. In a clone, and from the source distribution, ``pip install``
+builds it with a Rust toolchain (``cargo``, 1.87 or later) on the ``PATH``.
 It runs the Ring-LWE, dense-LWE and threshold hot paths natively, provides
 ristretto255 and the BLS12-381 pairing group that the pairing-based schemes
 use by default, and computes the same values as the Python code, which
@@ -45,10 +79,11 @@ remains the reference and the fallback.
   builds it for the stable ABI: one library, ``_rust_native.abi3.so``, for
   every CPython from 3.10 on, a few percent slower than the default
   version-specific build on decimal-text ciphertexts and the wide Gaussian
-  sampler. The licenses of the Rust crates it links are in
+  sampler. On CPython 3.14 and later this is the only build. The licenses of the Rust crates it links are in
   ``NOTICE-THIRD-PARTY``.
-* A failed build does not fail the installation: ``pip`` prints a warning
-  and the package runs its Python implementation.
+* Without a toolchain, or if the build fails, the installation does not fail:
+  the package runs its Python implementation. ``pip`` shows the reason only
+  with ``-v``.
 
 Check what you got:
 
@@ -80,7 +115,7 @@ from source and needs GMP, OpenSSL and PBC 1.0.0 first:
 
 .. code-block:: bash
 
-   pip install -e ".[test,pairing]"
+   pip install "pyfe4ai[pairing]"         # in a clone: pip install -e ".[test,pairing]"
 
 The repository's ``docker/Dockerfile.pairing`` builds an image with all of
 them (``docker build -f docker/Dockerfile.pairing -t pyfe4ai-pairing .``).
@@ -89,6 +124,8 @@ are not available; every other scheme is.
 
 Running the tests
 -----------------
+
+In a clone:
 
 .. code-block:: bash
 

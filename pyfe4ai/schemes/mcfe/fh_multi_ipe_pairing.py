@@ -2,7 +2,8 @@
 Function-hiding multi-client inner-product FE over pairings.
 
 | Agrawal, Goyal, Tomida, "Multi-Party Functional Encryption", TCC 2021
-| (AGT21b), Section 6.2 -- the FH-IP-MCFE as recapped in
+| (AGT21b), Section 4.2, Fig. 1 (Section 6.2 of the full version, ePrint
+| 2020/1266) -- the FH-IP-MCFE as recapped in
 | Nguyen, Pointcheval, Schaedlich, "Decentralized Multi-Client Functional
 | Encryption with Strong Security", IACR CiC 1(2), 2024, Section 2
 | ("Recap: The Function-Hiding MCFE of [AGT21b]"); selective security under

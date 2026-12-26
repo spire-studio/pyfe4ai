@@ -290,10 +290,10 @@ has the conditions of every scheme.
 ## Supported Versions
 
 Security fixes go into `main` and the next release; only the latest release
-(currently v1.0.0) is supported. v0.3.0 and earlier are affected by the
+(currently v1.0.1) is supported. v0.3.0 and earlier are affected by the
 Lagrange-multiplier leak of the threshold LWE layers described above, and
 v0.2.0 and earlier contain schemes that were found insecure; upgrade to
-v1.0.0 (the fixes are in v0.4.0 and later) and re-key as the upgrade notes in
+v1.0.1 (the fixes are in v0.4.0 and later) and re-key as the upgrade notes in
 `CHANGELOG.md` describe.
 
 ## Reporting a Vulnerability

@@ -642,7 +642,7 @@ SCHEMES: tuple[Scheme, ...] = (
         refused=_REFUSED_ALS16,
     ),
     _scheme(
-        "mife/fh_ipe_pairing", PAIRING, REVIEWED, ADAPTED, "ACFGU18 Fig. 12 (k = 1)",
+        "mife/fh_ipe_pairing", PAIRING, REVIEWED, ADAPTED, "ACFGU18 Fig. 18 (Fig. 12 over Fig. 7, k = 1)",
         note="one r per key shared by all slots; per-slot FH-IPFE as in mcfe/fh_ipe "
         "(LV16 padding of App. B); asymmetric pairing (default BLS12-381); keys carry "
         "a random id, never a digest of y",
@@ -731,7 +731,7 @@ SCHEMES: tuple[Scheme, ...] = (
         "t <- D_{Z,sigma_t} exactly (FACCT) by default, rounded selectable under toy; m0 grows with n log2(2X + 1)",
     ),
     _scheme(
-        "mcfe/fh_multi_ipe_pairing", PAIRING, REVIEWED, ADAPTED, "AGT21b Sec. 6.2 (as recapped in NPS24 Sec. 2)",
+        "mcfe/fh_multi_ipe_pairing", PAIRING, REVIEWED, ADAPTED, "AGT21b Sec. 4.2, Fig. 1 (Sec. 6.2 of the full version; as recapped in NPS24 Sec. 2)",
         note=_FH_IPE_NOTE,
     ),
     _scheme(

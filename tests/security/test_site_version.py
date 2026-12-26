@@ -15,4 +15,5 @@ def test_every_version_the_site_names_is_the_package_version():
     html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
     named = re.findall(r"Version (\d+\.\d+\.\d+)", html)
     assert named, "the site names no version"
-    assert set(named) == {pyfe4ai.__version__}, named
+    # a release candidate is of the version the site names
+    assert set(named) == {re.match(r"\d+\.\d+\.\d+", pyfe4ai.__version__).group(0)}, named

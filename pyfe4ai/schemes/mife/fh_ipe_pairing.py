@@ -3,8 +3,9 @@ Function-hiding multi-input inner-product FE over pairings.
 
 | Abdalla, Catalano, Fiore, Gay, Ursu, "Multi-Input Functional Encryption for
 | Inner Products: Function-Hiding Realizations and Constructions without
-| Pairings", CRYPTO 2018 (ePrint 2017/972) -- Fig. 12 over the AGRW17 MIFE
-| of Fig. 11, with ``k = 1`` (SXDH) and the LV16 padding of Appendix B.
+| Pairings", CRYPTO 2018 (ePrint 2017/972) -- Fig. 18, the construction of
+| Fig. 12 over the AGRW17 schemes of Figs. 7 and 11, with ``k = 1`` (SXDH)
+| and the LV16 padding of Appendix B.
 
 * type:     private-key multi-input encryption with function-hiding keys
 * setting:  asymmetric pairing group (default BLS12-381)
@@ -118,7 +119,7 @@ class MIFEFHIPEPairingKeyGenerator(IPFEAbsKeyGenerator):
         ).to_dict()
         self.ctx = _Group(self.pp)
         self.msk = {nid: self.ctx.fhipe.setup() for nid in self.lst_nid}
-        logger.info("FH-MIFE (ACFGU18 Fig. 12) setup successfully")
+        logger.info("FH-MIFE (ACFGU18 Fig. 18) setup successfully")
 
     def get_public_parameters(self) -> dict:
         """Group description, generators, dimensions and bounds."""

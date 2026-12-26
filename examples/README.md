@@ -95,9 +95,9 @@ second; the network of `bcfe_ml_inference.py` about 12 seconds).
 ## Pairing-Based Examples (need a pairing backend)
 
 These run on BLS12-381, the default pairing group, which the Rust extension
-provides (built by `pip install` when `cargo` is on the `PATH`, or by
-`python tools/build_rust.py`; `pyfe4ai.backend_info()` shows whether it is
-available). Other curves, such as MNT224 or BN254 (`"pairing_group_param"`
+provides (it is in the wheels for Linux and macOS; from source, `pip install`
+builds it when `cargo` is on the `PATH`, or `python tools/build_rust.py` does;
+`pyfe4ai.backend_info()` shows whether it is available). Other curves, such as MNT224 or BN254 (`"pairing_group_param"`
 in the key generator config), need `charm-crypto-framework`:
 `pip install -e ".[pairing]"` (needs GMP, OpenSSL and PBC first) or the
 `docker/Dockerfile.pairing` image; see *Quick Start* and *Pairing-Based

@@ -9,16 +9,16 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PyFE4AI">
 <meta property="og:title" content="PyFE4AI — Compute on encrypted data. Reveal only f(x).">
-<meta property="og:description" content="A research-oriented Python library of functional encryption for AI security and privacy: 62 SIFE, MIFE, MCFE, quadratic and circuit FE schemes, with threshold, decentralized, attribute-based and identity-based variants, over DDH, Paillier, LWE, Ring-LWE and pairings, with an optional Rust backend. Version 1.0.0.">
+<meta property="og:description" content="A research-oriented Python library of functional encryption for AI security and privacy: 62 SIFE, MIFE, MCFE, quadratic and circuit FE schemes, with threshold, decentralized, attribute-based and identity-based variants, over DDH, Paillier, LWE, Ring-LWE and pairings, with an optional Rust backend. Version 1.0.1.">
 <meta property="og:url" content="https://spire-studio.github.io/pyfe4ai/">
 <meta property="og:image" content="https://spire-studio.github.io/pyfe4ai/assets/img/social-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="PyFE4AI: compute on encrypted data, reveal only f(x). Encrypted inputs and a key for f go in; only f(x) comes out. Open-source functional encryption for trustworthy AI, Python API with an optional Rust core.">
+<meta property="og:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: What must match? Who must take part? What does it open?">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://spire-studio.github.io/pyfe4ai/assets/img/social-card.png">
-<meta name="twitter:image:alt" content="PyFE4AI: compute on encrypted data, reveal only f(x). Encrypted inputs and a key for f go in; only f(x) comes out. Open-source functional encryption for trustworthy AI, Python API with an optional Rust core.">
+<meta name="twitter:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: What must match? Who must take part? What does it open?">
 <meta name="theme-color" content="#0e1522" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <link rel="icon" href="assets/img/favicon.ico" sizes="48x48">
@@ -487,11 +487,9 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <section class="inst" id="quickstart" aria-label="Install">
       <div>
         <button type="button" class="cp js-only" data-copy-el="#quickstart pre code">Copy</button>
-        <pre><code>git clone https://github.com/spire-studio/pyfe4ai.git
-cd pyfe4ai
-pip install -e .   <span class="cm"># builds the Rust extension if cargo is there</span></code></pre>
+        <pre><code>pip install pyfe4ai</code></pre>
       </div>
-      <p>Python 3.10 or later. The policy and identity examples need the Rust extension (or <code>charm-crypto</code>). The programs use the default <code>toy</code> parameters, which are fast and <strong>not secure</strong>; pass <code>"security_profile": "standard"</code> for 128-bit-oriented ones. <a href="docs/install.html">Installation</a>, <a href="docs/quickstart.html">Quick start guide</a></p>
+      <p>Python 3.10 or later. The wheels for Linux and macOS contain the Rust extension, which the policy and identity examples need; elsewhere, <a href="docs/install.html">build it</a> or use <code>charm-crypto</code>. The programs use the default <code>toy</code> parameters, which are fast and <strong>not secure</strong>; pass <code>"security_profile": "standard"</code> for 128-bit-oriented ones. <a href="docs/install.html">Installation</a>, <a href="docs/quickstart.html">Quick start guide</a></p>
     </section>
 
     <section class="round" id="how">
@@ -1084,7 +1082,7 @@ pip install -e .   <span class="cm"># builds the Rust extension if cargo is ther
   title   = {{PyFE4AI}: Python-based Functional Encryption
              for {AI} Security and Privacy},
   year    = {2026},
-  version = {1.0.0},
+  version = {1.0.1},
   license = {Apache-2.0},
   url     = {https://github.com/spire-studio/pyfe4ai}
 }</code></pre>
