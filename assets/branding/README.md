@@ -10,7 +10,7 @@ There are two forms of the same mark:
 | Form | Files | Use at |
 | --- | --- | --- |
 | Main mark (three points) | `mark.svg`, `mark-dark.svg` | 16–64 px, lockups, favicons, docs sidebar |
-| Large mark (point grid) | `mark-large.svg`, `mark-large-dark.svg` | 96 px and up: social cards, covers, slides |
+| Large mark (point grid) | `mark-large.svg`, `mark-large-dark.svg` | 96 px and up: covers, slides |
 
 Below 96 px, use the main mark: the grid of the large mark does not survive
 small sizes.
@@ -33,7 +33,10 @@ small sizes.
   `icon-512.png` (white square, for avatars).
 - `social-card.svg`, `social-card.png`: 1200 × 630 Open Graph image of the
   project page. `social-card-github.png`: 1280 × 640, for the GitHub social
-  preview (set by hand under Settings → General).
+  preview (set by hand under Settings → General). The headline and the picture
+  say the same thing: "encrypted data" stands on the dark ciphertext, "Reveal
+  only" on the amber of f(x); the three parts of the key ask the three
+  questions of the project page.
 - `mark.pdf`, `mark-large.pdf`, `lockup.pdf`: vector copies for LaTeX.
 
 The `-dark` files are for dark backgrounds. All text is converted to outlines,
@@ -53,6 +56,7 @@ white background (contrast 2.5:1).
 
 ## Fonts
 
-The wordmark is drawn, not set in a font. The social card uses Source Sans 3
-and Source Code Pro, and the Chinese line uses Noto Sans SC, all under the SIL
+The wordmark is drawn, not set in a font. The English line of the lockup uses
+Source Sans 3 and the Chinese line Noto Sans SC. The social card uses the two
+fonts of the project page (`site/assets/fonts/OFL.txt`). All are under the SIL
 Open Font License 1.1.
