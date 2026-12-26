@@ -134,7 +134,8 @@ decrypt that slot:
    authority_vk = kg.verification_key           # this authority's key, pinned by the data owners
 
 The examples ``examples/bcfe_credit_scoring.py`` and
-``examples/bcfe_holder_generated_keys.py`` run both flows. For a model with
+``examples/bcfe_holder_generated_keys.py`` in the repository run both flows.
+For a model with
 float weights, :class:`pyfe4ai.ml.CircuitModel` builds the circuit and
 quantizes the weights and features (:doc:`ml`, "Circuit FE inference";
 ``examples/bcfe_ml_inference.py``).
@@ -530,7 +531,8 @@ The constructor refuses a setting whose public key, ciphertext or key exceeds
 ``max_bytes`` or whose setup, encryption or decryption exceeds
 ``max_group_ops`` scalar multiplications, naming the numbers;
 :meth:`~pyfe4ai.schemes.bcfe.gvw12_ristretto255.BCFEGVW12Ristretto255KeyGenerator.estimate` gives them
-before setup. ``python benchmarks/run.py bcfe-gvw12`` measures the toy
+before setup. ``python benchmarks/run.py bcfe-gvw12`` in a source checkout
+measures the toy
 circuits of the benchmark at several ``q`` and ``stat_param``.
 
 .. automodule:: pyfe4ai.schemes.bcfe.gvw12_ristretto255

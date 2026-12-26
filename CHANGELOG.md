@@ -5,6 +5,18 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor bumps may break
 compatibility).
 
+## [Unreleased]
+
+### Changed — texts on the installation from PyPI
+
+- The README and *Upgrading* name the command for an upgrade,
+  `pip install --upgrade pyfe4ai`.
+- *Installation* says where the files on PyPI come from, and that the
+  examples, benchmarks and tools are in the repository, not in the package.
+- *Environment variables* says that `PYFE4AI_NO_NATIVE` and `PYFE4AI_ABI3` act
+  only when `pip` builds the package.
+- The project page has the install command on its first screen.
+
 ## [1.0.1] — 2026-12-26
 
 The first release on PyPI: `pip install pyfe4ai`. No scheme, key, record or

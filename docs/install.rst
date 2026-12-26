@@ -36,10 +36,18 @@ What ``pip`` installs depends on the platform:
 
 Whether the extension is there is easy to check, see `The Rust extension`_.
 
+The files on `PyPI <https://pypi.org/project/pyfe4ai/>`__ are built and
+uploaded by the repository's GitHub workflow ``wheels.yml`` (Trusted
+Publishing, no stored token); PyPI shows for each file which repository and
+workflow produced it.
+
 From a clone
 ------------
 
-To work on the library, or for the current ``main``:
+The examples, benchmarks and tools these pages name (``examples/``,
+``benchmarks/``, ``tools/``) are in the repository, not in the package that
+``pip`` installs. To run them, to work on the library, or for the current
+``main``, clone it:
 
 .. code-block:: bash
 

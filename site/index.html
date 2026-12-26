@@ -36,7 +36,7 @@
 <link rel="preload" href="assets/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <!-- ?v= on the style and script files: change it when they change, so that no browser mixes an old copy with a new page -->
-<link rel="stylesheet" href="assets/css/site.css?v=1.0.0.1">
+<link rel="stylesheet" href="assets/css/site.css?v=1.0.1.1">
 </head>
 <body id="top">
   <div class="sprite" aria-hidden="true">
@@ -159,7 +159,11 @@
             <p class="sid idl"><code>mcfe/ring_lwe</code><span class="bd rev">reviewed</span></p>
             <div class="lead">
               <p><strong>PyFE4AI</strong> is a research-oriented Python library of <strong>functional encryption</strong> for machine learning. Whoever holds a functional key learns one chosen result about the encrypted data, and nothing else. You decide what the key opens, what must match before it works, and who must take part.</p>
-              <p class="ct"><a class="btn b1" href="#use-cases">Run an example</a><a class="btn" href="docs/">Read the docs</a><a class="btn" href="https://github.com/spire-studio/pyfe4ai">GitHub</a></p>
+              <div class="ct">
+                <p class="pip"><code>pip install pyfe4ai</code><button type="button" class="cp js-only" data-copy-el=".ct .pip code">Copy</button></p>
+                <a class="btn b1" href="#use-cases">Run an example</a>
+                <a class="btn" href="docs/">Docs</a>
+              </div>
             </div>
             <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>Research prototype, not externally audited.</strong> The default parameters are toy values and not secure. <a href="#security">Review status and limits</a></span></p>
           </div>
@@ -266,7 +270,7 @@
       <div class="rl">
         <header>
           <h2 id="h-run">Train and infer on encrypted data</h2>
-          <p>Eight tasks through the ML adapter <code>pyfe4ai.ml</code>. Each program is complete: paste it and run it.</p>
+          <p>Eight tasks through the ML adapter <code>pyfe4ai.ml</code>. Each program is complete: <a href="#quickstart">install the package</a>, paste it and run it.</p>
         </header>
         <div class="tbs js-only" role="tablist" aria-label="Eight programs">
           <div role="presentation" class="gr">
@@ -486,10 +490,13 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
 
     <section class="inst" id="quickstart" aria-label="Install">
       <div>
-        <button type="button" class="cp js-only" data-copy-el="#quickstart pre code">Copy</button>
-        <pre><code>pip install pyfe4ai</code></pre>
+        <p class="pip"><code>pip install pyfe4ai</code><button type="button" class="cp js-only" data-copy-el="#quickstart .pip code">Copy</button></p>
+        <p class="lk"><a href="https://pypi.org/project/pyfe4ai/">PyPI</a> <a href="docs/install.html">Installation</a> <a href="docs/quickstart.html">Quick start guide</a></p>
       </div>
-      <p>Python 3.10 or later. The wheels for Linux and macOS contain the Rust extension, which the policy and identity examples need; elsewhere, <a href="docs/install.html">build it</a> or use <code>charm-crypto</code>. The programs use the default <code>toy</code> parameters, which are fast and <strong>not secure</strong>; pass <code>"security_profile": "standard"</code> for 128-bit-oriented ones. <a href="docs/install.html">Installation</a>, <a href="docs/quickstart.html">Quick start guide</a></p>
+      <div>
+        <p>Python 3.10 or later. The wheels for Linux and macOS contain the Rust extension, which the policy and identity examples need. On other platforms <code>pip</code> installs the source, and <a href="docs/install.html">builds the extension</a> if a Rust toolchain is there. Windows is not tested.</p>
+        <p>The programs use the default <code>toy</code> parameters, which are fast and <strong>not secure</strong>; pass <code>"security_profile": "standard"</code> for 128-bit-oriented ones.</p>
+      </div>
     </section>
 
     <section class="round" id="how">
@@ -1094,10 +1101,10 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
 
   <footer class="ft">
     <svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
-    <nav class="flinks" aria-label="Footer"> <a href="docs/">Documentation</a> <a href="https://github.com/spire-studio/pyfe4ai">GitHub</a> <a href="https://github.com/spire-studio/pyfe4ai/issues">Issues</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md">Changelog</a> <a href="https://github.com/spire-studio/pyfe4ai/releases">Release notes</a> <a href="https://github.com/spire-studio/pyfe4ai#known-issues--security-notice">Known Issues</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md">Security Policy</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/LICENSE">License</a> </nav>
+    <nav class="flinks" aria-label="Footer"> <a href="docs/">Documentation</a> <a href="https://github.com/spire-studio/pyfe4ai">GitHub</a> <a href="https://pypi.org/project/pyfe4ai/">PyPI</a> <a href="https://github.com/spire-studio/pyfe4ai/issues">Issues</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md">Changelog</a> <a href="https://github.com/spire-studio/pyfe4ai/releases">Release notes</a> <a href="https://github.com/spire-studio/pyfe4ai#known-issues--security-notice">Known Issues</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md">Security Policy</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/LICENSE">License</a> </nav>
     <p>Research-oriented implementations of FE for trustworthy AI</p>
     <p>© 2026 <strong>Spire Studio</strong>, Apache-2.0</p>
   </footer>
-  <script src="assets/js/site.js?v=1.0.0.1" defer></script>
+  <script src="assets/js/site.js?v=1.0.1.1" defer></script>
 </body>
 </html>
