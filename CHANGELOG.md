@@ -17,6 +17,12 @@ compatibility).
   only when `pip` builds the package.
 - The project page has the install command on its first screen.
 
+### Changed — Chinese name
+
+- The Chinese name of the library is 函控 (it was 隐算):
+  `assets/branding/lockup-zh.svg` and `lockup-zh-dark.svg` show
+  “函控 · 可控密态计算库”.
+
 ## [1.0.1] — 2026-12-26
 
 The first release on PyPI: `pip install pyfe4ai`. No scheme, key, record or

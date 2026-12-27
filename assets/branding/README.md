@@ -21,7 +21,7 @@ small sizes.
   encryption for trustworthy AI". `lockup.png` is the light version as PNG, for
   places that cannot show SVG (the README image on PyPI).
 - `lockup-zh.svg`, `lockup-zh-dark.svg`: the same with the Chinese line
-  "隐算 · 开源密态计算库".
+  "函控 · 可控密态计算库".
   In these four, the window of the mark runs from the top of the capitals to
   the foot of the second line, and the second line is as wide as the wordmark.
 - `lockup-plain.svg`, `lockup-plain-dark.svg`: mark and wordmark only.
