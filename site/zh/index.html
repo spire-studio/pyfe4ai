@@ -40,7 +40,7 @@
 <link rel="preload" href="../assets/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <!-- ?v= on the style and script files: change it when they change, so that no browser mixes an old copy with a new page -->
-<link rel="stylesheet" href="../assets/css/site.css?v=1.0.1.5">
+<link rel="stylesheet" href="../assets/css/site.css?v=1.0.1.6">
 </head>
 <body id="top">
   <div class="sprite" aria-hidden="true">
@@ -118,9 +118,9 @@
         <div class="wall open" aria-hidden="true">
           <div class="dim"></div>
           <ul class="rows">
-            <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>没有打开</i></li>
-            <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>没有打开</i></li>
-            <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>没有打开</i></li>
+            <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>仍是密文</i></li>
+            <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>仍是密文</i></li>
+            <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>仍是密文</i></li>
           </ul>
           <div class="hatch">
             <div class="ask"></div>
@@ -138,7 +138,7 @@
             <div class="tb js-only" role="group" aria-label="四个例子">
               <button type="button" data-p="sum" aria-pressed="true"><i class="pg-l"></i><span>求一轮梯度之和</span></button>
               <button type="button" data-p="servers" aria-pressed="false"><i class="pg-l"></i><span>把钥匙分给几台服务器</span></button>
-              <button type="button" data-p="policy" aria-pressed="false"><i class="pg-l"></i><span>按访问策略给病人评分</span></button>
+              <button type="button" data-p="policy" aria-pressed="false"><i class="pg-l"></i><span>按访问策略计算病人评分</span></button>
               <button type="button" data-p="circuit" aria-pressed="false"><i class="pg-l"></i><span>只给类别，不给分数</span></button>
             </div>
             <div class="mc">
@@ -172,7 +172,7 @@
                 <a class="btn" href="#watch"><svg aria-hidden="true"><use href="#i-play"/></svg>看视频</a>
               </div>
             </div>
-            <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>面向研究的开源库，未经外部审计。</strong>默认参数只供演示，没有安全保证。<a href="#security">审查状态和限制</a></span></p>
+            <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>研究原型，未经外部审计。</strong>默认参数只供演示，没有安全保证。<a href="#security">审查状态和限制</a></span></p>
           </div>
         </section>
 
@@ -180,7 +180,7 @@
           <div class="in">
             <div class="top">
               <h2 id="h-f">算什么？</h2>
-              <p class="d">看钥匙的齿。一把钥匙只对应一个函数，换成别的函数，密文就打不开。虚线的齿表示还没有已审查的方案。</p>
+              <p class="d">看钥匙的齿。一把钥匙只对应一个函数，换成别的函数，密文就打不开。齿画成虚线，表示目前还没有已审查的方案能做到。</p>
             </div>
             <div class="mc"></div>
             <p class="say" aria-hidden="true"></p>
@@ -229,8 +229,8 @@
                 <span class="ty"><span class="rev"><b>2</b> 已审查</span><span class="exp"><b>7</b> 实验性</span><span class="ins"><b>2</b> 已知不安全</span></span><a class="see" href="#schemes" data-find="w:pol">查看方案</a>
               </li>
               <li data-v="id">
-                <button type="button"><i class="pg-l"></i><b>指定的一个身份</b></button>
-                <p>只用公开参数，就能加密给一个名字。只有发给这个名字的钥匙才能打开。</p>
+                <button type="button"><i class="pg-l"></i><b>指定的身份</b></button>
+                <p>加密时写上收件人的名字，只需要公开参数。只有发给这个名字的钥匙才能打开。</p>
                 <span class="ty"><span class="exp"><b>4</b> 实验性</span></span><a class="see" href="#schemes" data-find="w:id">查看方案</a>
               </li>
             </ul>
@@ -241,19 +241,19 @@
           <div class="in">
             <div class="top">
               <h2 id="h-c">谁参与？</h2>
-              <p class="d">看钥匙的杆。钥匙要有人签发，解密要有人来做：一方能不能单独完成？多数方案仍要先做一次可信的初始化。</p>
+              <p class="d">看钥匙的杆。钥匙要有人签发，解密要有人来做：一方能不能单独完成？多数方案仍要先由可信的一方做初始化。</p>
             </div>
             <div class="mc"><ul class="own" aria-hidden="true"></ul></div>
             <p class="say" aria-hidden="true"></p>
             <ul class="op">
               <li data-v="auth">
                 <button type="button"><i class="pg-l"></i><b>一个授权方</b></button>
-                <p><em>负责发钥匙。</em>由它单独签发，别的钥匙它也都能发。</p>
+                <p><em>负责发钥匙。</em>由它单独签发，它也能签发任何别的钥匙。</p>
                 <span class="ty"><span class="rev"><b>30</b> 已审查</span><span class="unr"><b>3</b> 未审查</span><span class="exp"><b>14</b> 实验性</span><span class="ins"><b>2</b> 已知不安全</span></span><a class="see" href="#schemes" data-find="c:auth">查看方案</a>
               </li>
               <li data-v="srv">
                 <button type="button"><i class="pg-l"></i><b>任意 t 台服务器</b></button>
-                <p><em>负责解密。</em>每台保管自己的一段钥匙，只算出一份中间结果，任意 t 份合起来才是结果。前提是服务器照协议办事，但可能好奇数据内容。有两个基于策略的方案，还可以改由 t 台服务器来发钥匙。</p>
+                <p><em>负责解密。</em>每台保管自己的一段钥匙，只算出一份中间结果，任意 t 份合起来才能得到结果。前提是服务器会遵守协议，但可能想窥探数据（诚实但好奇）。有两个基于策略的方案，还可以改由 t 台服务器来发钥匙。</p>
                 <span class="ty"><span class="rev"><b>2</b> 已审查</span><span class="exp"><b>4</b> 实验性</span></span><a class="see" href="#schemes" data-find="c:srv">查看方案</a>
               </li>
               <li data-v="cli">
@@ -263,7 +263,7 @@
               </li>
               <li data-v="many">
                 <button type="button"><i class="pg-l"></i><b>多个授权方</b></button>
-                <p><em>负责发钥匙。</em>各自签发自己那项属性的一段，合起来要满足策略。没有哪一方握有主密钥。</p>
+                <p><em>负责发钥匙。</em>各自为自己管的属性签发一段，合起来要满足策略。没有哪一方握有主密钥。</p>
                 <span class="ty"><span class="exp"><b>1</b> 实验性</span></span><a class="see" href="#schemes" data-find="c:many">查看方案</a>
               </li>
             </ul>
@@ -276,7 +276,7 @@
     <section class="why" id="why">
       <header>
         <h2>为什么<wbr>只打开总和？</h2>
-        <p>联邦学习里，数据不出门，只发梯度。可是从梯度能还原出病历，连诊断结果都会泄露。</p>
+        <p>联邦学习里，数据不出门，只发梯度。但从梯度可能还原出病历，连诊断结果也会泄露。</p>
       </header>
       <ol class="leak">
         <li class="rec">
@@ -294,8 +294,8 @@
           <dl><div><dt>细胞核半径</dt><dd>17.99</dd></div><div><dt>细胞核周长</dt><dd>122.80</dd></div><div><dt>诊断</dt><dd>恶性</dd></div></dl>
         </li>
       </ol>
-      <p class="note">这是逻辑回归的第一步，只用一位病人。用常数项的梯度去除，得到标准化后的数值；看它的正负号，就知道诊断；再用标准化时的均值和标准差换算，就是原来的数值。很多病人合在一起的梯度，更难还原。</p>
-      <p class="need">服务器只需要总和，钥匙就只打开总和；总和本身不隐藏。</p>
+      <p class="note">这是逻辑回归的第一步，只用了一位病人的数据。半径和周长的梯度，除以常数项的梯度，就是标准化后的数值；常数项梯度的正负号，就说明了诊断结果；再用标准化时的均值和标准差换算，就得到原来的数值。多位病人的梯度合在一起，就更难还原。</p>
+      <p class="need">服务器只需要总和，钥匙就只打开总和。但总和本身透露的信息，藏不住。</p>
       <div class="fm" id="watch">
         <figure>
           <video controls preload="none" playsinline width="1920" height="1080" poster="../assets/video/poster-zh.webp" aria-label="PyFE4AI 的视频，1 分 41 秒，字幕在画面里，有音乐，没有配音"><source src="../assets/video/one-key-zh.mp4" type="video/mp4"><a href="../assets/video/one-key-zh.mp4">下载视频（MP4，5 MB）</a></video>
@@ -303,12 +303,12 @@
           <figcaption>《一把钥匙》，1:41。字幕在画面里，有音乐，没有配音。片中的小型神经网络用的是 <code>bcfe/gc_ristretto255</code>，这个方案还是实验性的，只适合小模型。</figcaption>
         </figure>
         <div>
-          <h3>视频里的那次训练</h3>
+          <h3>视频里的训练</h3>
           <dl class="kp">
-            <div><dt>测试准确率</dt><dd><b>0.974</b><span>同样的轮次，用明文训练：0.974</span></dd></div>
-            <div><dt>轮</dt><dd><b>200</b><span>三家医院，每轮一把新钥匙</span></dd></div>
+            <div><dt>测试准确率</dt><dd><b>0.974</b><span>同样的轮次用明文训练，也是 0.974</span></dd></div>
+            <div><dt>训练轮数</dt><dd><b>200</b><span>三家医院，每轮一把新钥匙</span></dd></div>
             <div><dt>收到的密文</dt><dd><b>600</b><span>每家医院每轮一份</span></dd></div>
-            <div><dt>被单独打开</dt><dd><b>0</b><span>只打开了 200 个总和</span></dd></div>
+            <div><dt>单独打开的密文</dt><dd><b>0</b><span>只打开了 200 个总和</span></dd></div>
           </dl>
           <p>用 <code>mcfe/ring_lwe</code> 做逻辑回归，<code>standard</code> 参数，单机模拟。<a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_fl_training_breast_cancer.py">自己跑一遍</a></p>
         </div>
@@ -386,7 +386,7 @@ total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"
           </div>
           <div class="pn" role="tabpanel" id="p-clients" aria-labelledby="t-clients">
             <h3 class="nj">客户端一起发钥匙</h3>
-            <p class="ds">函数密钥不靠授权方签发：每家医院各出一份，有一家不同意，就没有钥匙。适配层一个人扮演所有角色，供实验用。</p>
+            <p class="ds">函数密钥不靠授权方签发：每家医院各出一份，有一家不同意，就没有钥匙。这里由适配层扮演所有角色，供实验用。</p>
             <p class="idl"><code>mcfe/ring_lwe_decentralized</code><span class="bd rev">已审查</span><a href="../docs/api/ml.html">机器学习适配层文档</a><span class="fl">clients.py</span><button type="button" class="cp js-only" data-copy-el="#p-clients pre code">复制</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
@@ -400,7 +400,7 @@ fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <sp
 enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
        <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
 
-<span class="cm"># 每家医院为这个总和、这一轮各出一份钥匙</span>
+<span class="cm"># 每家医院各出一份钥匙，只对应这一轮的这个总和</span>
 total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
                             label=<span class="st">"round-1"</span>)
 <span class="fn">print</span>(total)</code></pre>
@@ -475,7 +475,7 @@ enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>(
           </div>
           <div class="pn" role="tabpanel" id="p-identity" aria-labelledby="t-identity">
             <h3 class="nj">只给一个收件人</h3>
-            <p class="ds">加密给一个名字。谁来领这个名字的钥匙，授权方必须核实身份。</p>
+            <p class="ds">加密时指定收件人的名字。有人来领这个名字的钥匙时，授权方必须核实身份。</p>
             <p class="idl"><code>sife/ib_pairing</code><span class="bd exp">实验性</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_inference_identity.py">完整示例</a><span class="fl">identity.py</span><button type="button" class="cp js-only" data-copy-el="#p-identity pre code">复制</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">import</span> pyfe4ai
@@ -497,7 +497,7 @@ enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>(
           </div>
           <div class="pn" role="tabpanel" id="p-circuit" aria-labelledby="t-circuit">
             <h3 class="nj">只返回类别</h3>
-            <p class="ds">把小型分类器写成电路：模型方只知道类别，不知道分数。这里假定数据方是诚实的，预测结果也没有认证。</p>
+            <p class="ds">把小型分类器写成电路：模型方只知道类别，不知道分数。这里假定数据方是诚实的，也不保证预测结果没有被改动过。</p>
             <p class="idl"><code>bcfe/gc_ristretto255</code><span class="bd exp">实验性</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/bcfe_ml_inference.py">完整示例</a><span class="fl">circuit.py</span><button type="button" class="cp js-only" data-copy-el="#p-circuit pre code">复制</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">import</span> pyfe4ai
@@ -526,9 +526,9 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
       <div class="wall w2 open" aria-hidden="true">
         <div class="dim"></div>
         <ul class="rows">
-          <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>没有打开</i></li>
-          <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>没有打开</i></li>
-          <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>没有打开</i></li>
+          <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>仍是密文</i></li>
+          <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>仍是密文</i></li>
+          <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>仍是密文</i></li>
         </ul>
         <canvas></canvas>
         <div class="hatch">
@@ -544,7 +544,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         <p class="lk"><a href="https://pypi.org/project/pyfe4ai/">PyPI</a> <a href="../docs/install.html">安装说明</a> <a href="../docs/quickstart.html">快速上手</a></p>
       </div>
       <div>
-        <p>需要 Python 3.10 或更高版本。Linux 和 macOS 的安装包自带 Rust 扩展，按策略和按身份的两个示例要用到它。在其他平台上，<code>pip</code> 安装源码，如果装有 Rust 工具链，就会<a href="../docs/install.html">现场编译扩展</a>。没有在 Windows 上测试过。</p>
+        <p>需要 Python 3.10 或更高版本。Linux 和 macOS 的安装包自带 Rust 扩展，按策略和按身份的两个示例要用到它。在其他平台上，<code>pip</code> 安装源码，如果装有 Rust 工具链，就会<a href="../docs/install.html">在本机编译扩展</a>。没有在 Windows 上测试过。</p>
         <p>这些程序用的是默认的 <code>toy</code> 参数：速度快，只供演示，<strong>没有安全保证</strong>。做实验请传入 <code>"security_profile": "standard"</code>，它的目标是 128 位安全强度。</p>
       </div>
     </section>
@@ -552,7 +552,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <section class="round" id="how">
       <header>
         <h2>一轮训练里的<wbr>每条消息</h2>
-        <p>谁把什么发给谁：可以由授权方发钥匙，可以把钥匙分给几台服务器，也可以由客户端一起发钥匙。</p>
+        <p>谁把什么发给谁，分三种情况：授权方发钥匙，几台服务器各管一段钥匙，或者客户端一起发钥匙。</p>
       </header>
       <div class="player" id="p-fl" data-player>
         <div class="player-bar">
@@ -668,14 +668,14 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
               <li>聚合方解出标签 ℓ 的 Σ yᵢ·xᵢ，也就是加权和，解不出单份梯度。标签不同的密文不能合在一起。</li>
             </ol>
             <ol class="steps" data-scn="thr" aria-label="步骤：门限 MCFE">
-              <li>授权方把加密密钥发给每个客户端，再把 <em>y</em> 的函数密钥分成份额，发给 s = 3 台服务器；t &lt; s 时，基于 LWE 的门限层默认用复制型秘密分享。</li>
+              <li>授权方把加密密钥发给每个客户端，再把 <em>y</em> 的函数密钥分成份额，发给 s = 3 台服务器；t &lt; s 时，基于 LWE 的门限层默认用复制秘密分享。</li>
               <li>客户端照常用 ℓ 加密，密文发给服务器（在 tMCFE-Ring-LWE 中，每台服务器的密文带有各自的标记）。</li>
               <li>登记过的 t = 2 台服务器用 <code>share_decrypt</code> 各算一份中间结果；基于 LWE 的门限层还会加入噪声来掩盖。服务器 3 可以不在线。</li>
               <li>合并方可以是任何一方，它不持有秘密。它用 <code>combine_decrypt</code> 合并 t 份中间结果，解出 Σ yᵢ·xᵢ。不足 t 台服务器，除了结果什么也得不到。</li>
             </ol>
             <ol class="steps" data-scn="dec" aria-label="步骤：去中心化 MCFE">
-              <li>函数密钥不靠授权方签发，但初始化是可信的：在本库中，由一个密钥生成方在同一进程里生成所有客户端的密钥，包括两两之间、相加为零的秘密。</li>
-              <li>每一轮，每个客户端发出密文；每有一把函数密钥，还要发出自己那一份 <em>y</em> 的密钥份额（dMCFE-Ring-LWE 的密钥绑定标签，所以每轮都要发）。</li>
+              <li>函数密钥不靠授权方签发，但初始化仍要依靠可信的一方：在本库中，由一个密钥生成方在同一进程里生成所有客户端的密钥，包括两两之间、相加为零的秘密。</li>
+              <li>每一轮，每个客户端发出密文；每生成一把函数密钥，还要发出自己那一份 <em>y</em> 的密钥份额（dMCFE-Ring-LWE 的密钥绑定标签，所以每轮都要发）。</li>
               <li>聚合方把份额合成函数密钥，解出 Σ yᵢ·xᵢ。</li>
             </ol>
           </div>
@@ -694,8 +694,8 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         <div class="ln fe" role="row"><span class="nm" role="rowheader">函数加密 <small>本库</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>解密方只看到 Enc(x)</span></span><span class="cl clear" role="cell"><b>明文</b><span>持钥匙的一方得到 f(x)，得不到别的</span><svg class="lkey" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg></span></div>
         <div class="ln" role="row"><span class="nm" role="rowheader">同态加密 <small>HE / FHE</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>计算方在 Enc(x) 上计算</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>Enc(f(x))，由私钥持有者解密</span></span></div>
         <div class="ln" role="row"><span class="nm" role="rowheader">安全多方计算 <small>MPC</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl shares" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>秘密分享</b><span>各方交换份额或加了掩码的消息</span></span><span class="cl clear" role="cell"><b>明文</b><span>指定的参与方得到 f(x)</span></span></div>
-        <div class="ln" role="row"><span class="nm" role="rowheader">差分隐私 <small>DP，中心模型</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 交给数据管理方</span></span><span class="cl clear" role="cell"><b>明文</b><span>数据管理方看到明文的 x</span></span><span class="cl noisy" role="cell"><b>带噪声</b><span>f(x) + 校准过的噪声，任何人可看</span></span></div>
-        <div class="ln" role="row"><span class="nm" role="rowheader">可信执行环境 <small>TEE / enclave</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 加密后发给 enclave</span></span><span class="cl hw" role="cell"><b>硬件隔离</b><span>在 enclave 内是明文，对宿主机不可见</span></span><span class="cl clear" role="cell"><b>明文</b><span>enclave 里的代码放出什么，就是什么</span></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">差分隐私 <small>DP，中心模型</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 交给数据管理方</span></span><span class="cl clear" role="cell"><b>明文</b><span>数据管理方看到明文的 x</span></span><span class="cl noisy" role="cell"><b>带噪声</b><span>f(x) + 校准过的噪声，任何人都可以看</span></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">可信执行环境 <small>TEE / enclave</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 加密后发给 enclave</span></span><span class="cl hw" role="cell"><b>硬件隔离</b><span>在 enclave 内是明文，对宿主机不可见</span></span><span class="cl clear" role="cell"><b>明文</b><span>由 enclave 里的代码决定</span></span></div>
       </div>
       <p class="note">这里有意做了简化：每一行代表一类技术，各有很多变体（门限和多密钥 HE、有分发方的 MPC、本地和中心 DP……），也可以组合使用，比如先加噪声再做函数加密，或者用 MPC 代替可信初始化。这里不比较性能。</p>
       <details>
@@ -762,8 +762,8 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         <h3>函数加密做不到什么</h3>
         <ul class="lim">
           <li><strong>能算的函数有限：</strong>主要是内积和二次函数。有四个实验性方案能打开小型布尔电路，大规模的任意程序还做不到。</li>
-          <li><strong>结果本身是公开给对方的：</strong>每把函数密钥都会给出一个 f(x) 的值，密钥足够多时（例如向量长度为 η，有 η 个线性无关的权重向量）就能算出 x。发哪些密钥，由授权方决定。</li>
-          <li><strong>可信初始化：</strong>多数方案需要授权方做初始化、发函数密钥；去中心化版本发函数密钥时不需要授权方，但在本库中初始化仍是可信的；门限版本假定服务器诚实但好奇（<a href="../docs/choosing.html">怎样选方案</a>、<a href="../docs/security.html">安全与状态</a>）。</li>
+          <li><strong>结果本身会透露信息：</strong>每把函数密钥都会给出一个 f(x) 的值，密钥足够多时（例如向量长度为 η，有 η 个线性无关的权重向量）就能算出 x。发哪些密钥，由授权方决定。</li>
+          <li><strong>可信初始化：</strong>多数方案需要授权方做初始化、发函数密钥；去中心化版本发函数密钥时不需要授权方，但在本库中，初始化仍要依靠可信的一方；门限版本假定服务器诚实但好奇（<a href="../docs/choosing.html">怎样选方案</a>、<a href="../docs/security.html">安全与状态</a>）。</li>
         </ul>
       </div>
     </section>
@@ -771,15 +771,15 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <section class="find" id="schemes">
       <header>
         <h2>找到<wbr>你要的方案</h2>
-        <p><span data-count="schemes">62</span> 个方案，每个都是这样的一把钥匙。选好它的各个部分，就得到要传给 <code>pyfe4ai.create()</code> 的 id 和审查状态。不在意的问题可以不选。</p>
+        <p><span data-count="schemes">62</span> 个方案，每个都是这样的一把钥匙。选好各个部分，就列出符合的方案、审查状态，以及传给 <code>pyfe4ai.create()</code> 的 id。没有要求的问题可以不选。</p>
       </header>
       <div class="cfg js-only">
         <div class="cfk"><canvas aria-hidden="true"></canvas></div>
-        <p class="gls">实线：有已审查的方案。虚线：还没有已审查的方案。</p>
+        <p class="gls">实线：已审查的方案能做到。虚线：目前还没有已审查的方案能做到。</p>
         <div class="cfq">
           <fieldset class="cf-w">
             <legend>谁能看？</legend>
-            <button type="button" data-d="w" data-v="any" aria-pressed="false">拿到钥匙的人</button><button type="button" data-d="w" data-v="pol" aria-pressed="false">满足策略的人</button><button type="button" data-d="w" data-v="id" aria-pressed="false">指定的一个身份</button><button type="button" data-d="w" data-v="" aria-pressed="false">不限</button>
+            <button type="button" data-d="w" data-v="any" aria-pressed="false">拿到钥匙的人</button><button type="button" data-d="w" data-v="pol" aria-pressed="false">满足策略的人</button><button type="button" data-d="w" data-v="id" aria-pressed="false">指定的身份</button><button type="button" data-d="w" data-v="" aria-pressed="false">不限</button>
           </fieldset>
           <fieldset class="cf-c">
             <legend>谁参与？</legend>
@@ -825,10 +825,10 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
 <!--matrix:end-->
           </div>
           <div class="cell-detail" aria-live="polite">
-            <p class="cd-empty">点一个格子，看里面的方案、审查状态，以及 <code>standard</code> 是否拒绝使用。</p>
+            <p class="cd-empty">点一个格子，看里面的方案、审查状态，以及在 <code>standard</code> 下能不能用。</p>
           </div>
         </div>
-        <p class="note" style="margin-top:14px">每个点是一个已登记的方案，来自方案登记表（<code>pyfe4ai/core/registry.py</code>）。DDH 一列包括 <code>ddh_ristretto255</code> 方案；配对和二次函数方案用 Rust 扩展里的 BLS12-381 曲线，其他曲线需要 <code>charm-crypto</code>。每个方案的论文、忠实程度和偏离之处，见<a href="../docs/security.html">安全与状态</a>和<a href="../docs/choosing.html">怎样选方案</a>。</p>
+        <p class="note" style="margin-top:14px">每个点是一个已登记的方案，来自方案登记表（<code>pyfe4ai/core/registry.py</code>）。DDH 一列包括 <code>ddh_ristretto255</code> 方案；配对和二次函数方案用 Rust 扩展里的 BLS12-381 曲线，其他曲线需要 <code>charm-crypto</code>。每个方案对应的论文、与论文是否一致、有哪些不同，见<a href="../docs/security.html">安全与状态</a>和<a href="../docs/choosing.html">怎样选方案</a>。</p>
       </details>
       <p class="note fam-line"><strong>id 怎么读。</strong><code>family/variant</code>：<span data-count="sife">21</span> 个 <code>sife</code>（一方加密），<span data-count="mife">13</span> 个 <code>mife</code>（多个输入，不分轮），<span data-count="mcfe">21</span> 个 <code>mcfe</code>（多个客户端，每轮一个标签），<span data-count="quadratic">3</span> 个 <code>quadratic</code>，<span data-count="bcfe">4</span> 个 <code>bcfe</code>（电路）。其中 <span data-count="threshold">6</span> 个是门限方案，<span data-count="decentralized">6</span> 个是去中心化方案，<span data-count="function-hiding">7</span> 个能隐藏函数，钥匙里的权重也不泄露；<span data-count="refused">9</span> 个在 <code>standard</code> 下拒绝使用。</p>
       <p class="note tier-note"><strong>1.x 保证哪些不变。</strong>已审查的方案构成稳定层：接口、选项和序列化格式在整个 1.x 中保持兼容，除非为了修复安全问题必须拒绝某些用法。其中少数选项是实验性的，不在保证范围内。其他方案在任何版本中都可能改动。<a href="../docs/compatibility.html">兼容性政策</a></p>
@@ -836,7 +836,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
 
     <section class="trust" id="security">
       <header>
-        <h2>哪些可以放心，<wbr>哪些不行</h2>
+        <h2>哪些可以依靠，<wbr>哪些不能</h2>
         <p>这是研究用的库，<strong>未经外部审计</strong>：下面的审查状态来自项目的内部审查，不是审计。运行时也能查到：<code>pyfe4ai.get_scheme_status("family/variant")</code>。</p>
       </header>
       <h3>62 个方案的审查状态</h3>
@@ -1018,7 +1018,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
           <h3>信任模型</h3>
           <ul class="ticks">
             <li>假定门限服务器诚实但好奇：中间结果不带正确性证明；多登记几组服务器，可以发现有服务器偏离了协议。</li>
-            <li>去中心化 MCFE 发函数密钥时不需要授权方，但初始化是可信的。</li>
+            <li>去中心化 MCFE 发函数密钥时不需要授权方，但初始化仍要依靠可信的一方。</li>
             <li>机器学习适配层持有主密钥，扮演所有角色：只有一个信任域，供实验用。</li>
             <li>密钥数有上限的函数加密（BCFE-GC）假定加密方是诚实的；它的安全论证由项目自己给出。</li>
             <li>门限签发钥匙（两个基于属性的方案）需要双向认证的保密信道：mTLS 或同等方式。</li>
@@ -1052,7 +1052,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         </div>
         <div>
           <dt>每个客户端在线阶段</dt>
-          <dd><b>0.16 ms</b><span>离线阶段先用 14.9 ms，二进制密文</span></dd>
+          <dd><b>0.16 ms</b><span>此前离线阶段用时 14.9 ms，二进制密文</span></dd>
         </div>
         <div>
           <dt>每个元素</dt>
@@ -1073,7 +1073,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
           <div class="br"><span class="bl">聚合：密钥份额、t 份中间结果、合并</span><i class="py" style="--w:100.00%;--t:3120ms"><em>624 ms</em></i><i class="rs" style="--w:3.35%;--t:104.5ms"><em>20.9 ms</em></i></div>
         </figure>
       </div>
-      <p class="key-l"><span><i class="py"></i>Python 后端</span><span><i class="rs"></i>Rust 后端（原生）</span><span class="js-only">每根条的动画时长是实测时间的五倍。</span></p>
+      <p class="key-l"><span><i class="py"></i>Python 后端</span><span><i class="rs"></i>Rust 后端（原生）</span><span class="js-only">条形动画放慢了：时长是实测时间的五倍。</span></p>
       <details>
         <summary>更多方案、选项和线程数，见表格</summary>
         <div class="scroll">
@@ -1131,7 +1131,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <section class="cite" id="citation">
       <h2>引用 PyFE4AI</h2>
       <div>
-        <p>如果你在研究中用到 PyFE4AI，请引用本软件。技术报告正在准备 <span class="soon">即将发布</span></p>
+        <p>如果你在研究中用到 PyFE4AI，请引用本软件。技术报告正在准备中 <span class="soon">即将发布</span></p>
         <div class="bibw">
           <p class="idl"><span class="fl">pyfe4ai.bib</span><button type="button" class="cp js-only" data-copy-el=".bib code">复制</button></p>
           <pre class="bib"><code>@software{pyfe4ai2026,
@@ -1155,7 +1155,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <p>掌灯 PyFE4AI：面向 AI 的可控密态计算库，供研究使用</p>
     <p>© 2026 <strong>Spire Studio</strong>，Apache-2.0</p>
   </footer>
-  <script src="../assets/js/zh.js?v=1.0.1.5" defer></script>
-<script src="../assets/js/site.js?v=1.0.1.5" defer></script>
+  <script src="../assets/js/zh.js?v=1.0.1.6" defer></script>
+<script src="../assets/js/site.js?v=1.0.1.6" defer></script>
 </body>
 </html>

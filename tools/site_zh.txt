@@ -76,7 +76,7 @@ Hospital A
 医院 A
 
 stays closed
-没有打开
+仍是密文
 
 Hospital B
 医院 B
@@ -100,7 +100,7 @@ Split the key over servers
 把钥匙分给几台服务器
 
 Score a patient under a policy
-按访问策略给病人评分
+按访问策略计算病人评分
 
 Classify, without the scores
 只给类别，不给分数
@@ -142,13 +142,13 @@ Watch the film
 看视频
 
 <strong>Research prototype, not externally audited.</strong> Defaults are for demos, with no security guarantee. <a href="#security">Review status and limits</a>
-<strong>面向研究的开源库，未经外部审计。</strong>默认参数只供演示，没有安全保证。<a href="#security">审查状态和限制</a>
+<strong>研究原型，未经外部审计。</strong>默认参数只供演示，没有安全保证。<a href="#security">审查状态和限制</a>
 
 What does it open?
 算什么？
 
 The teeth of the key. A functional key is made for one function; for every other function, the encrypted data stays closed. Dashed teeth mean that no reviewed scheme exists yet.
-看钥匙的齿。一把钥匙只对应一个函数，换成别的函数，密文就打不开。虚线的齿表示还没有已审查的方案。
+看钥匙的齿。一把钥匙只对应一个函数，换成别的函数，密文就打不开。齿画成虚线，表示目前还没有已审查的方案能做到。
 
 A sum over many parties
 多方求和
@@ -193,25 +193,25 @@ Attributes on one side must satisfy a policy on the other, such as <code>and(doc
 一边是属性，一边是策略，属性要满足策略，例如 <code>and(doctor, or(oncology, imaging))</code>。
 
 One identity
-指定的一个身份
+指定的身份
 
 Encrypt to a name, with public parameters alone. Only a key issued for that name works.
-只用公开参数，就能加密给一个名字。只有发给这个名字的钥匙才能打开。
+加密时写上收件人的名字，只需要公开参数。只有发给这个名字的钥匙才能打开。
 
 Who must take part?
 谁参与？
 
 The blade of the key. Someone has to issue the key, and someone has to decrypt with it: can one party do that alone? Most schemes still start from a trusted setup.
-看钥匙的杆。钥匙要有人签发，解密要有人来做：一方能不能单独完成？多数方案仍要先做一次可信的初始化。
+看钥匙的杆。钥匙要有人签发，解密要有人来做：一方能不能单独完成？多数方案仍要先由可信的一方做初始化。
 
 <em>Issues the key.</em> It does so alone, and could issue any other key.
-<em>负责发钥匙。</em>由它单独签发，别的钥匙它也都能发。
+<em>负责发钥匙。</em>由它单独签发，它也能签发任何别的钥匙。
 
 Any t of s servers
 任意 t 台服务器
 
 <em>Decrypt.</em> Each keeps its part of the key and computes a partial result; any t of these give the result. The servers are assumed honest-but-curious. In two policy schemes, t servers can issue the key instead.
-<em>负责解密。</em>每台保管自己的一段钥匙，只算出一份中间结果，任意 t 份合起来才是结果。前提是服务器照协议办事，但可能好奇数据内容。有两个基于策略的方案，还可以改由 t 台服务器来发钥匙。
+<em>负责解密。</em>每台保管自己的一段钥匙，只算出一份中间结果，任意 t 份合起来才能得到结果。前提是服务器会遵守协议，但可能想窥探数据（诚实但好奇）。有两个基于策略的方案，还可以改由 t 台服务器来发钥匙。
 
 All the clients
 所有客户端
@@ -223,7 +223,7 @@ Several authorities
 多个授权方
 
 <em>Issue the key.</em> Each issues the part for its own attribute; the parts must satisfy the policy. None holds a master key.
-<em>负责发钥匙。</em>各自签发自己那项属性的一段，合起来要满足策略。没有哪一方握有主密钥。
+<em>负责发钥匙。</em>各自为自己管的属性签发一段，合起来要满足策略。没有哪一方握有主密钥。
 
 Pause
 暂停
@@ -232,7 +232,7 @@ Why open only the sum?
 为什么<wbr>只打开总和？
 
 In federated learning the data stays at home and only gradients leave. But a gradient can reveal the record it came from, even the diagnosis.
-联邦学习里，数据不出门，只发梯度。可是从梯度能还原出病历，连诊断结果都会泄露。
+联邦学习里，数据不出门，只发梯度。但从梯度可能还原出病历，连诊断结果也会泄露。
 
 One patient's record
 一位病人的病历
@@ -271,10 +271,10 @@ The record worked out from it
 从梯度还原的病历
 
 The first step of a logistic regression, on one patient. Dividing by the gradient of the constant gives the standardized values, its sign gives the diagnosis, and the mean and deviation used to standardize give back the units. A gradient over many patients is harder to invert.
-这是逻辑回归的第一步，只用一位病人。用常数项的梯度去除，得到标准化后的数值；看它的正负号，就知道诊断；再用标准化时的均值和标准差换算，就是原来的数值。很多病人合在一起的梯度，更难还原。
+这是逻辑回归的第一步，只用了一位病人的数据。半径和周长的梯度，除以常数项的梯度，就是标准化后的数值；常数项梯度的正负号，就说明了诊断结果；再用标准化时的均值和标准差换算，就得到原来的数值。多位病人的梯度合在一起，就更难还原。
 
 The server needs only the sum, so the sum is all that its key opens. What the sum itself reveals is not hidden.
-服务器只需要总和，钥匙就只打开总和；总和本身不隐藏。
+服务器只需要总和，钥匙就只打开总和。但总和本身透露的信息，藏不住。
 
 The film of PyFE4AI, 1 minute 41 seconds, with captions in the picture and music, without a voice
 PyFE4AI 的视频，1 分 41 秒，字幕在画面里，有音乐，没有配音
@@ -289,16 +289,16 @@ One key, 1:41. Captions in the picture, music, no voice. The small neural networ
 《一把钥匙》，1:41。字幕在画面里，有音乐，没有配音。片中的小型神经网络用的是 <code>bcfe/gc_ristretto255</code>，这个方案还是实验性的，只适合小模型。
 
 The training run in the film
-视频里的那次训练
+视频里的训练
 
 test accuracy
 测试准确率
 
 the same rounds in the clear: 0.974
-同样的轮次，用明文训练：0.974
+同样的轮次用明文训练，也是 0.974
 
 rounds
-轮
+训练轮数
 
 three hospitals, a new key for every round
 三家医院，每轮一把新钥匙
@@ -310,7 +310,7 @@ one per hospital and round
 每家医院每轮一份
 
 opened one by one
-被单独打开
+单独打开的密文
 
 only the 200 sums are opened
 只打开了 200 个总和
@@ -385,13 +385,13 @@ experimental
 # 没有哪台服务器有整把钥匙：任意两份中间结果合起来才是总和
 
 No authority for functional keys: every hospital contributes a share, and if one refuses, there is no key. The adapter plays all of them, for experiments.
-函数密钥不靠授权方签发：每家医院各出一份，有一家不同意，就没有钥匙。适配层一个人扮演所有角色，供实验用。
+函数密钥不靠授权方签发：每家医院各出一份，有一家不同意，就没有钥匙。这里由适配层扮演所有角色，供实验用。
 
 ML adapter docs
 机器学习适配层文档
 
 # every hospital contributes a share of the key for this sum and this round
-# 每家医院为这个总和、这一轮各出一份钥匙
+# 每家医院各出一份钥匙，只对应这一轮的这个总和
 
 The model owner learns the score of its linear model, not the features.
 模型方只得到线性模型的评分，看不到特征。
@@ -421,13 +421,13 @@ The data owner writes into the ciphertext who may read the result. A key with th
 # 策略和加密的特征放在一起
 
 Encrypt to a name. The key authority must check who asks for the key of that name.
-加密给一个名字。谁来领这个名字的钥匙，授权方必须核实身份。
+加密时指定收件人的名字。有人来领这个名字的钥匙时，授权方必须核实身份。
 
 # encrypted for one recipient, with the public parameters alone
 # 只用公开参数，加密给一个收件人
 
 A small classifier as a circuit: the model owner learns the class, not the scores. The data owner is assumed honest, and the prediction is not authenticated.
-把小型分类器写成电路：模型方只知道类别，不知道分数。这里假定数据方是诚实的，预测结果也没有认证。
+把小型分类器写成电路：模型方只知道类别，不知道分数。这里假定数据方是诚实的，也不保证预测结果没有被改动过。
 
 # public: the shape of the model, not its weights
 # 公开的只有模型的形状，没有权重
@@ -448,7 +448,7 @@ Quick start guide
 快速上手
 
 Python 3.10 or later. The wheels for Linux and macOS contain the Rust extension, which the policy and identity examples need. On other platforms <code>pip</code> installs the source, and <a href="docs/install.html">builds the extension</a> if a Rust toolchain is there. Windows is not tested.
-需要 Python 3.10 或更高版本。Linux 和 macOS 的安装包自带 Rust 扩展，按策略和按身份的两个示例要用到它。在其他平台上，<code>pip</code> 安装源码，如果装有 Rust 工具链，就会<a href="docs/install.html">现场编译扩展</a>。没有在 Windows 上测试过。
+需要 Python 3.10 或更高版本。Linux 和 macOS 的安装包自带 Rust 扩展，按策略和按身份的两个示例要用到它。在其他平台上，<code>pip</code> 安装源码，如果装有 Rust 工具链，就会<a href="docs/install.html">在本机编译扩展</a>。没有在 Windows 上测试过。
 
 The programs use the default <code>toy</code> parameters: fast, for demonstration, with <strong>no security guarantee</strong>. For experiments, pass <code>"security_profile": "standard"</code>, which aims at 128-bit security.
 这些程序用的是默认的 <code>toy</code> 参数：速度快，只供演示，<strong>没有安全保证</strong>。做实验请传入 <code>"security_profile": "standard"</code>，它的目标是 128 位安全强度。
@@ -457,7 +457,7 @@ One training round, message by message
 一轮训练里的<wbr>每条消息
 
 Who sends what to whom, with a key authority, with servers that hold shares of the key, and with keys issued by the clients.
-谁把什么发给谁：可以由授权方发钥匙，可以把钥匙分给几台服务器，也可以由客户端一起发钥匙。
+谁把什么发给谁，分三种情况：授权方发钥匙，几台服务器各管一段钥匙，或者客户端一起发钥匙。
 
 Deployment
 部署方式
@@ -568,7 +568,7 @@ Steps, threshold MCFE
 步骤：门限 MCFE
 
 The key authority gives every client its encryption key and each of the s = 3 servers its share of the functional key for <em>y</em>; with t &lt; s the LWE layers use a replicated sharing (the default).
-授权方把加密密钥发给每个客户端，再把 <em>y</em> 的函数密钥分成份额，发给 s = 3 台服务器；t &lt; s 时，基于 LWE 的门限层默认用复制型秘密分享。
+授权方把加密密钥发给每个客户端，再把 <em>y</em> 的函数密钥分成份额，发给 s = 3 台服务器；t &lt; s 时，基于 LWE 的门限层默认用复制秘密分享。
 
 Clients encrypt as usual under ℓ; the ciphertexts reach the servers (in tMCFE-Ring-LWE tagged for each server).
 客户端照常用 ℓ 加密，密文发给服务器（在 tMCFE-Ring-LWE 中，每台服务器的密文带有各自的标记）。
@@ -583,10 +583,10 @@ Steps, decentralized MCFE
 步骤：去中心化 MCFE
 
 No authority for functional keys — but the setup is trusted: in this library one key generator samples every client's keys, including the pairwise zero-sum secrets, in process.
-函数密钥不靠授权方签发，但初始化是可信的：在本库中，由一个密钥生成方在同一进程里生成所有客户端的密钥，包括两两之间、相加为零的秘密。
+函数密钥不靠授权方签发，但初始化仍要依靠可信的一方：在本库中，由一个密钥生成方在同一进程里生成所有客户端的密钥，包括两两之间、相加为零的秘密。
 
 Each round, every client sends its ciphertext; for each functional key it also sends its own share of the key for <em>y</em> (every round in dMCFE-Ring-LWE, whose keys are bound to the label).
-每一轮，每个客户端发出密文；每有一把函数密钥，还要发出自己那一份 <em>y</em> 的密钥份额（dMCFE-Ring-LWE 的密钥绑定标签，所以每轮都要发）。
+每一轮，每个客户端发出密文；每生成一把函数密钥，还要发出自己那一份 <em>y</em> 的密钥份额（dMCFE-Ring-LWE 的密钥绑定标签，所以每轮都要发）。
 
 The aggregator combines the shares into the functional key and decrypts Σ yᵢ·xᵢ.
 聚合方把份额合成函数密钥，解出 Σ yᵢ·xᵢ。
@@ -664,7 +664,7 @@ noisy
 带噪声
 
 f(x) + calibrated noise, for anyone
-f(x) + 校准过的噪声，任何人可看
+f(x) + 校准过的噪声，任何人都可以看
 
 Trusted execution <small>TEE / enclave</small>
 可信执行环境 <small>TEE / enclave</small>
@@ -679,7 +679,7 @@ clear inside the enclave, hidden from the host
 在 enclave 内是明文，对宿主机不可见
 
 whatever the enclave code releases
-enclave 里的代码放出什么，就是什么
+由 enclave 里的代码决定
 
 Simplified on purpose: each row stands for a family of techniques with many variants (threshold and multi-key HE, MPC with a dealer, local and central DP, …), and they combine — noise can be added before FE encryption, or MPC can replace a trusted setup. No performance comparison is implied.
 这里有意做了简化：每一行代表一类技术，各有很多变体（门限和多密钥 HE、有分发方的 MPC、本地和中心 DP……），也可以组合使用，比如先加噪声再做函数加密，或者用 MPC 代替可信初始化。这里不比较性能。
@@ -790,19 +790,19 @@ FE's limits, honestly
 <strong>能算的函数有限：</strong>主要是内积和二次函数。有四个实验性方案能打开小型布尔电路，大规模的任意程序还做不到。
 
 <strong>The result itself is revealed:</strong> every functional key discloses one value f(x), and enough keys (e.g. η independent weight vectors for vectors of length η) determine x — which keys exist is the key authority's decision.
-<strong>结果本身是公开给对方的：</strong>每把函数密钥都会给出一个 f(x) 的值，密钥足够多时（例如向量长度为 η，有 η 个线性无关的权重向量）就能算出 x。发哪些密钥，由授权方决定。
+<strong>结果本身会透露信息：</strong>每把函数密钥都会给出一个 f(x) 的值，密钥足够多时（例如向量长度为 η，有 η 个线性无关的权重向量）就能算出 x。发哪些密钥，由授权方决定。
 
 <strong>Trusted setup:</strong> most schemes need a key authority for setup and functional keys; the decentralized variants drop it for functional keys but still have a trusted setup in this library, and the threshold variants assume honest-but-curious servers (<a href="docs/choosing.html">Choosing a scheme</a>, <a href="docs/security.html">Security &amp; status</a>).
-<strong>可信初始化：</strong>多数方案需要授权方做初始化、发函数密钥；去中心化版本发函数密钥时不需要授权方，但在本库中初始化仍是可信的；门限版本假定服务器诚实但好奇（<a href="docs/choosing.html">怎样选方案</a>、<a href="docs/security.html">安全与状态</a>）。
+<strong>可信初始化：</strong>多数方案需要授权方做初始化、发函数密钥；去中心化版本发函数密钥时不需要授权方，但在本库中，初始化仍要依靠可信的一方；门限版本假定服务器诚实但好奇（<a href="docs/choosing.html">怎样选方案</a>、<a href="docs/security.html">安全与状态</a>）。
 
 Find your scheme
 找到<wbr>你要的方案
 
 Each of the <span data-count="schemes">62</span> schemes is one key of this kind. Pick its parts and get the ids to pass to <code>pyfe4ai.create()</code>, each with its review status. A question you have no preference on can stay open.
-<span data-count="schemes">62</span> 个方案，每个都是这样的一把钥匙。选好它的各个部分，就得到要传给 <code>pyfe4ai.create()</code> 的 id 和审查状态。不在意的问题可以不选。
+<span data-count="schemes">62</span> 个方案，每个都是这样的一把钥匙。选好各个部分，就列出符合的方案、审查状态，以及传给 <code>pyfe4ai.create()</code> 的 id。没有要求的问题可以不选。
 
 Solid: a reviewed scheme makes this key. Dashed: no reviewed scheme does yet.
-实线：有已审查的方案。虚线：还没有已审查的方案。
+实线：已审查的方案能做到。虚线：目前还没有已审查的方案能做到。
 
 No preference
 不限
@@ -892,10 +892,10 @@ BCFE <small>bounded keys · circuits</small>
 BCFE <small>密钥数有上限 · 电路</small>
 
 Select a cell to list its schemes, their review status and whether <code>standard</code> refuses them.
-点一个格子，看里面的方案、审查状态，以及 <code>standard</code> 是否拒绝使用。
+点一个格子，看里面的方案、审查状态，以及在 <code>standard</code> 下能不能用。
 
 One dot per registered scheme, from the registry (<code>pyfe4ai/core/registry.py</code>). The DDH column includes the <code>ddh_ristretto255</code> schemes; pairing-based and quadratic schemes run on BLS12-381 from the Rust extension, other curves need <code>charm-crypto</code>. Per-scheme papers, fidelity and deviations: <a href="docs/security.html">Security &amp; status</a> and <a href="docs/choosing.html">Choosing a scheme</a>.
-每个点是一个已登记的方案，来自方案登记表（<code>pyfe4ai/core/registry.py</code>）。DDH 一列包括 <code>ddh_ristretto255</code> 方案；配对和二次函数方案用 Rust 扩展里的 BLS12-381 曲线，其他曲线需要 <code>charm-crypto</code>。每个方案的论文、忠实程度和偏离之处，见<a href="docs/security.html">安全与状态</a>和<a href="docs/choosing.html">怎样选方案</a>。
+每个点是一个已登记的方案，来自方案登记表（<code>pyfe4ai/core/registry.py</code>）。DDH 一列包括 <code>ddh_ristretto255</code> 方案；配对和二次函数方案用 Rust 扩展里的 BLS12-381 曲线，其他曲线需要 <code>charm-crypto</code>。每个方案对应的论文、与论文是否一致、有哪些不同，见<a href="docs/security.html">安全与状态</a>和<a href="docs/choosing.html">怎样选方案</a>。
 
 <strong>How the ids read.</strong> <code>family/variant</code>: <span data-count="sife">21</span> <code>sife</code> (one encryptor), <span data-count="mife">13</span> <code>mife</code> (several inputs, no rounds), <span data-count="mcfe">21</span> <code>mcfe</code> (several clients, one label per round), <span data-count="quadratic">3</span> <code>quadratic</code> and <span data-count="bcfe">4</span> <code>bcfe</code> (circuits). Across them, <span data-count="threshold">6</span> threshold, <span data-count="decentralized">6</span> decentralized and <span data-count="function-hiding">7</span> function-hiding, whose keys also hide the weights; <span data-count="refused">9</span> are refused under <code>standard</code>.
 <strong>id 怎么读。</strong><code>family/variant</code>：<span data-count="sife">21</span> 个 <code>sife</code>（一方加密），<span data-count="mife">13</span> 个 <code>mife</code>（多个输入，不分轮），<span data-count="mcfe">21</span> 个 <code>mcfe</code>（多个客户端，每轮一个标签），<span data-count="quadratic">3</span> 个 <code>quadratic</code>，<span data-count="bcfe">4</span> 个 <code>bcfe</code>（电路）。其中 <span data-count="threshold">6</span> 个是门限方案，<span data-count="decentralized">6</span> 个是去中心化方案，<span data-count="function-hiding">7</span> 个能隐藏函数，钥匙里的权重也不泄露；<span data-count="refused">9</span> 个在 <code>standard</code> 下拒绝使用。
@@ -904,7 +904,7 @@ One dot per registered scheme, from the registry (<code>pyfe4ai/core/registry.py
 <strong>1.x 保证哪些不变。</strong>已审查的方案构成稳定层：接口、选项和序列化格式在整个 1.x 中保持兼容，除非为了修复安全问题必须拒绝某些用法。其中少数选项是实验性的，不在保证范围内。其他方案在任何版本中都可能改动。<a href="docs/compatibility.html">兼容性政策</a>
 
 What you can rely on, and what you cannot
-哪些可以放心，<wbr>哪些不行
+哪些可以依靠，<wbr>哪些不能
 
 A research library, <strong>not externally audited</strong>: the review status below is the project's own internal review, not an audit. The registry reports it at runtime: <code>pyfe4ai.get_scheme_status("family/variant")</code>.
 这是研究用的库，<strong>未经外部审计</strong>：下面的审查状态来自项目的内部审查，不是审计。运行时也能查到：<code>pyfe4ai.get_scheme_status("family/variant")</code>。
@@ -1000,7 +1000,7 @@ Threshold servers are honest-but-curious: partial decryptions carry no proof of 
 假定门限服务器诚实但好奇：中间结果不带正确性证明；多登记几组服务器，可以发现有服务器偏离了协议。
 
 Decentralized MCFE needs no authority for functional keys, but its setup is trusted.
-去中心化 MCFE 发函数密钥时不需要授权方，但初始化是可信的。
+去中心化 MCFE 发函数密钥时不需要授权方，但初始化仍要依靠可信的一方。
 
 The ML adapter holds the master key and plays every party: one trust domain, for experiments.
 机器学习适配层持有主密钥，扮演所有角色：只有一个信任域，供实验用。
@@ -1051,7 +1051,7 @@ per client online
 每个客户端在线阶段
 
 after an offline phase of 14.9 ms, binary ciphertexts
-离线阶段先用 14.9 ms，二进制密文
+此前离线阶段用时 14.9 ms，二进制密文
 
 per element
 每个元素
@@ -1090,7 +1090,7 @@ Rust backend (native)
 Rust 后端（原生）
 
 Each bar takes five times the measured time.
-每根条的动画时长是实测时间的五倍。
+条形动画放慢了：时长是实测时间的五倍。
 
 More schemes, options and thread counts in a table
 更多方案、选项和线程数，见表格
@@ -1171,7 +1171,7 @@ Cite PyFE4AI
 引用 PyFE4AI
 
 If you use PyFE4AI in your research, please cite the software. A technical report is in preparation <span class="soon">coming soon</span>
-如果你在研究中用到 PyFE4AI，请引用本软件。技术报告正在准备 <span class="soon">即将发布</span>
+如果你在研究中用到 PyFE4AI，请引用本软件。技术报告正在准备中 <span class="soon">即将发布</span>
 
 Citation metadata is also in <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CITATION.cff">CITATION.cff</a> — GitHub's “Cite this repository” button gives APA and BibTeX.
 引用信息也在 <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CITATION.cff">CITATION.cff</a> 里。点 GitHub 上的“Cite this repository”，可以得到 APA 和 BibTeX 格式。
