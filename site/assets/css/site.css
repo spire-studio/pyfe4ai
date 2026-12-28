@@ -723,6 +723,8 @@ html:not(.js) .qs .mc { display: none; }
 html:not(.js) .pl { left: 0; width: auto; }
 html:not(.js) .stage { --ky: 50vh; }
 @media (max-width: 350px) { .pz .mo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Pause is only a sign there, which leaves room for the first line of the Chinese headline */
+@media (max-width: 350px) { :root:lang(zh) .hero h1 { padding-right: 44px; } }
 @media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) { /* text scrolls under the header; without the script the wall starts under the three lines of the headline, and the flat key points at its slot */
   .bar { background: var(--bar-s); }
   html:not(.js) .stage {
