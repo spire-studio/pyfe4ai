@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<!-- written by tools/gen_site_zh.py from ../index.html and tools/site_zh.txt: change those -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>掌灯 PyFE4AI：面向 AI 的可控密态计算库</title>
+<meta name="description" content="掌灯 PyFE4AI 是面向研究的 Python 函数加密库，用于 AI 的安全与隐私：共 62 个 SIFE、MIFE、MCFE、二次函数和电路函数加密方案，有门限、去中心化、基于属性和基于身份的版本，基于 DDH、Paillier、LWE、Ring-LWE 和配对，可选用 Rust 后端。">
+<link rel="canonical" href="https://spire-studio.github.io/pyfe4ai/zh/">
+<link rel="alternate" hreflang="en" href="https://spire-studio.github.io/pyfe4ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://spire-studio.github.io/pyfe4ai/zh/">
+<link rel="alternate" hreflang="x-default" href="https://spire-studio.github.io/pyfe4ai/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PyFE4AI">
+<meta property="og:title" content="掌灯 PyFE4AI：在密文上直接算，只打开 f(x)">
+<meta property="og:description" content="面向研究的 Python 函数加密库，用于 AI 的安全与隐私：共 62 个 SIFE、MIFE、MCFE、二次函数和电路函数加密方案，有门限、去中心化、基于属性和基于身份的版本，基于 DDH、Paillier、LWE、Ring-LWE 和配对，可选用 Rust 后端。版本 1.0.1。">
+<meta property="og:url" content="https://spire-studio.github.io/pyfe4ai/zh/">
+<meta property="og:image" content="https://spire-studio.github.io/pyfe4ai/assets/img/social-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PyFE4AI，Python 函数加密库。在密文上直接算，只打开 f(x)。一把钥匙穿过一行行密文，只打开一格：f(x)。钥匙的三个部分对应三个问题：谁能看？谁参与？算什么？">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://spire-studio.github.io/pyfe4ai/assets/img/social-card.png">
+<meta name="twitter:image:alt" content="PyFE4AI，Python 函数加密库。在密文上直接算，只打开 f(x)。一把钥匙穿过一行行密文，只打开一格：f(x)。钥匙的三个部分对应三个问题：谁能看？谁参与？算什么？">
+<meta name="theme-color" content="#0e1522" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/img/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<script>
+  /* before first paint: the visitor's theme choice, and a flag for the script-only styles */
+  (function () {
+    var d = document.documentElement;
+    d.className += " js";
+    try { var t = localStorage.getItem("pyfe4ai-theme"); if (t === "light" || t === "dark") d.setAttribute("data-theme", t); } catch (e) {}
+  })();
+</script>
+<link rel="preload" href="../assets/fonts/sans-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<!-- ?v= on the style and script files: change it when they change, so that no browser mixes an old copy with a new page -->
+<link rel="stylesheet" href="../assets/css/site.css?v=1.0.1.5">
+</head>
+<body id="top">
+  <div class="sprite" aria-hidden="true">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.56-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+    <symbol id="lockup" viewBox="0 0 257.5 64"><g transform="translate(0 0) scale(1)"><path d="M33 8H19A11 11 0 0 0 8 19V45A11 11 0 0 0 19 56H45A11 11 0 0 0 56 45V31" fill="none" style="stroke:var(--brand-blue)" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><g style="fill:var(--brand-dot)"><circle cx="16.5" cy="17" r="3.6"/><circle cx="26" cy="17" r="3.6"/><circle cx="16.5" cy="26.5" r="3.6"/></g><path d="M17 45C29.5 45 28.5 23.5 40 20" fill="none" style="stroke:var(--brand-ink)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50.5" cy="14.5" r="6.3" style="fill:var(--brand-amber)"/></g><g transform="translate(80 11) scale(0.75)"><g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 48V8H15.5a11 11 0 0 1 0 22H3.5M39.5 21 51.2 46M61.5 21 45.5 60M149.5 36 171.5 8V48M149.5 36H178.5M187.5 48 200.5 8 213.5 48M191.4 36H209.6M230.5 8V48" style="stroke:var(--brand-ink)"/><path d="M78.5 48V8H100.5M78.5 28H95.5M138.5 8H116.5V48H138.5M116.5 28H133.5" style="stroke:var(--brand-blue)"/></g></g></symbol><symbol id="logo" viewBox="0 0 64 64"><g transform="translate(0 0) scale(1)"><path d="M33 8H19A11 11 0 0 0 8 19V45A11 11 0 0 0 19 56H45A11 11 0 0 0 56 45V31" fill="none" style="stroke:var(--brand-blue)" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><g style="fill:var(--brand-dot)"><circle cx="16.5" cy="17" r="3.6"/><circle cx="26" cy="17" r="3.6"/><circle cx="16.5" cy="26.5" r="3.6"/></g><path d="M17 45C29.5 45 28.5 23.5 40 20" fill="none" style="stroke:var(--brand-ink)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50.5" cy="14.5" r="6.3" style="fill:var(--brand-amber)"/></g></symbol><symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></symbol><symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.3L2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 10v4M12 17.5h.01"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="k-any" viewBox="0 0 640 220"><circle class="kb" cx="112" cy="110" r="78"/><circle class="kh" cx="112" cy="110" r="30"/></symbol>
+    <symbol id="k-pol" viewBox="0 0 640 220"><circle class="kb" cx="112" cy="110" r="78"/><path class="kl" d="M112 88V104M112 104H82V120M112 104H142V120"/><circle class="kg" cx="112" cy="74" r="14"/><rect class="kg" x="66" y="120" width="32" height="28" rx="6"/><rect class="kg" x="126" y="120" width="32" height="28" rx="6"/><path class="kc" d="M75 134l5 5 9-10M135 134l5 5 9-10"/></symbol>
+    <symbol id="k-id" viewBox="0 0 640 220"><circle class="kb" cx="112" cy="110" r="78"/><circle class="kg" cx="112" cy="88" r="19"/><path class="kg" d="M74 150a38 34 0 0 1 76 0z"/></symbol>
+    <symbol id="k-auth" viewBox="0 0 640 220"><path class="ks" d="M188 94H594a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H188z"/></symbol>
+    <symbol id="k-srv" viewBox="0 0 640 220"><path class="ks" d="M188 94H314v32H188z"/><path class="ks off" d="M328 94H454v32H328z"/><path class="ks" d="M468 94H594a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H468z"/></symbol>
+    <symbol id="k-cli" viewBox="0 0 640 220"><path class="ks" d="M184 80H600v11H188zM190 99H600v11H190zM190 118H600v11H188z"/></symbol>
+    <symbol id="k-many" viewBox="0 0 640 220"><path class="ks" d="M188 94H314v32H188zM328 94H454v32H328zM468 94H594a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H468z"/><circle class="kd" cx="251" cy="110" r="7"/><circle class="kd" cx="391" cy="110" r="7"/><circle class="kd" cx="531" cy="110" r="7"/></symbol>
+    <symbol id="k-ip" viewBox="0 0 640 220"><path class="kt" d="M492 128h30v34h-30zM548 128h30v54h-30z"/></symbol>
+    <symbol id="k-sum" viewBox="0 0 640 220"><path class="kt" d="M452 128h126v58h-26v-34h-24v34h-26v-34h-24v34h-26z"/></symbol>
+    <symbol id="k-quad" viewBox="0 0 640 220"><path class="kt" d="M500 128h36v30h-36zM542 128h36v30h-36zM500 164h36v30h-36zM542 164h36v30h-36z"/></symbol>
+    <symbol id="k-circ" viewBox="0 0 640 220"><path class="kl t" d="M514 128v12M556 128v12M535 188v14"/><path class="kt" d="M494 140h82v8a41 40 0 0 1-82 0z"/><circle class="kt" cx="535" cy="207" r="5"/></symbol>
+    <symbol id="k-polx" viewBox="0 0 640 220"><circle class="kb bad" cx="112" cy="110" r="78"/><path class="kl bad" d="M112 88V104M112 104H82V120M112 104H142V120"/><circle class="kh bad" cx="112" cy="74" r="14"/><rect class="kh bad" x="66" y="120" width="32" height="28" rx="6"/><rect class="kg" x="126" y="120" width="32" height="28" rx="6"/><path class="kc bad" d="M76 128l12 12M88 128l-12 12"/><path class="kc" d="M135 134l5 5 9-10"/></symbol>
+    <symbol id="k-s0" viewBox="0 0 640 220"><path class="ks" d="M188 94H314v32H188z"/></symbol>
+    <symbol id="k-s1" viewBox="0 0 640 220"><path class="ks off" d="M328 94H454v32H328z"/></symbol>
+    <symbol id="k-s2" viewBox="0 0 640 220"><path class="ks" d="M468 94H594a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H468z"/></symbol>
+  </defs>
+</svg>
+  </div>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="bar">
+    <a class="brand" href="#top" aria-label="PyFE4AI，回到页首"><svg viewBox="0 0 257.5 64" aria-hidden="true"><use href="#lockup"/></svg></a>
+    <a class="l o" href="#q-f">三个问题</a>
+    <a class="l o" href="#use-cases">示例程序</a>
+    <a class="l o" href="#how">一轮聚合</a>
+    <a class="l o" href="#positioning">技术对比</a>
+    <a class="l o" href="#schemes">方案</a>
+    <a class="l o" href="#security">安全状态</a>
+    <a class="l" href="../docs/">文档</a>
+    <a class="lg" href="../" lang="en" hreflang="en">English</a>
+    <a class="ib" href="https://github.com/spire-studio/pyfe4ai" aria-label="PyFE4AI 的 GitHub 仓库"><svg aria-hidden="true"><use href="#i-github"/></svg></a>
+    <details class="th js-only">
+      <summary aria-label="配色"><svg aria-hidden="true"><use href="#i-auto"/></svg></summary>
+      <div role="group" aria-label="配色">
+        <button type="button" data-theme-set="system"><svg aria-hidden="true"><use href="#i-auto"/></svg>跟随系统</button>
+        <button type="button" data-theme-set="light"><svg aria-hidden="true"><use href="#i-sun"/></svg>浅色</button>
+        <button type="button" data-theme-set="dark"><svg aria-hidden="true"><use href="#i-moon"/></svg>深色</button>
+      </div>
+    </details>
+    <details class="mn">
+      <summary aria-label="菜单"><i></i><i></i></summary>
+      <nav aria-label="各部分">
+        <a href="#q-f">三个问题</a>
+        <a href="#watch">视频</a>
+        <a href="#use-cases">示例程序</a>
+        <a href="#how">一轮聚合</a>
+        <a href="#positioning">技术对比</a>
+        <a href="#schemes">方案</a>
+        <a href="#security">安全状态</a>
+        <a href="#performance">速度</a>
+        <a href="#citation">引用</a>
+        <a href="../docs/">文档</a>
+        <a class="lg" href="../" lang="en" hreflang="en">English</a>
+      </nav>
+    </details>
+  </header>
+  <main id="main">
+
+    <div class="film" id="film">
+      <div class="stage">
+        <canvas id="cv" aria-hidden="true"></canvas>
+        <svg class="fk0" viewBox="22 4 590 214" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg>
+        <div class="wall open" aria-hidden="true">
+          <div class="dim"></div>
+          <ul class="rows">
+            <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>没有打开</i></li>
+            <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>没有打开</i></li>
+            <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>没有打开</i></li>
+          </ul>
+          <div class="hatch">
+            <div class="ask"></div>
+            <div class="amb"><span class="ol">A + B + C</span><b class="ov">(1.1, 1.2)</b></div>
+          </div>
+          <i class="slot"></i><em class="no">不匹配</em>
+        </div>
+        <div class="flyl" aria-hidden="true"></div>
+      </div>
+      <div class="shots">
+
+        <section class="shot hero" aria-labelledby="t">
+          <div class="in">
+            <h1 id="t">在密文上直接算，<span class="l2">只打开 <span class="fx">f(x)</span>。</span></h1>
+            <div class="tb js-only" role="group" aria-label="四个例子">
+              <button type="button" data-p="sum" aria-pressed="true"><i class="pg-l"></i><span>求一轮梯度之和</span></button>
+              <button type="button" data-p="servers" aria-pressed="false"><i class="pg-l"></i><span>把钥匙分给几台服务器</span></button>
+              <button type="button" data-p="policy" aria-pressed="false"><i class="pg-l"></i><span>按访问策略给病人评分</span></button>
+              <button type="button" data-p="circuit" aria-pressed="false"><i class="pg-l"></i><span>只给类别，不给分数</span></button>
+            </div>
+            <div class="mc">
+              <ul class="own">
+                <li><b>医院 A</b><code>9f 3a c7 e1</code></li>
+                <li><b>医院 B</b><code>04 7b 5d b2</code></li>
+                <li><b>医院 C</b><code>f8 61 0c 9e</code></li>
+              </ul>
+            </div>
+            <dl class="pl">
+              <div class="pw">
+                <dt>谁能看</dt>
+                <dd>拿到钥匙的人</dd>
+              </div>
+              <div class="pc">
+                <dt>谁参与</dt>
+                <dd>一个授权方</dd>
+              </div>
+              <div class="pf">
+                <dt>算什么</dt>
+                <dd>三份梯度之和</dd>
+              </div>
+            </dl>
+            <p class="say">钥匙只打开总和，打不开任何一家医院的梯度。</p>
+            <p class="sid idl"><code>mcfe/ring_lwe</code><span class="bd rev">已审查</span></p>
+            <div class="lead">
+              <p><strong>掌灯 PyFE4AI</strong> 是面向 AI 的可控密态计算库，基于<strong>函数加密</strong>。数据在暗处，灯在你手里，照到哪儿，才看见哪儿。这盏灯就是一把钥匙，只打开一个选定的结果，比如各家梯度之和，别的都打不开。按算什么、谁能看、谁参与来选方案。<a class="fv" href="#watch">看视频&nbsp;(1:41)</a></p>
+              <div class="ct">
+                <p class="pip"><code>pip install pyfe4ai</code><button type="button" class="cp js-only" data-copy-el=".ct .pip code">复制</button></p>
+                <a class="btn b1" href="#use-cases">运行示例</a>
+                <a class="btn" href="#watch"><svg aria-hidden="true"><use href="#i-play"/></svg>看视频</a>
+              </div>
+            </div>
+            <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>面向研究的开源库，未经外部审计。</strong>默认参数只供演示，没有安全保证。<a href="#security">审查状态和限制</a></span></p>
+          </div>
+        </section>
+
+        <section class="shot qs sf" id="q-f" aria-labelledby="h-f">
+          <div class="in">
+            <div class="top">
+              <h2 id="h-f">算什么？</h2>
+              <p class="d">看钥匙的齿。一把钥匙只对应一个函数，换成别的函数，密文就打不开。虚线的齿表示还没有已审查的方案。</p>
+            </div>
+            <div class="mc"></div>
+            <p class="say" aria-hidden="true"></p>
+            <ul class="op">
+              <li data-v="sum">
+                <button type="button"><i class="pg-l"></i><b>多方求和</b></button>
+                <p>把联邦学习一轮里各家的梯度加起来，也可以带权重：Σ&nbsp;yᵢ&nbsp;·&nbsp;xᵢ。</p>
+                <span class="ty"><span class="rev"><b>20</b> 已审查</span><span class="unr"><b>2</b> 未审查</span><span class="exp"><b>10</b> 实验性</span><span class="ins"><b>2</b> 已知不安全</span></span><a class="see" href="#schemes" data-find="f:sum">查看方案</a>
+              </li>
+              <li data-v="ip">
+                <button type="button"><i class="pg-l"></i><b>内积</b></button>
+                <p>用线性模型给一条加密的记录打分：⟨x, y⟩。</p>
+                <span class="ty"><span class="rev"><b>12</b> 已审查</span><span class="unr"><b>1</b> 未审查</span><span class="exp"><b>8</b> 实验性</span></span><a class="see" href="#schemes" data-find="f:ip">查看方案</a>
+              </li>
+              <li data-v="quad">
+                <button type="button"><i class="pg-l"></i><b>二次函数</b></button>
+                <p>考虑两项特征的相互影响：xᵀF y。</p>
+                <span class="ty"><span class="rev"><b>3</b> 已审查</span></span><a class="see" href="#schemes" data-find="f:quad">查看方案</a>
+              </li>
+              <li data-v="circ">
+                <button type="button"><i class="pg-l"></i><b>小型电路</b></button>
+                <p>只给出小型神经网络判出的类别，不给分数：C(w, x)。</p>
+                <span class="ty"><span class="exp"><b>4</b> 实验性</span></span><a class="see" href="#schemes" data-find="f:circ">查看方案</a>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="shot qs sw" id="q-w" aria-labelledby="h-w">
+          <div class="in">
+            <div class="top">
+              <h2 id="h-w">谁能看？</h2>
+              <p class="d">看钥匙的柄。数据方可以指定谁能看到结果：密文和钥匙里各写着策略或名字，两边对不上，就什么也打不开，不需要服务器来检查。</p>
+            </div>
+            <div class="mc"><ul class="own" aria-hidden="true"></ul></div>
+            <p class="say" aria-hidden="true"></p>
+            <ul class="op">
+              <li data-v="any">
+                <button type="button"><i class="pg-l"></i><b>拿到钥匙的人</b></button>
+                <p>不设条件：谁拿到钥匙，谁就能看结果，所以钥匙只交给一方。</p>
+                <span class="ty"><span class="rev"><b>33</b> 已审查</span><span class="unr"><b>3</b> 未审查</span><span class="exp"><b>11</b> 实验性</span></span><a class="see" href="#schemes" data-find="w:any">查看方案</a>
+              </li>
+              <li data-v="pol">
+                <button type="button"><i class="pg-l"></i><b>满足策略的人</b></button>
+                <p>一边是属性，一边是策略，属性要满足策略，例如 <code>and(doctor, or(oncology, imaging))</code>。</p>
+                <span class="ty"><span class="rev"><b>2</b> 已审查</span><span class="exp"><b>7</b> 实验性</span><span class="ins"><b>2</b> 已知不安全</span></span><a class="see" href="#schemes" data-find="w:pol">查看方案</a>
+              </li>
+              <li data-v="id">
+                <button type="button"><i class="pg-l"></i><b>指定的一个身份</b></button>
+                <p>只用公开参数，就能加密给一个名字。只有发给这个名字的钥匙才能打开。</p>
+                <span class="ty"><span class="exp"><b>4</b> 实验性</span></span><a class="see" href="#schemes" data-find="w:id">查看方案</a>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="shot qs sc" id="q-c" aria-labelledby="h-c">
+          <div class="in">
+            <div class="top">
+              <h2 id="h-c">谁参与？</h2>
+              <p class="d">看钥匙的杆。钥匙要有人签发，解密要有人来做：一方能不能单独完成？多数方案仍要先做一次可信的初始化。</p>
+            </div>
+            <div class="mc"><ul class="own" aria-hidden="true"></ul></div>
+            <p class="say" aria-hidden="true"></p>
+            <ul class="op">
+              <li data-v="auth">
+                <button type="button"><i class="pg-l"></i><b>一个授权方</b></button>
+                <p><em>负责发钥匙。</em>由它单独签发，别的钥匙它也都能发。</p>
+                <span class="ty"><span class="rev"><b>30</b> 已审查</span><span class="unr"><b>3</b> 未审查</span><span class="exp"><b>14</b> 实验性</span><span class="ins"><b>2</b> 已知不安全</span></span><a class="see" href="#schemes" data-find="c:auth">查看方案</a>
+              </li>
+              <li data-v="srv">
+                <button type="button"><i class="pg-l"></i><b>任意 t 台服务器</b></button>
+                <p><em>负责解密。</em>每台保管自己的一段钥匙，只算出一份中间结果，任意 t 份合起来才是结果。前提是服务器照协议办事，但可能好奇数据内容。有两个基于策略的方案，还可以改由 t 台服务器来发钥匙。</p>
+                <span class="ty"><span class="rev"><b>2</b> 已审查</span><span class="exp"><b>4</b> 实验性</span></span><a class="see" href="#schemes" data-find="c:srv">查看方案</a>
+              </li>
+              <li data-v="cli">
+                <button type="button"><i class="pg-l"></i><b>所有客户端</b></button>
+                <p><em>负责发钥匙。</em>每个客户端各出一份，有一家不同意，就生成不了钥匙。</p>
+                <span class="ty"><span class="rev"><b>3</b> 已审查</span><span class="exp"><b>3</b> 实验性</span></span><a class="see" href="#schemes" data-find="c:cli">查看方案</a>
+              </li>
+              <li data-v="many">
+                <button type="button"><i class="pg-l"></i><b>多个授权方</b></button>
+                <p><em>负责发钥匙。</em>各自签发自己那项属性的一段，合起来要满足策略。没有哪一方握有主密钥。</p>
+                <span class="ty"><span class="exp"><b>1</b> 实验性</span></span><a class="see" href="#schemes" data-find="c:many">查看方案</a>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
+      <div class="pz"><button type="button" class="mo js-only" data-motion><svg aria-hidden="true"><use href="#i-pause"/></svg><span>暂停</span></button></div>
+    </div>
+
+    <section class="why" id="why">
+      <header>
+        <h2>为什么<wbr>只打开总和？</h2>
+        <p>联邦学习里，数据不出门，只发梯度。可是从梯度能还原出病历，连诊断结果都会泄露。</p>
+      </header>
+      <ol class="leak">
+        <li class="rec">
+          <h3>一位病人的病历</h3>
+          <dl><div><dt>细胞核半径</dt><dd>17.99</dd></div><div><dt>细胞核周长</dt><dd>122.80</dd></div><div><dt>诊断</dt><dd>恶性</dd></div></dl>
+        </li>
+        <li class="gra">
+          <i>训练</i>
+          <h3>发给服务器的梯度</h3>
+          <dl><div><dt>对应半径</dt><dd>0.5351</dd></div><div><dt>对应周长</dt><dd>0.6203</dd></div><div><dt>对应常数项</dt><dd>0.5000</dd></div></dl>
+        </li>
+        <li class="bak">
+          <i>做除法</i>
+          <h3>从梯度还原的病历</h3>
+          <dl><div><dt>细胞核半径</dt><dd>17.99</dd></div><div><dt>细胞核周长</dt><dd>122.80</dd></div><div><dt>诊断</dt><dd>恶性</dd></div></dl>
+        </li>
+      </ol>
+      <p class="note">这是逻辑回归的第一步，只用一位病人。用常数项的梯度去除，得到标准化后的数值；看它的正负号，就知道诊断；再用标准化时的均值和标准差换算，就是原来的数值。很多病人合在一起的梯度，更难还原。</p>
+      <p class="need">服务器只需要总和，钥匙就只打开总和；总和本身不隐藏。</p>
+      <div class="fm" id="watch">
+        <figure>
+          <video controls preload="none" playsinline width="1920" height="1080" poster="../assets/video/poster-zh.webp" aria-label="PyFE4AI 的视频，1 分 41 秒，字幕在画面里，有音乐，没有配音"><source src="../assets/video/one-key-zh.mp4" type="video/mp4"><a href="../assets/video/one-key-zh.mp4">下载视频（MP4，5 MB）</a></video>
+          <button type="button" class="ply js-only" data-play><svg aria-hidden="true"><use href="#i-play"/></svg><span>播放视频</span></button>
+          <figcaption>《一把钥匙》，1:41。字幕在画面里，有音乐，没有配音。片中的小型神经网络用的是 <code>bcfe/gc_ristretto255</code>，这个方案还是实验性的，只适合小模型。</figcaption>
+        </figure>
+        <div>
+          <h3>视频里的那次训练</h3>
+          <dl class="kp">
+            <div><dt>测试准确率</dt><dd><b>0.974</b><span>同样的轮次，用明文训练：0.974</span></dd></div>
+            <div><dt>轮</dt><dd><b>200</b><span>三家医院，每轮一把新钥匙</span></dd></div>
+            <div><dt>收到的密文</dt><dd><b>600</b><span>每家医院每轮一份</span></dd></div>
+            <div><dt>被单独打开</dt><dd><b>0</b><span>只打开了 200 个总和</span></dd></div>
+          </dl>
+          <p>用 <code>mcfe/ring_lwe</code> 做逻辑回归，<code>standard</code> 参数，单机模拟。<a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_fl_training_breast_cancer.py">自己跑一遍</a></p>
+        </div>
+      </div>
+      <p class="note">数据：公开的<a href="https://doi.org/10.24432/C5DW2B">威斯康星乳腺癌诊断数据集</a>，UCI Machine Learning Repository，CC BY 4.0，随机分成三份，模拟三家医院。</p>
+    </section>
+
+    <section class="run" id="use-cases" aria-labelledby="h-run">
+      <div class="rl">
+        <header>
+          <h2 id="h-run">在密文上<wbr>做聚合和推理</h2>
+          <p>八个任务，都用机器学习适配层 <code>pyfe4ai.ml</code>。每段程序都是完整的：<a href="#quickstart">装好库</a>，粘贴就能运行。</p>
+        </header>
+        <div class="tbs js-only" role="tablist" aria-label="八段程序">
+          <div role="presentation" class="gr">
+            <b>聚合</b>
+            <button type="button" role="tab" id="t-sum" aria-controls="p-sum" aria-selected="true"><i class="pg-l"></i>梯度求和</button>
+            <button type="button" role="tab" id="t-servers" aria-controls="p-servers" aria-selected="false"><i class="pg-l"></i>分开解密</button>
+            <button type="button" role="tab" id="t-clients" aria-controls="p-clients" aria-selected="false"><i class="pg-l"></i>客户端一起发钥匙</button>
+          </div>
+          <div role="presentation" class="gr">
+            <b>推理</b>
+            <button type="button" role="tab" id="t-score" aria-controls="p-score" aria-selected="false"><i class="pg-l"></i>给加密的特征打分</button>
+            <button type="button" role="tab" id="t-split" aria-controls="p-split" aria-selected="false"><i class="pg-l"></i>特征分在两家</button>
+            <button type="button" role="tab" id="t-policy" aria-controls="p-policy" aria-selected="false"><i class="pg-l"></i>按访问策略打分</button>
+            <button type="button" role="tab" id="t-identity" aria-controls="p-identity" aria-selected="false"><i class="pg-l"></i>只给一个收件人</button>
+            <button type="button" role="tab" id="t-circuit" aria-controls="p-circuit" aria-selected="false"><i class="pg-l"></i>只返回类别</button>
+          </div>
+        </div>
+        <div class="pns">
+          <div class="pn" role="tabpanel" id="p-sum" aria-labelledby="t-sum">
+            <h3 class="nj">梯度求和</h3>
+            <p class="ds">服务器得到一轮梯度之和，得不到任何一家医院的梯度。</p>
+            <p class="idl"><code>mcfe/ring_lwe</code><span class="bd rev">已审查</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_fl_aggregation.py">完整示例</a><span class="fl">sum.py</span><button type="button" class="cp js-only" data-copy-el="#p-sum pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
+
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe"</span>,
+                     {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads),
+                      <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>}, precision=<span class="nu">1</span>)
+
+<span class="cm"># 每家医院用这一轮的标签，加密自己的梯度</span>
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+
+<span class="cm"># 聚合方的钥匙只打开这一轮的总和</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
+                            label=<span class="st">"round-1"</span>)
+<span class="fn">print</span>(total)</code></pre>
+            <p class="out"><span>输出</span><code>[1.1 1.2]</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-servers" aria-labelledby="t-servers">
+            <h3 class="nj">分开解密</h3>
+            <p class="ds">还是这一轮，但钥匙拆给三台服务器，任意两份中间结果合起来就是总和。适配层在一个进程里模拟三台服务器，供实验用。</p>
+            <p class="idl"><code>mcfe/ring_lwe_threshold</code><span class="bd exp">实验性</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/mcfe_ring_lwe_threshold_demo.py">完整示例</a><span class="fl">servers.py</span><button type="button" class="cp js-only" data-copy-el="#p-servers pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
+
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe_threshold"</span>,
+                     {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads), <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>,
+                      <span class="st">"s"</span>: <span class="nu">3</span>, <span class="st">"t"</span>: <span class="nu">2</span>, <span class="st">"lst_sid"</span>: [<span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s3"</span>]}, precision=<span class="nu">1</span>)
+
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+
+<span class="cm"># 没有哪台服务器有整把钥匙：任意两份中间结果合起来才是总和</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
+                            label=<span class="st">"round-1"</span>, servers=[<span class="st">"s1"</span>, <span class="st">"s3"</span>])
+<span class="fn">print</span>(total)</code></pre>
+            <p class="out"><span>输出</span><code>[1.1 1.2]</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-clients" aria-labelledby="t-clients">
+            <h3 class="nj">客户端一起发钥匙</h3>
+            <p class="ds">函数密钥不靠授权方签发：每家医院各出一份，有一家不同意，就没有钥匙。适配层一个人扮演所有角色，供实验用。</p>
+            <p class="idl"><code>mcfe/ring_lwe_decentralized</code><span class="bd rev">已审查</span><a href="../docs/api/ml.html">机器学习适配层文档</a><span class="fl">clients.py</span><button type="button" class="cp js-only" data-copy-el="#p-clients pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
+
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe_decentralized"</span>,
+                     {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads),
+                      <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>}, precision=<span class="nu">1</span>)
+
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+
+<span class="cm"># 每家医院为这个总和、这一轮各出一份钥匙</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
+                            label=<span class="st">"round-1"</span>)
+<span class="fn">print</span>(total)</code></pre>
+            <p class="out"><span>输出</span><code>[1.1 1.2]</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-score" aria-labelledby="t-score">
+            <h3 class="nj">给加密的特征打分</h3>
+            <p class="ds">模型方只得到线性模型的评分，看不到特征。</p>
+            <p class="idl"><code>sife/ring_lwe</code><span class="bd rev">已审查</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_encrypted_inference.py">完整示例</a><span class="fl">score.py</span><button type="button" class="cp js-only" data-copy-el="#p-score pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, compute_linear, encrypt_features
+
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"sife"</span>, <span class="st">"ring_lwe"</span>,
+                     {<span class="st">"eta"</span>: <span class="nu">3</span>, <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">100</span>}, precision=<span class="nu">1</span>)
+
+<span class="cm"># 数据方加密自己的特征</span>
+enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>([<span class="nu">3.5</span>, <span class="nu">1.2</span>, <span class="nu">0.8</span>]), fe)
+
+<span class="cm"># 模型方的钥匙绑定它的权重，只打开评分</span>
+<span class="fn">print</span>(<span class="fn">compute_linear</span>(enc, fe, np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">2.0</span>])))</code></pre>
+            <p class="out"><span>输出</span><code>2.15</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-split" aria-labelledby="t-split">
+            <h3 class="nj">特征分在两家</h3>
+            <p class="ds">银行和诊所各有同一批人的不同特征，算出来每人一个评分。</p>
+            <p class="idl"><code>mcfe/ring_lwe</code><span class="bd rev">已审查</span><a href="../docs/api/ml.html">机器学习适配层文档</a><span class="fl">split.py</span><button type="button" class="cp js-only" data-copy-el="#p-split pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> (FESchemeWrapper, compute_linear_vertical,
+                        encrypt_features_vertical)
+
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe"</span>,
+                     {<span class="st">"n"</span>: <span class="nu">2</span>, <span class="st">"lst_nid"</span>: [<span class="st">"bank"</span>, <span class="st">"clinic"</span>], <span class="st">"eta"</span>: <span class="nu">3</span>,
+                      <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">100</span>}, precision=<span class="nu">1</span>)
+people = [<span class="st">"applicant-17"</span>, <span class="st">"applicant-42"</span>]   <span class="cm"># 每人一个标签</span>
+
+<span class="cm"># 银行和诊所各有同一批人的不同特征</span>
+bank = np.<span class="fn">array</span>([[<span class="nu">3.5</span>, <span class="nu">1.2</span>, <span class="nu">0.8</span>], [-<span class="nu">1.0</span>, <span class="nu">2.0</span>, <span class="nu">0.5</span>]])
+clinic = np.<span class="fn">array</span>([[<span class="nu">0.3</span>, -<span class="nu">2.1</span>], [<span class="nu">1.5</span>, <span class="nu">0.0</span>]])
+enc = {<span class="st">"bank"</span>: <span class="fn">encrypt_features_vertical</span>(bank, fe, nid=<span class="st">"bank"</span>, labels=people),
+       <span class="st">"clinic"</span>: <span class="fn">encrypt_features_vertical</span>(clinic, fe, nid=<span class="st">"clinic"</span>, labels=people)}
+
+<span class="cm"># 用两家的特征，给每人算一个评分</span>
+w = {<span class="st">"bank"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">2.0</span>]), <span class="st">"clinic"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.5</span>])}
+<span class="fn">print</span>(<span class="fn">compute_linear_vertical</span>(enc, fe, w))</code></pre>
+            <p class="out"><span>输出</span><code>[1.4 0. ]</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-policy" aria-labelledby="t-policy">
+            <h3 class="nj">按访问策略打分</h3>
+            <p class="ds">数据方在密文里写明谁能看结果。属性不符的钥匙，什么也打不开。</p>
+            <p class="idl"><code>sife/cp_ab_pairing</code><span class="bd rev">已审查</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_inference_policy.py">完整示例</a><span class="fl">policy.py</span><button type="button" class="cp js-only" data-copy-el="#p-policy pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> pyfe4ai
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, compute_linear, encrypt_features
+
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"sife"</span>, <span class="st">"cp_ab_pairing"</span>,
+                     {<span class="st">"eta"</span>: <span class="nu">3</span>, <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">100</span>,
+                      <span class="st">"max_columns"</span>: <span class="nu">4</span>, <span class="st">"max_copies"</span>: <span class="nu">1</span>,
+                      <span class="st">"universe"</span>: [<span class="st">"role:doctor"</span>, <span class="st">"dept:oncology"</span>,
+                                   <span class="st">"dept:imaging"</span>, <span class="st">"dept:orthopaedics"</span>]}, precision=<span class="nu">1</span>)
+w = np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">2.0</span>])
+
+<span class="cm"># 策略和加密的特征放在一起</span>
+enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>([<span class="nu">3.5</span>, <span class="nu">1.2</span>, <span class="nu">0.8</span>]), fe,
+                       policy=<span class="st">"and(role:doctor, or(dept:oncology, dept:imaging))"</span>)
+
+<span class="fn">print</span>(<span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"role:doctor"</span>, <span class="st">"dept:imaging"</span>]))
+<span class="kw">try</span>:
+    <span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"role:doctor"</span>, <span class="st">"dept:orthopaedics"</span>])
+<span class="kw">except</span> pyfe4ai.FEKeyError:
+    <span class="fn">print</span>(<span class="st">"refused"</span>)</code></pre>
+            <p class="out"><span>输出</span><code>2.15 refused</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-identity" aria-labelledby="t-identity">
+            <h3 class="nj">只给一个收件人</h3>
+            <p class="ds">加密给一个名字。谁来领这个名字的钥匙，授权方必须核实身份。</p>
+            <p class="idl"><code>sife/ib_pairing</code><span class="bd exp">实验性</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_inference_identity.py">完整示例</a><span class="fl">identity.py</span><button type="button" class="cp js-only" data-copy-el="#p-identity pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> pyfe4ai
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, compute_linear, encrypt_features
+
+fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"sife"</span>, <span class="st">"ib_pairing"</span>,
+                     {<span class="st">"eta"</span>: <span class="nu">3</span>, <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">100</span>}, precision=<span class="nu">1</span>)
+w = np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">2.0</span>])
+
+<span class="cm"># 只用公开参数，加密给一个收件人</span>
+enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>([<span class="nu">3.5</span>, <span class="nu">1.2</span>, <span class="nu">0.8</span>]), fe, identity=<span class="st">"hospital-a"</span>)
+
+<span class="fn">print</span>(<span class="fn">compute_linear</span>(enc, fe, w, identity=<span class="st">"hospital-a"</span>))
+<span class="kw">try</span>:
+    <span class="fn">compute_linear</span>(enc, fe, w, identity=<span class="st">"hospital-b"</span>)
+<span class="kw">except</span> pyfe4ai.FEKeyError:
+    <span class="fn">print</span>(<span class="st">"refused"</span>)</code></pre>
+            <p class="out"><span>输出</span><code>2.15 refused</code></p>
+          </div>
+          <div class="pn" role="tabpanel" id="p-circuit" aria-labelledby="t-circuit">
+            <h3 class="nj">只返回类别</h3>
+            <p class="ds">把小型分类器写成电路：模型方只知道类别，不知道分数。这里假定数据方是诚实的，预测结果也没有认证。</p>
+            <p class="idl"><code>bcfe/gc_ristretto255</code><span class="bd exp">实验性</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/bcfe_ml_inference.py">完整示例</a><span class="fl">circuit.py</span><button type="button" class="cp js-only" data-copy-el="#p-circuit pre code">复制</button></p>
+            <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> pyfe4ai
+<span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> CircuitModel, encrypt_model_input, issue_model_key, predict
+
+<span class="cm"># 公开的只有模型的形状，没有权重</span>
+model = CircuitModel.<span class="fn">linear_classifier</span>(n_features=<span class="nu">3</span>, n_classes=<span class="nu">3</span>)
+params = {<span class="st">"weights"</span>: np.<span class="fn">array</span>([[<span class="nu">1.0</span>, <span class="nu">0.5</span>, -<span class="nu">0.5</span>], [<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">1.0</span>], [-<span class="nu">0.5</span>, <span class="nu">1.5</span>, <span class="nu">0.25</span>]]),
+          <span class="st">"bias"</span>: np.<span class="fn">zeros</span>(<span class="nu">3</span>)}
+
+authority, _ = pyfe4ai.<span class="fn">create</span>(<span class="st">"bcfe/gc_ristretto255"</span>, circuit=model.circuit, max_keys=<span class="nu">2</span>)
+authority.<span class="fn">setup</span>()
+key = <span class="fn">issue_model_key</span>(authority, model, params, requester=<span class="st">"model-owner"</span>)
+pp = authority.<span class="fn">get_public_parameters</span>()
+
+<span class="cm"># 数据方用授权方签过名的钥匙槽来加密</span>
+enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, -<span class="nu">0.25</span>, <span class="nu">0.5</span>], model, pp,
+                          authority_vk=authority.verification_key)
+
+<span class="fn">print</span>(<span class="fn">predict</span>(enc, model, key, pp))   <span class="cm"># 只有类别，没有分数</span></code></pre>
+            <p class="out"><span>输出</span><code>1</code></p>
+          </div>
+        </div>
+        <button type="button" class="mo js-only" data-motion><svg aria-hidden="true"><use href="#i-pause"/></svg><span>暂停</span></button>
+      </div>
+      <div class="wall w2 open" aria-hidden="true">
+        <div class="dim"></div>
+        <ul class="rows">
+          <li class="in"><b>医院 A</b><code>9f 3a c7 e1</code><i>没有打开</i></li>
+          <li class="in"><b>医院 B</b><code>04 7b 5d b2</code><i>没有打开</i></li>
+          <li class="in"><b>医院 C</b><code>f8 61 0c 9e</code><i>没有打开</i></li>
+        </ul>
+        <canvas></canvas>
+        <div class="hatch">
+          <div class="amb"><span class="ol">输出</span><b class="ov">[1.1 1.2]</b></div>
+        </div>
+        <i class="slot"></i><em class="no">不匹配</em>
+      </div>
+    </section>
+
+    <section class="inst" id="quickstart" aria-label="安装">
+      <div>
+        <p class="pip"><code>pip install pyfe4ai</code><button type="button" class="cp js-only" data-copy-el="#quickstart .pip code">复制</button></p>
+        <p class="lk"><a href="https://pypi.org/project/pyfe4ai/">PyPI</a> <a href="../docs/install.html">安装说明</a> <a href="../docs/quickstart.html">快速上手</a></p>
+      </div>
+      <div>
+        <p>需要 Python 3.10 或更高版本。Linux 和 macOS 的安装包自带 Rust 扩展，按策略和按身份的两个示例要用到它。在其他平台上，<code>pip</code> 安装源码，如果装有 Rust 工具链，就会<a href="../docs/install.html">现场编译扩展</a>。没有在 Windows 上测试过。</p>
+        <p>这些程序用的是默认的 <code>toy</code> 参数：速度快，只供演示，<strong>没有安全保证</strong>。做实验请传入 <code>"security_profile": "standard"</code>，它的目标是 128 位安全强度。</p>
+      </div>
+    </section>
+
+    <section class="round" id="how">
+      <header>
+        <h2>一轮训练里的<wbr>每条消息</h2>
+        <p>谁把什么发给谁：可以由授权方发钥匙，可以把钥匙分给几台服务器，也可以由客户端一起发钥匙。</p>
+      </header>
+      <div class="player" id="p-fl" data-player>
+        <div class="player-bar">
+          <div class="tabs" role="group" aria-label="部署方式">
+            <button class="tab" type="button" data-scn="mcfe" aria-pressed="true">MCFE · 授权方</button>
+            <button class="tab" type="button" data-scn="thr" aria-pressed="false">门限 MCFE</button>
+            <button class="tab" type="button" data-scn="dec" aria-pressed="false">去中心化 MCFE</button>
+          </div>
+          <div class="ctls">
+            <button class="ctl prev" type="button" aria-label="上一步"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+            <button class="ctl play" type="button" aria-label="暂停"><svg class="i-p" aria-hidden="true"><use href="#i-pause"/></svg></button>
+            <button class="ctl next" type="button" aria-label="下一步"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <div class="pstage">
+          <div class="pstage-svg">
+            <svg class="dg" viewBox="0 0 760 430" role="img" aria-labelledby="fl-title">
+            <title id="fl-title">一轮聚合中，授权方、客户端、服务器和聚合方之间的消息；各步骤列在图旁</title>
+            <!-- edges -->
+            <path class="edge" data-edge="a-c1" d="M300 70C280 110 220 150 170 154"/>
+            <path class="edge" data-edge="a-c2" d="M315 70C290 150 230 240 170 244"/>
+            <path class="edge" data-edge="a-c3" d="M330 70C300 190 240 330 170 334"/>
+            <path class="edge" data-v="mcfe" data-edge="a-agg" d="M475 42C610 42 661 120 661 210"/>
+            <path class="edge" data-v="mcfe dec" data-edge="c1-agg" d="M170 154C400 154 480 236 578 238"/>
+            <path class="edge" data-v="mcfe dec" data-edge="c2-agg" d="M170 244C380 244 480 242 578 242"/>
+            <path class="edge" data-v="mcfe dec" data-edge="c3-agg" d="M170 334C400 334 480 248 578 246"/>
+            <path class="edge up" data-edge="agg-res" d="M661 274L661 352"/>
+            <path class="edge off" data-v="thr" data-edge="a-s1" d="M380 70L380 128"/>
+            <path class="edge off" data-v="thr" data-edge="a-s2" d="M468 70C525 110 525 230 448 244"/>
+            <path class="edge off" data-v="thr" data-edge="a-s3" d="M475 60C560 100 560 320 448 334"/>
+            <path class="edge off" data-v="thr" data-edge="c1-s1" d="M170 154L312 154"/>
+            <path class="edge off" data-v="thr" data-edge="c1-s2" d="M170 154C240 154 242 244 312 244"/>
+            <path class="edge off" data-v="thr" data-edge="c1-s3" d="M170 154C240 154 242 334 312 334"/>
+            <path class="edge off" data-v="thr" data-edge="c2-s1" d="M170 244C240 244 242 154 312 154"/>
+            <path class="edge off" data-v="thr" data-edge="c2-s2" d="M170 244L312 244"/>
+            <path class="edge off" data-v="thr" data-edge="c2-s3" d="M170 244C240 244 242 334 312 334"/>
+            <path class="edge off" data-v="thr" data-edge="c3-s1" d="M170 334C240 334 242 154 312 154"/>
+            <path class="edge off" data-v="thr" data-edge="c3-s2" d="M170 334C240 334 242 244 312 244"/>
+            <path class="edge off" data-v="thr" data-edge="c3-s3" d="M170 334L312 334"/>
+            <path class="edge off" data-v="thr" data-edge="s1-comb" d="M448 154C520 154 520 238 578 238"/>
+            <path class="edge off" data-v="thr" data-edge="s2-comb" d="M448 244L578 242"/>
+            <path class="edge off" data-v="thr" data-edge="s3-comb" d="M448 334C520 334 520 246 578 246"/>
+            <!-- nodes -->
+            <g class="node" data-id="auth" data-v="mcfe thr">
+              <rect class="box" x="285" y="14" width="190" height="56" rx="12"/>
+              <text class="t-title" x="380" y="38" text-anchor="middle">授权方</text>
+              <text class="t-sub" x="380" y="58" text-anchor="middle">setup() · 主密钥</text>
+            </g>
+            <g class="node ghost off" data-id="joint" data-v="dec">
+              <rect class="box" x="285" y="14" width="190" height="56" rx="12"/>
+              <text class="t-title" x="380" y="38" text-anchor="middle">可信初始化</text>
+              <text class="t-sub" x="380" y="58" text-anchor="middle">一次，在一个进程里</text>
+            </g>
+            <g class="node" data-id="c1">
+              <rect class="box" x="20" y="126" width="150" height="56" rx="12"/>
+              <text class="t-title" x="95" y="150" text-anchor="middle">客户端 1</text>
+              <text class="t-sub" x="95" y="169" text-anchor="middle">梯度 x₁</text>
+            </g>
+            <g class="node" data-id="c2">
+              <rect class="box" x="20" y="216" width="150" height="56" rx="12"/>
+              <text class="t-title" x="95" y="240" text-anchor="middle">客户端 2</text>
+              <text class="t-sub" x="95" y="259" text-anchor="middle">梯度 x₂</text>
+            </g>
+            <g class="node" data-id="c3">
+              <rect class="box" x="20" y="306" width="150" height="56" rx="12"/>
+              <text class="t-title" x="95" y="330" text-anchor="middle">客户端 3</text>
+              <text class="t-sub" x="95" y="349" text-anchor="middle">梯度 x₃</text>
+            </g>
+            <g class="node off" data-id="s1" data-v="thr">
+              <rect class="box" x="312" y="128" width="136" height="52" rx="12"/>
+              <text class="t-title" x="380" y="150" text-anchor="middle">服务器 1</text>
+              <text class="t-sub" x="380" y="168" text-anchor="middle">密钥份额 1</text>
+            </g>
+            <g class="node off" data-id="s2" data-v="thr">
+              <rect class="box" x="312" y="218" width="136" height="52" rx="12"/>
+              <text class="t-title" x="380" y="240" text-anchor="middle">服务器 2</text>
+              <text class="t-sub" x="380" y="258" text-anchor="middle">密钥份额 2</text>
+            </g>
+            <g class="node off" data-id="s3" data-v="thr">
+              <rect class="box" x="312" y="308" width="136" height="52" rx="12"/>
+              <text class="t-title" x="380" y="330" text-anchor="middle">服务器 3</text>
+              <text class="t-sub" x="380" y="348" text-anchor="middle">密钥份额 3</text>
+            </g>
+            <g class="node" data-id="agg" data-v="mcfe">
+              <rect class="box" x="578" y="210" width="166" height="64" rx="12"/>
+              <text class="t-title" x="661" y="236" text-anchor="middle">聚合方</text>
+              <text class="t-sub" x="661" y="256" text-anchor="middle">函数密钥 dk_y</text>
+            </g>
+            <g class="node off" data-id="aggd" data-v="dec">
+              <rect class="box" x="578" y="210" width="166" height="64" rx="12"/>
+              <text class="t-title" x="661" y="236" text-anchor="middle">聚合方</text>
+              <text class="t-sub" x="661" y="256" text-anchor="middle">合并密钥份额</text>
+            </g>
+            <g class="node off" data-id="comb" data-v="thr">
+              <rect class="box" x="578" y="210" width="166" height="64" rx="12"/>
+              <text class="t-title" x="661" y="236" text-anchor="middle">合并方</text>
+              <text class="t-sub" x="661" y="256" text-anchor="middle">不持有秘密</text>
+            </g>
+            <g class="node res" data-id="res">
+              <rect class="box" x="578" y="352" width="166" height="58" rx="12"/>
+              <text class="t-title" x="661" y="378" text-anchor="middle">Σ yᵢ·xᵢ</text>
+              <text class="t-sub" x="661" y="397" text-anchor="middle">明文</text>
+            </g>
+            <text class="t-lane" x="20" y="420">ℓ = 这一轮的标签</text>
+            <g class="packets"></g>
+          </svg>
+          </div>
+          <div>
+            <ol class="steps" data-scn="mcfe" aria-label="步骤：由授权方发钥匙的 MCFE">
+              <li>只做一次：授权方运行 <code>setup()</code>，把加密密钥 <em>skᵢ</em> 发给每个客户端。</li>
+              <li>每轮有一个标签 ℓ。客户端用 ℓ 加密自己的梯度，只发出密文，每个客户端每个标签一份。</li>
+              <li>授权方按权重 <em>y</em> 给聚合方签发函数密钥（在 <code>mcfe/ring_lwe</code> 中还绑定 ℓ）。</li>
+              <li>聚合方解出标签 ℓ 的 Σ yᵢ·xᵢ，也就是加权和，解不出单份梯度。标签不同的密文不能合在一起。</li>
+            </ol>
+            <ol class="steps" data-scn="thr" aria-label="步骤：门限 MCFE">
+              <li>授权方把加密密钥发给每个客户端，再把 <em>y</em> 的函数密钥分成份额，发给 s = 3 台服务器；t &lt; s 时，基于 LWE 的门限层默认用复制型秘密分享。</li>
+              <li>客户端照常用 ℓ 加密，密文发给服务器（在 tMCFE-Ring-LWE 中，每台服务器的密文带有各自的标记）。</li>
+              <li>登记过的 t = 2 台服务器用 <code>share_decrypt</code> 各算一份中间结果；基于 LWE 的门限层还会加入噪声来掩盖。服务器 3 可以不在线。</li>
+              <li>合并方可以是任何一方，它不持有秘密。它用 <code>combine_decrypt</code> 合并 t 份中间结果，解出 Σ yᵢ·xᵢ。不足 t 台服务器，除了结果什么也得不到。</li>
+            </ol>
+            <ol class="steps" data-scn="dec" aria-label="步骤：去中心化 MCFE">
+              <li>函数密钥不靠授权方签发，但初始化是可信的：在本库中，由一个密钥生成方在同一进程里生成所有客户端的密钥，包括两两之间、相加为零的秘密。</li>
+              <li>每一轮，每个客户端发出密文；每有一把函数密钥，还要发出自己那一份 <em>y</em> 的密钥份额（dMCFE-Ring-LWE 的密钥绑定标签，所以每轮都要发）。</li>
+              <li>聚合方把份额合成函数密钥，解出 Σ yᵢ·xᵢ。</li>
+            </ol>
+          </div>
+        </div>
+        <p class="player-foot">门限方案假定服务器诚实但好奇：中间结果不带正确性证明。<code>pyfe4ai.ml</code> 在一个进程里运行 MCFE，包括 <code>mcfe/ring_lwe_threshold</code> 的几台服务器，供实验用。详见<a href="../docs/threshold_ml.html">门限解密与机器学习适配层</a>。</p>
+      </div>
+    </section>
+
+    <section class="whyfe" id="positioning">
+      <header>
+        <h2>什么时候<wbr>该用函数加密</h2>
+        <p>想让对方直接拿到明文结果，又不想让对方知道别的，就适合用函数加密。其他技术划的界线不同，下面按典型部署，粗略地做个定性比较。</p>
+      </header>
+      <div class="lanes" role="table" aria-label="各种技术中，数据在哪里是明文">
+        <div class="ln hd" role="row"><span role="columnheader">技术</span><span role="columnheader">数据方</span><span role="columnheader">计算过程中</span><span role="columnheader">结果</span></div>
+        <div class="ln fe" role="row"><span class="nm" role="rowheader">函数加密 <small>本库</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>解密方只看到 Enc(x)</span></span><span class="cl clear" role="cell"><b>明文</b><span>持钥匙的一方得到 f(x)，得不到别的</span><svg class="lkey" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">同态加密 <small>HE / FHE</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>计算方在 Enc(x) 上计算</span></span><span class="cl enc" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>密文</b><span>Enc(f(x))，由私钥持有者解密</span></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">安全多方计算 <small>MPC</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 留在数据方</span></span><span class="cl shares" role="cell"><i class="hx" aria-hidden="true">9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 9f 3a c7 e1 04 7b 5d b2 f8 61 0c 9e 5e 11 a8 d3 70 c2 1f 8b 46 19 e4 07 bb 2c a3 5f d8 60 91 </i><b>秘密分享</b><span>各方交换份额或加了掩码的消息</span></span><span class="cl clear" role="cell"><b>明文</b><span>指定的参与方得到 f(x)</span></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">差分隐私 <small>DP，中心模型</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 交给数据管理方</span></span><span class="cl clear" role="cell"><b>明文</b><span>数据管理方看到明文的 x</span></span><span class="cl noisy" role="cell"><b>带噪声</b><span>f(x) + 校准过的噪声，任何人可看</span></span></div>
+        <div class="ln" role="row"><span class="nm" role="rowheader">可信执行环境 <small>TEE / enclave</small></span><span class="cl clear" role="cell"><b>明文</b><span>x 加密后发给 enclave</span></span><span class="cl hw" role="cell"><b>硬件隔离</b><span>在 enclave 内是明文，对宿主机不可见</span></span><span class="cl clear" role="cell"><b>明文</b><span>enclave 里的代码放出什么，就是什么</span></span></div>
+      </div>
+      <p class="note">这里有意做了简化：每一行代表一类技术，各有很多变体（门限和多密钥 HE、有分发方的 MPC、本地和中心 DP……），也可以组合使用，比如先加噪声再做函数加密，或者用 MPC 代替可信初始化。这里不比较性能。</p>
+      <details>
+        <summary>用表格比较：能算的函数、交互、需要信任谁、抗量子选项</summary>
+        <div class="scroll">
+          <table class="compare">
+            <caption class="sr-only">函数加密与同态加密、安全多方计算、差分隐私、可信执行环境的定性比较</caption>
+            <thead>
+              <tr>
+                <th scope="col">技术</th>
+                <th scope="col">能算的函数</th>
+                <th scope="col">交互</th>
+                <th scope="col">需要信任</th>
+                <th scope="col">输出</th>
+                <th scope="col">抗量子选项</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="is-fe">
+                <th scope="row">FE</th>
+                <td data-label="能算的函数">特定的几类：本库有内积、二次函数，以及实验性的小型电路</td>
+                <td data-label="交互">计算时不需要交互：每个客户端发一份密文，再用授权方签发的函数密钥解密；门限版本中，每台服务器多发一份中间结果</td>
+                <td data-label="需要信任">授权方（负责初始化和函数密钥）；困难问题假设</td>
+                <td data-label="输出">明文的 f(x)，给持钥匙的一方</td>
+                <td data-label="抗量子">有：LWE 和 Ring-LWE 方案（dMCFE-LWE 除外，它的密钥由 DCR 导出）；DDH、DCR 和配对方案没有</td>
+              </tr>
+              <tr>
+                <th scope="row">HE</th>
+                <td data-label="能算的函数">全同态方案可以算任意电路，加法同态方案能算的更少</td>
+                <td data-label="交互">计算时不需要交互，由私钥持有者解密结果</td>
+                <td data-label="需要信任">私钥持有者（或其中达到门限的几方）；困难问题假设</td>
+                <td data-label="输出">在私钥持有者解密之前，一直是密文</td>
+                <td data-label="抗量子">有：常用的 FHE 方案都基于格</td>
+              </tr>
+              <tr>
+                <th scope="row">MPC</th>
+                <td data-label="能算的函数">任意函数</td>
+                <td data-label="交互">计算过程中，各方要交换消息</td>
+                <td data-label="需要信任">在协议的敌手模型下，合谋的参与方不超过门限</td>
+                <td data-label="输出">明文，给指定的参与方</td>
+                <td data-label="抗量子">有：存在信息论安全的协议，其余取决于所用的密码组件</td>
+              </tr>
+              <tr>
+                <th scope="row">DP</th>
+                <td data-label="能算的函数">能容忍噪声的统计和学习</td>
+                <td data-label="交互">无</td>
+                <td data-label="需要信任">能看到原始数据的管理方（中心模型；本地 DP 不需要它，但会损失准确率）</td>
+                <td data-label="输出">明文，带有校准过的噪声</td>
+                <td data-label="抗量子">不适用：它是统计上的保证，不依赖困难问题假设</td>
+              </tr>
+              <tr>
+                <th scope="row">TEE</th>
+                <td data-label="能算的函数">任意代码</td>
+                <td data-label="交互">先做远程证明，再与 enclave 建立安全信道</td>
+                <td data-label="需要信任">硬件厂商、远程证明，以及没有侧信道</td>
+                <td data-label="输出">由 enclave 里的代码决定</td>
+                <td data-label="抗量子">依靠硬件隔离，不依赖困难问题假设</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <div class="hon">
+        <h3>函数加密做不到什么</h3>
+        <ul class="lim">
+          <li><strong>能算的函数有限：</strong>主要是内积和二次函数。有四个实验性方案能打开小型布尔电路，大规模的任意程序还做不到。</li>
+          <li><strong>结果本身是公开给对方的：</strong>每把函数密钥都会给出一个 f(x) 的值，密钥足够多时（例如向量长度为 η，有 η 个线性无关的权重向量）就能算出 x。发哪些密钥，由授权方决定。</li>
+          <li><strong>可信初始化：</strong>多数方案需要授权方做初始化、发函数密钥；去中心化版本发函数密钥时不需要授权方，但在本库中初始化仍是可信的；门限版本假定服务器诚实但好奇（<a href="../docs/choosing.html">怎样选方案</a>、<a href="../docs/security.html">安全与状态</a>）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="find" id="schemes">
+      <header>
+        <h2>找到<wbr>你要的方案</h2>
+        <p><span data-count="schemes">62</span> 个方案，每个都是这样的一把钥匙。选好它的各个部分，就得到要传给 <code>pyfe4ai.create()</code> 的 id 和审查状态。不在意的问题可以不选。</p>
+      </header>
+      <div class="cfg js-only">
+        <div class="cfk"><canvas aria-hidden="true"></canvas></div>
+        <p class="gls">实线：有已审查的方案。虚线：还没有已审查的方案。</p>
+        <div class="cfq">
+          <fieldset class="cf-w">
+            <legend>谁能看？</legend>
+            <button type="button" data-d="w" data-v="any" aria-pressed="false">拿到钥匙的人</button><button type="button" data-d="w" data-v="pol" aria-pressed="false">满足策略的人</button><button type="button" data-d="w" data-v="id" aria-pressed="false">指定的一个身份</button><button type="button" data-d="w" data-v="" aria-pressed="false">不限</button>
+          </fieldset>
+          <fieldset class="cf-c">
+            <legend>谁参与？</legend>
+            <button type="button" data-d="c" data-v="auth" aria-pressed="false">一个授权方</button><button type="button" data-d="c" data-v="srv" aria-pressed="false">任意 t 台服务器</button><button type="button" data-d="c" data-v="cli" aria-pressed="false">所有客户端</button><button type="button" data-d="c" data-v="many" aria-pressed="false">多个授权方</button><button type="button" data-d="c" data-v="" aria-pressed="false">不限</button>
+          </fieldset>
+          <fieldset class="cf-f">
+            <legend>算什么？</legend>
+            <button type="button" data-d="f" data-v="sum" aria-pressed="false">多方求和</button><button type="button" data-d="f" data-v="ip" aria-pressed="false">内积</button><button type="button" data-d="f" data-v="quad" aria-pressed="false">二次函数</button><button type="button" data-d="f" data-v="circ" aria-pressed="false">小型电路</button><button type="button" data-d="f" data-v="" aria-pressed="false">不限</button>
+          </fieldset>
+        </div>
+        <div class="flt"><span>只显示</span><label><input type="checkbox" id="fd-rev"> 已审查的方案</label><label><input type="checkbox" id="fd-lat"> 基于格的方案</label><button type="button" class="mo js-only" data-motion><svg aria-hidden="true"><use href="#i-pause"/></svg><span>暂停</span></button></div>
+        <div class="res"><p class="resn" aria-live="polite"></p><ul></ul><p class="resx"></p></div>
+      </div>
+      <noscript><p class="note">查找工具需要 JavaScript；下面的表格列出了全部方案。</p></noscript>
+      <details class="mx">
+        <summary>一张表看全部 62 个方案</summary>
+        <div class="matrix-card">
+          <div class="matrix-head">
+            <h3>方案族 × 实例化</h3>
+            <ul class="status-legend" aria-label="图例">
+              <li><i class="dot rev" aria-hidden="true"></i>已审查（稳定层）</li>
+              <li><i class="dot exp" aria-hidden="true"></i>实验性</li>
+              <li><i class="dot unr" aria-hidden="true"></i>未审查</li>
+              <li><i class="dot ins" aria-hidden="true"></i>已知不安全</li>
+            </ul>
+          </div>
+          <div class="matrix-scroll">
+<!--matrix:start-->
+<table class="matrix">
+  <caption class="sr-only">已登记的方案，按方案族（行）和实例化（列）排列，附每个方案的审查状态和它在 1.x 兼容性政策中的层级</caption>
+  <thead><tr><th scope="col">方案族</th><th scope="col">DDH</th><th scope="col">Damgård</th><th scope="col">Paillier</th><th scope="col">LWE</th><th scope="col">Ring-LWE</th><th scope="col">配对</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">SIFE <small>单输入</small></th><td><button type="button" class="cell" data-cell="SIFE × DDH" data-schemes="sife/ddh|reviewed||stable;sife/ddh_ristretto255|unreviewed||experimental;sife/ddh_dynamic|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot unr"></i><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">3</span><span class="sr-only">3 个方案：sife/ddh 已审查（稳定层）；sife/ddh_ristretto255 未审查（实验层）；sife/ddh_dynamic 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="SIFE × Damgård" data-schemes="sife/damgard|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：sife/damgard 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="SIFE × Paillier" data-schemes="sife/paillier|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：sife/paillier 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="SIFE × LWE" data-schemes="sife/lwe|reviewed||stable;sife/fullysec_lwe|reviewed|refused|stable;sife/ib_lwe|experimental|refused|experimental;sife/ib_unbounded_lwe|experimental|refused|experimental;sife/kp_ab_lwe|experimental|refused|experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">5</span><span class="sr-only">5 个方案：sife/lwe 已审查（稳定层）；sife/fullysec_lwe 已审查（稳定层），standard 下拒绝使用；sife/ib_lwe 实验性（实验层），standard 下拒绝使用；sife/ib_unbounded_lwe 实验性（实验层），standard 下拒绝使用；sife/kp_ab_lwe 实验性（实验层），standard 下拒绝使用</span></button></td><td><button type="button" class="cell" data-cell="SIFE × Ring-LWE" data-schemes="sife/ring_lwe|reviewed||stable;sife/fullysec_ring_lwe|reviewed||stable, experimental: ndarray_layout=&quot;packed&quot;"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：sife/ring_lwe 已审查（稳定层）；sife/fullysec_ring_lwe 已审查（稳定层，ndarray_layout=&quot;packed&quot; 为实验性）</span></button></td><td><button type="button" class="cell" data-cell="SIFE × Pairing" data-schemes="sife/fh_ipe_pairing|reviewed||stable;sife/part_fh_ipe_pairing|reviewed||stable;sife/cp_ab_pairing|reviewed||stable, experimental: distributed_keygen;sife/kp_ab_pairing|reviewed||stable;sife/cp_ab_pairing_adaptive|experimental||experimental;sife/kp_ab_pairing_adaptive|experimental||experimental;sife/ma_ab_pairing|experimental||experimental;sife/ib_pairing|experimental||experimental;sife/ib_pairing_rom|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i><i class="dot rev"></i><i class="dot rev"></i><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">9</span><span class="sr-only">9 个方案：sife/fh_ipe_pairing 已审查（稳定层）；sife/part_fh_ipe_pairing 已审查（稳定层）；sife/cp_ab_pairing 已审查（稳定层，distributed_keygen 为实验性）；sife/kp_ab_pairing 已审查（稳定层）；sife/cp_ab_pairing_adaptive 实验性（实验层）；sife/kp_ab_pairing_adaptive 实验性（实验层）；sife/ma_ab_pairing 实验性（实验层）；sife/ib_pairing 实验性（实验层）；sife/ib_pairing_rom 实验性（实验层）</span></button></td></tr>
+    <tr><th scope="row">MIFE <small>多输入</small></th><td><button type="button" class="cell" data-cell="MIFE × DDH" data-schemes="mife/ddh|reviewed||stable;mife/ddh_ristretto255|unreviewed||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot unr"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：mife/ddh 已审查（稳定层）；mife/ddh_ristretto255 未审查（实验层）</span></button></td><td><button type="button" class="cell" data-cell="MIFE × Damgård" data-schemes="mife/damgard|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mife/damgard 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MIFE × Paillier" data-schemes="mife/paillier|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mife/paillier 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MIFE × LWE" data-schemes="mife/lwe|reviewed||stable;mife/fullysec_lwe|reviewed|refused|stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：mife/lwe 已审查（稳定层）；mife/fullysec_lwe 已审查（稳定层），standard 下拒绝使用</span></button></td><td><button type="button" class="cell" data-cell="MIFE × Ring-LWE" data-schemes="mife/ring_lwe|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mife/ring_lwe 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MIFE × Pairing" data-schemes="mife/fh_ipe_pairing|reviewed||stable;mife/fh_multi_ipe_pairing|reviewed||stable;mife/ab_uipfe_pairing|experimental||experimental;mife/cp_ab_pairing|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i><i class="dot exp"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">4</span><span class="sr-only">4 个方案：mife/fh_ipe_pairing 已审查（稳定层）；mife/fh_multi_ipe_pairing 已审查（稳定层）；mife/ab_uipfe_pairing 实验性（实验层）；mife/cp_ab_pairing 实验性（实验层）</span></button></td></tr>
+    <tr><th scope="row">MCFE <small>多客户端，带标签</small></th><td><button type="button" class="cell" data-cell="MCFE × DDH" data-schemes="mcfe/ddh|reviewed||stable;mcfe/ddh_ristretto255|unreviewed||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot unr"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：mcfe/ddh 已审查（稳定层）；mcfe/ddh_ristretto255 未审查（实验层）</span></button></td><td><button type="button" class="cell" data-cell="MCFE × Damgård" data-schemes="mcfe/damgard|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/damgard 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MCFE × Paillier" data-schemes="mcfe/paillier|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/paillier 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MCFE × LWE" data-schemes="mcfe/lwe|reviewed||stable;mcfe/fullysec_lwe|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：mcfe/lwe 已审查（稳定层）；mcfe/fullysec_lwe 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MCFE × Ring-LWE" data-schemes="mcfe/ring_lwe|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/ring_lwe 已审查（稳定层）</span></button></td><td><button type="button" class="cell" data-cell="MCFE × Pairing" data-schemes="mcfe/fh_multi_ipe_pairing|reviewed||stable;mcfe/kp_ab_pairing|known-insecure|refused|known-insecure;mcfe/kp_ab_pairing_per_client|known-insecure|refused|known-insecure;mcfe/ab_uipfe_pairing|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot ins"></i><i class="dot ins"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">4</span><span class="sr-only">4 个方案：mcfe/fh_multi_ipe_pairing 已审查（稳定层）；mcfe/kp_ab_pairing 已知不安全（已知不安全层），standard 下拒绝使用；mcfe/kp_ab_pairing_per_client 已知不安全（已知不安全层），standard 下拒绝使用；mcfe/ab_uipfe_pairing 实验性（实验层）</span></button></td></tr>
+    <tr><th scope="row">dMCFE <small>去中心化</small></th><td><button type="button" class="cell" data-cell="dMCFE × DDH" data-schemes="mcfe/ddh_decentralized|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/ddh_decentralized 实验性（实验层）</span></button></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td><button type="button" class="cell" data-cell="dMCFE × Paillier" data-schemes="mcfe/paillier_decentralized|reviewed|refused|stable, experimental: ml_servers"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/paillier_decentralized 已审查（稳定层，ml_servers 为实验性），standard 下拒绝使用</span></button></td><td><button type="button" class="cell" data-cell="dMCFE × LWE" data-schemes="mcfe/lwe_decentralized|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/lwe_decentralized 实验性（实验层）</span></button></td><td><button type="button" class="cell" data-cell="dMCFE × Ring-LWE" data-schemes="mcfe/ring_lwe_decentralized|reviewed||stable, experimental: ml_servers"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/ring_lwe_decentralized 已审查（稳定层，ml_servers 为实验性）</span></button></td><td><button type="button" class="cell" data-cell="dMCFE × Pairing" data-schemes="mcfe/fh_multi_ipe_pairing_decentralized|reviewed||stable, experimental: ml_servers;mcfe/uipfe_pairing_decentralized|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">2</span><span class="sr-only">2 个方案：mcfe/fh_multi_ipe_pairing_decentralized 已审查（稳定层，ml_servers 为实验性）；mcfe/uipfe_pairing_decentralized 实验性（实验层）</span></button></td></tr>
+    <tr><th scope="row">tMIFE <small>门限</small></th><td><button type="button" class="cell" data-cell="tMIFE × DDH" data-schemes="mife/ddh_threshold|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mife/ddh_threshold 已审查（稳定层）</span></button></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td><button type="button" class="cell" data-cell="tMIFE × LWE" data-schemes="mife/lwe_threshold|experimental|refused|experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mife/lwe_threshold 实验性（实验层），standard 下拒绝使用</span></button></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td></tr>
+    <tr><th scope="row">tMCFE <small>门限</small></th><td><button type="button" class="cell" data-cell="tMCFE × DDH" data-schemes="mcfe/ddh_threshold|reviewed||stable, experimental: ml_servers"><span class="dots" aria-hidden="true"><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/ddh_threshold 已审查（稳定层，ml_servers 为实验性）</span></button></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td><button type="button" class="cell" data-cell="tMCFE × LWE" data-schemes="mcfe/lwe_threshold|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/lwe_threshold 实验性（实验层）</span></button></td><td><button type="button" class="cell" data-cell="tMCFE × Ring-LWE" data-schemes="mcfe/ring_lwe_threshold|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/ring_lwe_threshold 实验性（实验层）</span></button></td><td><button type="button" class="cell" data-cell="tMCFE × Pairing" data-schemes="mcfe/fh_multi_ipe_pairing_threshold|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">1</span><span class="sr-only">1 个方案：mcfe/fh_multi_ipe_pairing_threshold 实验性（实验层）</span></button></td></tr>
+    <tr><th scope="row">二次函数 <small>SGP · Quad · MIQFE</small></th><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td><button type="button" class="cell" data-cell="Quadratic × Pairing" data-schemes="quadratic/quad|reviewed||stable;quadratic/sgp|reviewed||stable;quadratic/miqfe|reviewed||stable"><span class="dots" aria-hidden="true"><i class="dot rev"></i><i class="dot rev"></i><i class="dot rev"></i></span><span class="cnt" aria-hidden="true">3</span><span class="sr-only">3 个方案：quadratic/quad 已审查（稳定层）；quadratic/sgp 已审查（稳定层）；quadratic/miqfe 已审查（稳定层）</span></button></td></tr>
+    <tr><th scope="row">BCFE <small>密钥数有上限 · 电路</small></th><td><button type="button" class="cell" data-cell="BCFE × DDH" data-schemes="bcfe/gc_ristretto255|experimental||experimental;bcfe/gc_mlkem|experimental||experimental;bcfe/gvw12_ristretto255|experimental||experimental;bcfe/gvw12_ristretto255_adaptive|experimental||experimental"><span class="dots" aria-hidden="true"><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i><i class="dot exp"></i></span><span class="cnt" aria-hidden="true">4</span><span class="sr-only">4 个方案：bcfe/gc_ristretto255 实验性（实验层）；bcfe/gc_mlkem 实验性（实验层）；bcfe/gvw12_ristretto255 实验性（实验层）；bcfe/gvw12_ristretto255_adaptive 实验性（实验层）</span></button></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td><td class="none"><span aria-hidden="true">—</span><span class="sr-only">没有</span></td></tr>
+  </tbody>
+</table>
+<!--matrix:end-->
+          </div>
+          <div class="cell-detail" aria-live="polite">
+            <p class="cd-empty">点一个格子，看里面的方案、审查状态，以及 <code>standard</code> 是否拒绝使用。</p>
+          </div>
+        </div>
+        <p class="note" style="margin-top:14px">每个点是一个已登记的方案，来自方案登记表（<code>pyfe4ai/core/registry.py</code>）。DDH 一列包括 <code>ddh_ristretto255</code> 方案；配对和二次函数方案用 Rust 扩展里的 BLS12-381 曲线，其他曲线需要 <code>charm-crypto</code>。每个方案的论文、忠实程度和偏离之处，见<a href="../docs/security.html">安全与状态</a>和<a href="../docs/choosing.html">怎样选方案</a>。</p>
+      </details>
+      <p class="note fam-line"><strong>id 怎么读。</strong><code>family/variant</code>：<span data-count="sife">21</span> 个 <code>sife</code>（一方加密），<span data-count="mife">13</span> 个 <code>mife</code>（多个输入，不分轮），<span data-count="mcfe">21</span> 个 <code>mcfe</code>（多个客户端，每轮一个标签），<span data-count="quadratic">3</span> 个 <code>quadratic</code>，<span data-count="bcfe">4</span> 个 <code>bcfe</code>（电路）。其中 <span data-count="threshold">6</span> 个是门限方案，<span data-count="decentralized">6</span> 个是去中心化方案，<span data-count="function-hiding">7</span> 个能隐藏函数，钥匙里的权重也不泄露；<span data-count="refused">9</span> 个在 <code>standard</code> 下拒绝使用。</p>
+      <p class="note tier-note"><strong>1.x 保证哪些不变。</strong>已审查的方案构成稳定层：接口、选项和序列化格式在整个 1.x 中保持兼容，除非为了修复安全问题必须拒绝某些用法。其中少数选项是实验性的，不在保证范围内。其他方案在任何版本中都可能改动。<a href="../docs/compatibility.html">兼容性政策</a></p>
+    </section>
+
+    <section class="trust" id="security">
+      <header>
+        <h2>哪些可以放心，<wbr>哪些不行</h2>
+        <p>这是研究用的库，<strong>未经外部审计</strong>：下面的审查状态来自项目的内部审查，不是审计。运行时也能查到：<code>pyfe4ai.get_scheme_status("family/variant")</code>。</p>
+      </header>
+      <h3>62 个方案的审查状态</h3>
+      <div class="sbar" role="img" aria-label="已登记 62 个方案：35 个已审查，22 个实验性，3 个未审查，2 个已知不安全">
+        <i class="seg rev" style="--n:35"></i>
+        <i class="seg exp" style="--n:22"></i>
+        <i class="seg unr" style="--n:3"></i>
+        <i class="seg ins" style="--n:2"></i>
+      </div>
+      <div class="hooks">
+        <div class="hk rev">
+          <p><b data-status="reviewed">35</b> 已审查</p>
+          <ul>
+            <li class="rev" title="sife/ddh, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/ddh，已审查</span></li>
+            <li class="rev" title="sife/ddh_dynamic, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/ddh_dynamic，已审查</span></li>
+            <li class="rev" title="sife/damgard, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/damgard，已审查</span></li>
+            <li class="rev" title="sife/paillier, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/paillier，已审查</span></li>
+            <li class="rev" title="sife/lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/lwe，已审查</span></li>
+            <li class="rev" title="sife/fullysec_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/fullysec_lwe，已审查</span></li>
+            <li class="rev" title="sife/ring_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/ring_lwe，已审查</span></li>
+            <li class="rev" title="sife/fullysec_ring_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/fullysec_ring_lwe，已审查</span></li>
+            <li class="rev" title="sife/fh_ipe_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/fh_ipe_pairing，已审查</span></li>
+            <li class="rev" title="sife/part_fh_ipe_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/part_fh_ipe_pairing，已审查</span></li>
+            <li class="rev" title="sife/cp_ab_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/cp_ab_pairing，已审查</span></li>
+            <li class="rev" title="sife/kp_ab_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/kp_ab_pairing，已审查</span></li>
+            <li class="rev" title="mife/ddh, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/ddh，已审查</span></li>
+            <li class="rev" title="mife/damgard, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/damgard，已审查</span></li>
+            <li class="rev" title="mife/paillier, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/paillier，已审查</span></li>
+            <li class="rev" title="mife/lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/lwe，已审查</span></li>
+            <li class="rev" title="mife/fullysec_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/fullysec_lwe，已审查</span></li>
+            <li class="rev" title="mife/ring_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/ring_lwe，已审查</span></li>
+            <li class="rev" title="mife/fh_ipe_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/fh_ipe_pairing，已审查</span></li>
+            <li class="rev" title="mife/fh_multi_ipe_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/fh_multi_ipe_pairing，已审查</span></li>
+            <li class="rev" title="mcfe/ddh, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ddh，已审查</span></li>
+            <li class="rev" title="mcfe/damgard, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/damgard，已审查</span></li>
+            <li class="rev" title="mcfe/paillier, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/paillier，已审查</span></li>
+            <li class="rev" title="mcfe/lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/lwe，已审查</span></li>
+            <li class="rev" title="mcfe/fullysec_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/fullysec_lwe，已审查</span></li>
+            <li class="rev" title="mcfe/ring_lwe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ring_lwe，已审查</span></li>
+            <li class="rev" title="mcfe/fh_multi_ipe_pairing, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/fh_multi_ipe_pairing，已审查</span></li>
+            <li class="rev" title="mcfe/paillier_decentralized, reviewed"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/paillier_decentralized，已审查</span></li>
+            <li class="rev" title="mcfe/ring_lwe_decentralized, reviewed"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ring_lwe_decentralized，已审查</span></li>
+            <li class="rev" title="mcfe/fh_multi_ipe_pairing_decentralized, reviewed"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/fh_multi_ipe_pairing_decentralized，已审查</span></li>
+            <li class="rev" title="mife/ddh_threshold, reviewed"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/ddh_threshold，已审查</span></li>
+            <li class="rev" title="mcfe/ddh_threshold, reviewed"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ddh_threshold，已审查</span></li>
+            <li class="rev" title="quadratic/quad, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-quad" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">quadratic/quad，已审查</span></li>
+            <li class="rev" title="quadratic/sgp, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-quad" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">quadratic/sgp，已审查</span></li>
+            <li class="rev" title="quadratic/miqfe, reviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-quad" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">quadratic/miqfe，已审查</span></li>
+          </ul>
+          <p class="hd">对照所引论文的构造检查过，没有已知缺陷</p>
+        </div>
+        <div class="hk exp">
+          <p><b data-status="experimental">22</b> 实验性</p>
+          <ul>
+            <li class="exp" title="sife/ib_lwe, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-id" width="640" height="220"/></svg><span class="sr">sife/ib_lwe，实验性</span></li>
+            <li class="exp" title="sife/ib_unbounded_lwe, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-id" width="640" height="220"/></svg><span class="sr">sife/ib_unbounded_lwe，实验性</span></li>
+            <li class="exp" title="sife/kp_ab_lwe, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/kp_ab_lwe，实验性</span></li>
+            <li class="exp" title="sife/cp_ab_pairing_adaptive, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/cp_ab_pairing_adaptive，实验性</span></li>
+            <li class="exp" title="sife/kp_ab_pairing_adaptive, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/kp_ab_pairing_adaptive，实验性</span></li>
+            <li class="exp" title="sife/ma_ab_pairing, experimental"><svg class="m-many" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-many" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">sife/ma_ab_pairing，实验性</span></li>
+            <li class="exp" title="sife/ib_pairing, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-id" width="640" height="220"/></svg><span class="sr">sife/ib_pairing，实验性</span></li>
+            <li class="exp" title="sife/ib_pairing_rom, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-id" width="640" height="220"/></svg><span class="sr">sife/ib_pairing_rom，实验性</span></li>
+            <li class="exp" title="mife/ab_uipfe_pairing, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">mife/ab_uipfe_pairing，实验性</span></li>
+            <li class="exp" title="mife/cp_ab_pairing, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">mife/cp_ab_pairing，实验性</span></li>
+            <li class="exp" title="mcfe/ab_uipfe_pairing, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">mcfe/ab_uipfe_pairing，实验性</span></li>
+            <li class="exp" title="mcfe/ddh_decentralized, experimental"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ddh_decentralized，实验性</span></li>
+            <li class="exp" title="mcfe/lwe_decentralized, experimental"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/lwe_decentralized，实验性</span></li>
+            <li class="exp" title="mcfe/uipfe_pairing_decentralized, experimental"><svg class="m-cli" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-cli" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/uipfe_pairing_decentralized，实验性</span></li>
+            <li class="exp" title="mife/lwe_threshold, experimental"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/lwe_threshold，实验性</span></li>
+            <li class="exp" title="mcfe/lwe_threshold, experimental"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/lwe_threshold，实验性</span></li>
+            <li class="exp" title="mcfe/ring_lwe_threshold, experimental"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ring_lwe_threshold，实验性</span></li>
+            <li class="exp" title="mcfe/fh_multi_ipe_pairing_threshold, experimental"><svg class="m-srv" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-srv" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/fh_multi_ipe_pairing_threshold，实验性</span></li>
+            <li class="exp" title="bcfe/gc_ristretto255, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-circ" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">bcfe/gc_ristretto255，实验性</span></li>
+            <li class="exp" title="bcfe/gc_mlkem, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-circ" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">bcfe/gc_mlkem，实验性</span></li>
+            <li class="exp" title="bcfe/gvw12_ristretto255, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-circ" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">bcfe/gvw12_ristretto255，实验性</span></li>
+            <li class="exp" title="bcfe/gvw12_ristretto255_adaptive, experimental"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-circ" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">bcfe/gvw12_ristretto255_adaptive，实验性</span></li>
+          </ul>
+          <p class="hd">包括几类：自己设计的层或论证；只在项目内检查过的新代码；来自预印本的修补；证明需要修补的已发表构造；以及移到另一类配对群上的已发表构造</p>
+        </div>
+        <div class="hk unr">
+          <p><b data-status="unreviewed">3</b> 未审查</p>
+          <ul>
+            <li class="unr" title="sife/ddh_ristretto255, unreviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-ip" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">sife/ddh_ristretto255，未审查</span></li>
+            <li class="unr" title="mife/ddh_ristretto255, unreviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mife/ddh_ristretto255，未审查</span></li>
+            <li class="unr" title="mcfe/ddh_ristretto255, unreviewed"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-any" width="640" height="220"/></svg><span class="sr">mcfe/ddh_ristretto255，未审查</span></li>
+          </ul>
+          <p class="hd">基于 ristretto255 的 DDH 方案，新代码</p>
+        </div>
+        <div class="hk ins">
+          <p><b data-status="known-insecure">2</b> 已知不安全</p>
+          <ul>
+            <li class="ins" title="mcfe/kp_ab_pairing, known-insecure"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">mcfe/kp_ab_pairing，已知不安全</span></li>
+            <li class="ins" title="mcfe/kp_ab_pairing_per_client, known-insecure"><svg class="m-auth" viewBox="22 24 590 192" aria-hidden="true"><use href="#k-auth" width="640" height="220"/><use href="#k-sum" width="640" height="220"/><use href="#k-pol" width="640" height="220"/></svg><span class="sr">mcfe/kp_ab_pairing_per_client，已知不安全</span></li>
+          </ul>
+          <p class="hd"><code>mcfe/kp_ab_pairing</code>（NPP22 第 5.2 节）和 <code>mcfe/kp_ab_pairing_per_client</code>（每个客户端一组属性，第 5.4 节）：已知所发表的构造存在隐私缺陷，已于 2026-12-21 通知作者；只供实验</p>
+        </div>
+      </div>
+      <details class="why">
+        <summary>哪 22 个方案是实验性的，为什么</summary>
+        <dl class="why-list">
+          <div>
+            <dt>门限层</dt>
+            <dd>
+              <code>mife/lwe_threshold</code> <code>mcfe/lwe_threshold</code> <code>mcfe/ring_lwe_threshold</code> <code>mcfe/fh_multi_ipe_pairing_threshold</code>
+              <p>tMIFE-LWE、tMCFE-LWE、tMCFE-Ring-LWE 和 tMCFE-FH-Multi-IPE 的门限层是我们自己设计的。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>进位掩码</dt>
+            <dd>
+              <code>mcfe/ddh_decentralized</code> <code>mcfe/lwe_decentralized</code>
+              <p>dMCFE-DDH 和 dMCFE-LWE 的进位掩码是我们自己设计的。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>密钥数有上限的电路方案</dt>
+            <dd>
+              <code>bcfe/gc_ristretto255</code> <code>bcfe/gc_mlkem</code>
+              <p>基于混淆电路的方案，安全论证是我们自己写的：一个用经典标签，另一个的标签还用 ML-KEM-768 保护。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>有界合谋</dt>
+            <dd>
+              <code>bcfe/gvw12_ristretto255</code> <code>bcfe/gvw12_ristretto255_adaptive</code>
+              <p>GVW12 的两个无状态有界合谋原型。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>基于属性、自适应、多输入</dt>
+            <dd>
+              <code>sife/cp_ab_pairing_adaptive</code> <code>sife/kp_ab_pairing_adaptive</code> <code>mife/cp_ab_pairing</code>
+              <p>ACGU20 和 NPP22 的三个自适应、多输入的基于属性方案。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>多授权方</dt>
+            <dd>
+              <code>sife/ma_ab_pairing</code>
+              <p>Wang 对 DP23 第 5 节的修补，证明在一篇预印本里。只有静态安全性，不适合联邦学习。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>DMPT25</dt>
+            <dd>
+              <code>mcfe/ab_uipfe_pairing</code> <code>mife/ab_uipfe_pairing</code> <code>mcfe/uipfe_pairing_decentralized</code>
+              <p>已发表的安全论证没有覆盖文中写出的构造（通知作者之后再公布细节）。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>格方案，只有演示参数</dt>
+            <dd>
+              <code>sife/ib_lwe</code> <code>sife/ib_unbounded_lwe</code> <code>sife/kp_ab_lwe</code>
+              <p>ACGU20 第 4 节的基于身份的 IPFE，参数是我们自己估计的；CT26 第 5 节的基于身份的无界 IPFE，出自一篇预印本，已发表的安全论证没有覆盖文中写出的构造（没有安全证明）；以及 PD21 第 4 节（LATINCRYPT 2021）的密钥策略属性基 IPFE，已发表的安全论证没有覆盖文中写出的构造，我们自己对只有一个策略能通过的情形给出了论证。</p>
+            </dd>
+          </div>
+          <div>
+            <dt>基于身份，配对</dt>
+            <dd>
+              <code>sife/ib_pairing</code> <code>sife/ib_pairing_rom</code>
+              <p>ET25 的两个 IPFE：一个是第 3 节的变换，用在 ACGU20 第 3.2 节加附录 C.1 之上（标准模型；新代码，组合时的一个条件由我们自己检查）；另一个把第 5 节移到 type-3 群上，依赖我们自己表述的非对称 DBDH 假设。</p>
+            </dd>
+          </div>
+        </dl>
+      </details>
+      <div class="two">
+        <div>
+          <div class="pf">
+            <h3>默认是 <code>"toy"</code></h3>
+            <p>速度快，只供演示，<strong>参数太小，不安全</strong>：<code>sec_param</code> 是模数的比特长度，LWE 维数默认 32–64，Ring-LWE 维数默认 32。</p>
+          </div>
+          <div class="pf">
+            <h3><code>"standard"</code></h3>
+            <p>目标是 128 位安全强度：3072 位的离散对数群（RFC 3526）和 DCR 模数，LWE 与 Ring-LWE 的维数用 lattice-estimator 估计，<code>stat_param</code> 为 128。配对用 BLS12-381，约 120–126 位（会给出 <code>FESecurityWarning</code> 提示）。</p>
+            <p class="refused"><code>standard</code> 下拒绝使用，因为没有既安全又实用的参数：<code>sife/fullysec_lwe</code> <code>sife/ib_lwe</code> <code>sife/ib_unbounded_lwe</code> <code>sife/kp_ab_lwe</code> <code>mife/fullysec_lwe</code> <code>mife/lwe_threshold</code> <code>mcfe/paillier_decentralized</code>；还有已知不安全的方案 <code>mcfe/kp_ab_pairing</code> <code>mcfe/kp_ab_pairing_per_client</code></p>
+          </div>
+        </div>
+        <div>
+          <h3>信任模型</h3>
+          <ul class="ticks">
+            <li>假定门限服务器诚实但好奇：中间结果不带正确性证明；多登记几组服务器，可以发现有服务器偏离了协议。</li>
+            <li>去中心化 MCFE 发函数密钥时不需要授权方，但初始化是可信的。</li>
+            <li>机器学习适配层持有主密钥，扮演所有角色：只有一个信任域，供实验用。</li>
+            <li>密钥数有上限的函数加密（BCFE-GC）假定加密方是诚实的；它的安全论证由项目自己给出。</li>
+            <li>门限签发钥匙（两个基于属性的方案）需要双向认证的保密信道：mTLS 或同等方式。</li>
+            <li>实验性的身份目录为每个身份建一个 Ring-LWE 实例，相当于密钥托管：密钥中心能打开所有密文。</li>
+            <li>不保证任何部分是常数时间的。只对选定的原生代码路径检查过时间泄漏；Python 层和配对群都不是常数时间的。</li>
+            <li>假定各方之间的信道经过认证。</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lnk">
+        <a href="../docs/security.html">安全与状态文档</a>
+        <a href="https://github.com/spire-studio/pyfe4ai#known-issues--security-notice">已知问题</a>
+        <a href="https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md">安全政策</a>
+        <a href="../docs/upgrading.html">升级说明</a>
+      </p>
+    </section>
+
+    <section class="speed" id="performance">
+      <header>
+        <h2>速度</h2>
+        <p>1.0 代码的两个后端：可选的 Rust 扩展和纯 Python 参考实现。同一台机器，单线程，<code>standard</code> 参数。</p>
+      </header>
+      <dl class="kp">
+        <div>
+          <dt>每个客户端加密</dt>
+          <dd><b>15.5 ms</b><span>MCFE Ring-LWE，10<sup>4</sup> 个元素，JSON（默认）。Python 后端：307 ms</span></dd>
+        </div>
+        <div>
+          <dt>聚合</dt>
+          <dd><b>6.1 ms</b><span>三个客户端，JSON（默认）。Python 后端：156 ms</span></dd>
+        </div>
+        <div>
+          <dt>每个客户端在线阶段</dt>
+          <dd><b>0.16 ms</b><span>离线阶段先用 14.9 ms，二进制密文</span></dd>
+        </div>
+        <div>
+          <dt>每个元素</dt>
+          <dd><b>24.6 B</b><span>二进制密文；JSON 为 68.4 B</span></dd>
+        </div>
+      </dl>
+      <div class="pgs">
+        <figure class="pg">
+          <figcaption><b>MCFE Ring-LWE</b><span><code>mcfe/ring_lwe</code>，10<sup>4</sup> 个元素，JSON 密文（默认）</span></figcaption>
+          <div class="br"><span class="bl">客户端</span><i class="py" style="--w:100.00%;--t:1535ms"><em>307 ms</em></i><i class="rs" style="--w:5.05%;--t:77.5ms"><em>15.5 ms</em></i></div>
+          <div class="br"><span class="bl">聚合方</span><i class="py" style="--w:50.81%;--t:780ms"><em>156 ms</em></i><i class="rs" style="--w:1.99%;--t:30.5ms"><em>6.1 ms</em></i></div>
+          <div class="br"><span class="bl">每个客户端的密钥份额，去中心化版本</span><i class="py" style="--w:7.52%;--t:115.5ms"><em>23.1 ms</em></i><i class="rs" style="--w:0.85%;--t:13ms"><em>2.6 ms</em></i></div>
+        </figure>
+        <figure class="pg">
+          <figcaption><b>门限 MCFE</b><span><code>mcfe/ring_lwe_threshold</code>，10<sup>4</sup> 个元素，s = 3，t = 2。实验性。默认设置：二进制密文、RNS 模数、拆分的密钥份额；聚合 = 一轮里所有角色在一台机器上运行</span></figcaption>
+          <div class="br"><span class="bl">客户端</span><i class="py" style="--w:69.55%;--t:2170ms"><em>434 ms</em></i><i class="rs" style="--w:3.61%;--t:112.5ms"><em>22.5 ms</em></i></div>
+          <div class="br"><span class="bl">每台服务器的中间结果</span><i class="py" style="--w:41.03%;--t:1280ms"><em>256 ms</em></i><i class="rs" style="--w:1.01%;--t:31.5ms"><em>6.3 ms</em></i></div>
+          <div class="br"><span class="bl">聚合：密钥份额、t 份中间结果、合并</span><i class="py" style="--w:100.00%;--t:3120ms"><em>624 ms</em></i><i class="rs" style="--w:3.35%;--t:104.5ms"><em>20.9 ms</em></i></div>
+        </figure>
+      </div>
+      <p class="key-l"><span><i class="py"></i>Python 后端</span><span><i class="rs"></i>Rust 后端（原生）</span><span class="js-only">每根条的动画时长是实测时间的五倍。</span></p>
+      <details>
+        <summary>更多方案、选项和线程数，见表格</summary>
+        <div class="scroll">
+          <table class="data">
+            <caption class="sr-only">Rust 和 Python 后端的用时，来自 benchmarks/PERFORMANCE.md</caption>
+            <thead>
+              <tr><th scope="col">任务</th><th scope="col">测量项</th><th scope="col">Python 后端</th><th scope="col">Rust 后端</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" rowspan="6">MCFE Ring-LWE，10<sup>4</sup> 个元素</th>
+                <td>客户端，JSON（默认）</td>
+                <td>307 ms</td>
+                <td>15.5 ms</td>
+              </tr>
+              <tr><td>聚合方，JSON（默认）</td><td>156 ms</td><td>6.1 ms</td></tr>
+              <tr><td>客户端，二进制</td><td>没有测</td><td>15.0 ms</td></tr>
+              <tr><td>聚合方，二进制</td><td>没有测</td><td>4.4 ms</td></tr>
+              <tr><td>离线阶段之后的在线阶段（二进制）</td><td>没有测</td><td>客户端 0.16 ms · 聚合方 2.2 ms</td></tr>
+              <tr><td>4 线程（二进制）</td><td>没有测</td><td>客户端 5.3 ms · 聚合方 2.6 ms</td></tr>
+              <tr>
+                <th scope="row" rowspan="3">去中心化 MCFE Ring-LWE，10<sup>4</sup> 个元素（JSON）</th>
+                <td>客户端，密文</td>
+                <td>310 ms</td>
+                <td>15.5 ms</td>
+              </tr>
+              <tr><td>客户端，密钥份额</td><td>23.1 ms</td><td>2.6 ms</td></tr>
+              <tr><td>聚合方</td><td>149 ms</td><td>5.4 ms</td></tr>
+              <tr>
+                <th scope="row" rowspan="3">门限 MCFE Ring-LWE，10<sup>4</sup> 个元素，s = 3，t = 2，默认设置（二进制）</th>
+                <td>客户端</td>
+                <td>434 ms</td>
+                <td>22.5 ms</td>
+              </tr>
+              <tr><td>每台服务器的中间结果</td><td>256 ms</td><td>6.3 ms</td></tr>
+              <tr><td>聚合（密钥份额、t 份中间结果、合并）</td><td>624 ms</td><td>20.9 ms</td></tr>
+              <tr><th scope="row" rowspan="2">稠密 LWE 的 MCFE，200 个元素（JSON）</th><td>客户端</td><td>434 ms</td><td>65.2 ms</td></tr>
+              <tr><td>聚合方</td><td>441 ms</td><td>71.9 ms</td></tr>
+              <tr><th scope="row" rowspan="2">基于 ristretto255 的 DDH MCFE，20 个元素（JSON）</th><td>客户端</td><td>52.2 ms</td><td>1.1 ms</td></tr>
+              <tr><td>聚合方</td><td>69.5 ms</td><td>2.1 ms</td></tr>
+              <tr>
+                <th scope="row" rowspan="2">隐藏函数的 MCFE，BLS12-381，5 个元素（JSON）</th>
+                <td>客户端</td>
+                <td rowspan="2">没有 Python 实现</td>
+                <td>7.4 ms</td>
+              </tr>
+              <tr><td>聚合方</td><td>99.5 ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p class="note">Apple M4 Pro，虚拟机中的 Linux 容器，Python 3.10，除注明外为单线程，<code>security_profile="standard"</code>，三个客户端。取七次运行的中位数，2026 年十二月测得；用时随机器和负载变化。每组内的条形按比例绘制。来源和命令：<a href="https://github.com/spire-studio/pyfe4ai/blob/main/benchmarks/PERFORMANCE.md">benchmarks/PERFORMANCE.md</a>。</p>
+    </section>
+
+    <section class="cite" id="citation">
+      <h2>引用 PyFE4AI</h2>
+      <div>
+        <p>如果你在研究中用到 PyFE4AI，请引用本软件。技术报告正在准备 <span class="soon">即将发布</span></p>
+        <div class="bibw">
+          <p class="idl"><span class="fl">pyfe4ai.bib</span><button type="button" class="cp js-only" data-copy-el=".bib code">复制</button></p>
+          <pre class="bib"><code>@software{pyfe4ai2026,
+  author  = {{Spire Studio}},
+  title   = {{PyFE4AI}: Python-based Functional Encryption
+             for {AI} Security and Privacy},
+  year    = {2026},
+  version = {1.0.1},
+  license = {Apache-2.0},
+  url     = {https://github.com/spire-studio/pyfe4ai}
+}</code></pre>
+        </div>
+        <p class="note">引用信息也在 <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CITATION.cff">CITATION.cff</a> 里。点 GitHub 上的“Cite this repository”，可以得到 APA 和 BibTeX 格式。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ft">
+    <svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
+    <nav class="flinks" aria-label="页脚"> <a href="../docs/">文档</a> <a href="https://github.com/spire-studio/pyfe4ai">GitHub</a> <a href="https://pypi.org/project/pyfe4ai/">PyPI</a> <a href="https://github.com/spire-studio/pyfe4ai/issues">问题反馈</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/CHANGELOG.md">更新日志</a> <a href="https://github.com/spire-studio/pyfe4ai/releases">版本说明</a> <a href="https://github.com/spire-studio/pyfe4ai#known-issues--security-notice">已知问题</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/SECURITY.md">安全政策</a> <a href="https://github.com/spire-studio/pyfe4ai/blob/main/LICENSE">许可证</a> </nav>
+    <p>掌灯 PyFE4AI：面向 AI 的可控密态计算库，供研究使用</p>
+    <p>© 2026 <strong>Spire Studio</strong>，Apache-2.0</p>
+  </footer>
+  <script src="../assets/js/zh.js?v=1.0.1.5" defer></script>
+<script src="../assets/js/site.js?v=1.0.1.5" defer></script>
+</body>
+</html>

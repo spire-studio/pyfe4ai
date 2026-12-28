@@ -17,11 +17,30 @@ compatibility).
   only when `pip` builds the package.
 - The project page has the install command on its first screen.
 
+### Added — the film and a Chinese project page
+
+- The project page shows the film “One key” (1:41, English and Chinese), a
+  section on why only the sum is opened, and the result of the training run in
+  the film: `examples/ml_fl_training_breast_cancer.py`.
+- `site/zh/` is the project page in Chinese. `tools/gen_site_zh.py` writes it
+  from the English page and `tools/site_zh.txt`; a test keeps the two in step.
+
+### Changed — texts of the project page
+
+- The questions about a key are “Who can read it?” (it was “What must
+  match?”), “Who must take part?” and “What does it open?”, also on the social
+  card. The examples are three hospitals, and the sum has no weights.
+- The picture of threshold decryption shows each server using its own part of
+  the key. The parts are never put together.
+- In the light colours, the block behind “f(x)” in the headline is drawn around
+  the letters. It sat too low, and the brackets stood out above it.
+- The titles of all sections have one size. There were four, and most were
+  larger than the headline of the page.
+
 ### Changed — Chinese name
 
-- The Chinese name of the library is 函控 (it was 隐算):
-  `assets/branding/lockup-zh.svg` and `lockup-zh-dark.svg` show
-  “函控 · 可控密态计算库”.
+- The Chinese name of the library is 掌灯; `assets/branding/lockup-zh.svg` and
+  `lockup-zh-dark.svg` show “掌灯 · 可控密态计算库”.
 
 ## [1.0.1] — 2026-12-26
 
