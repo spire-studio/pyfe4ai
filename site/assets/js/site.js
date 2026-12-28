@@ -17,11 +17,20 @@
     C.mix = function (a, b, t) { return a + (b - a) * t; };
     C.sys = function () { return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; };
     C.dark = function () { return (root.getAttribute("data-theme") || C.sys()) === "dark"; };
+    /* the texts below are English; a translated page brings its own in window.PYFE4AI_TEXT, and tr() replaces them wherever they stand */
+    var TEXT = window.PYFE4AI_TEXT || {};
+    C.tr = function tr(v) {
+      if (typeof v === "string") return Object.prototype.hasOwnProperty.call(TEXT, v) ? TEXT[v] : v;
+      if (Array.isArray(v)) return v.map(tr);
+      if (v && typeof v === "object") { var o = {}; for (var k in v) o[k] = k === "st" ? v[k] : tr(v[k]); return o; } // st: a review status, which also picks a colour
+      return v;
+    };
+    C.fill = function (s, d) { return C.tr(s).replace(/\{(\w+)\}/g, function (_, k) { return d[k]; }); };
     var themed = []; C.ontheme = function (f) { themed.push(f); };
     /* the theme: follow the system, or keep what the visitor chose */
     function themeUI() {
       var v = root.getAttribute("data-theme") || "system", sm = $(".th summary"); if (!sm) return;
-      $("use", sm).setAttribute("href", { system: "#i-auto", light: "#i-sun", dark: "#i-moon" }[v]); sm.setAttribute("aria-label", "Theme: " + v);
+      $("use", sm).setAttribute("href", { system: "#i-auto", light: "#i-sun", dark: "#i-moon" }[v]); sm.setAttribute("aria-label", C.fill("Theme: {v}", { v: C.tr(v) }));
       $$("[data-theme-set]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-theme-set") === v); });
       $$('meta[name="theme-color"]').forEach(function (m) { m.content = C.dark() ? "#0e1522" : "#ffffff"; });
     }
@@ -91,7 +100,7 @@
     function wake() { if (!raf) raf = requestAnimationFrame(tick); } C.wake = wake;
     function labels() {
       $$("[data-motion]").forEach(function (b) {
-        b.lastElementChild.textContent = C.paused ? "Play" : "Pause";
+        b.lastElementChild.textContent = C.tr(C.paused ? "Play" : "Pause");
         $("use", b).setAttribute("href", C.paused ? "#i-play" : "#i-pause");
       });
     }
@@ -128,7 +137,7 @@
     C.copy = function (b, text) {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () {
         var t = b.textContent;
-        b.textContent = "Copied";
+        b.textContent = C.tr("Copied");
         setTimeout(function () { b.textContent = t; }, 1400);
       }, function () {});
     };
@@ -139,7 +148,7 @@
     return C;
   })();
 
-  /* ---------- the key, drawn flat on a canvas: a handle (what must match), a blade (who must take part), teeth (what it opens) ----------
+  /* ---------- the key, drawn flat on a canvas: a handle (who can read it), a blade (who must take part), teeth (what it opens) ----------
      Shapes use the coordinates of the page's SVG key (640 x 220, y down). A part is {k: shape, m: how it is moved, a: opacity, open: draw
      it as a dashed outline}. Moves are canvas matrices [a, b, c, d, e, f]. Colours come from the style sheet (--k-*). */
   var K = (function () {
@@ -245,7 +254,7 @@
   Spring.prototype.to = function (t, dt) { if (C.paused) { this.x = t; this.v = 0; return t; } var n = Math.max(1, Math.ceil(dt / .012)),
       h = dt / n; for (var i = 0; i < n; i++) { this.v += ((t - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; };
   var TAKE = { auth: [[1], [1]], srv: [[1, 0, 0], [1, 0, 1]], cli: [[1, 1, 0], [1, 1, 1]],
-    many: [[1, 1, 0], [1, 1, 1]] }; // who takes part in the first and in the second try
+    many: [[1, 0, 0], [1, 0, 1]] }; // who takes part in the first and in the second try
   /* the key on stage: what each part is, and how far the change to it has come */
   function Key() {
     this.on = { w: "any", c: "auth", f: "sum" };
@@ -253,6 +262,8 @@
     this.sp = { w: new Spring(80, 14, 1), c: new Spring(80, 14, 1), f: new Spring(80, 14, 1) };
     this.hid = {};
     this.j = [new Spring(90, 14, 1), new Spring(90, 14, 1), new Spring(90, 14, 1)];
+    this.away = 0;
+    this.gone = new Spring(80, 18); // t of s servers: no key travels, so none is drawn
   }
   Key.prototype.set = function (d, v) { if (this.on[d] === v) return; this.on[d] = v; this.sp[d].x = C.paused ? 1 : 0; this.sp[d].v = 0; };
   Key.prototype.clear = function (d) {
@@ -274,7 +285,7 @@
             cx = nm.length === 1 || n === "cli" ? 391 : 248 + 143 * i, f = me.from[i] || [cx, 110]; if (tk[i]) both *= C.clamp(y);
             add(s, K.mul(K.move((f[0] - cx) * o, (f[1] - 110) * o - 90 * Math.sin(PI * C.clamp(y))), K.about(cx, 110, K.scale(z, z))), { a: C.clamp(y * 5) });
           });
-        if (n === "srv" && me.fr.c > 0) add("s1", K.move(0, 0), { a: .9 * both, open: true });
+        if (n === "many" && me.fr.c > 0) add("m1", K.move(0, 0), { a: .9 * both, open: true }); // the part that the policy does not need
       }
       else if (n === "auth") add(n, K.mul(K.move(0, -60 * e), K.about(390, 110, K.scale(1, Math.cos(3 * e)))));
       else {
@@ -286,7 +297,51 @@
               open: open || (n === "srv" && y < .5) }); });
       }
     });
+    var here = 1 - C.clamp(me.gone.to(me.away, dt));
+    if (here < 1) P.forEach(function (p) { p.a *= here; });
     return P;
+  };
+
+  /* t of s servers: every server keeps its part of the key. What leaves it is a partial result, and t of these give the result */
+  var PART = ["c1 7e 40", "", "2b 96 d5"];
+  function Joint(box, cards) { // cards: the servers are drawn here too
+    var el = this.el = document.createElement("div");
+    el.className = "jt";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = '<svg><path class="l0"/><path class="l2"/><path class="le"/></svg><span class="cb"><small>' + C.tr("combine") + "</small><b></b></span><i class=\"dr\"></i>" +
+      [0, 2].map(function (k) { return '<span class="pr p' + k + '"><b>' + C.tr("Partial result") + "</b><code>" + PART[k] + "</code></span>"; }).join("") +
+      (cards ? cards.map(function (n, k) { return '<span class="sv s' + k + '"><b>' + n + "</b><i></i></span>"; }).join("") : "");
+    box.appendChild(el);
+    this.count(0);
+  }
+  Joint.prototype.count = function (n) { $(".cb b", this.el).textContent = n + " / 2"; $(".cb", this.el).className = "cb" + (n > 1 ? " all" : n ? " one" : ""); };
+  Joint.prototype.show = function (v) { this.el.classList.toggle("on", !!v); if (!v) this.stop(); };
+  Joint.prototype.stop = function () { this.count(0); $$(".pr, .dr", this.el).forEach(function (e) { if (e.getAnimations) e.getAnimations().forEach(function (a) { a.cancel(); }); }); };
+  Joint.prototype.place = function (g) { // from: where the line of each server starts, bend: where it turns, c: the middle of the circle, r: its radius, end: the hatch
+    this.g = g;
+    var d = g.down, c = g.c, e = g.end;
+    [0, 2].forEach(function (k) {
+      $(".l" + k, this.el).setAttribute("d", "M" + g.from[k] + "L" + g.bend[k] + "L" + c);
+      var p = $(".p" + k, this.el);
+      p.style.left = g.from[k][0] + "px";
+      p.style.top = g.from[k][1] + "px";
+    }, this);
+    $(".le", this.el).setAttribute("d", "M" + (d ? [c[0], c[1] + g.r] : [c[0] + g.r, c[1]]) + "L" + e);
+    var o = $(".cb", this.el), t = $(".dr", this.el);
+    o.style.cssText = "left:" + c[0] + "px;top:" + c[1] + "px;--r:" + g.r + "px";
+    t.style.cssText = "left:" + c[0] + "px;top:" + c[1] + "px";
+    if (g.cards) g.cards.forEach(function (q, k) { $(".s" + k, this.el).style.cssText = "left:" + q[0] + "px;top:" + q[1] + "px;width:" + q[2] + "px"; }, this);
+  };
+  function at2(p, q, z) { return "translate(" + (p[0] - q[0]) + "px," + (p[1] - q[1]) + "px) translate(-50%,-50%) scale(" + z + ")"; }
+  Joint.prototype.send = function (k) { // the partial result of server k comes out, stands beside it for a moment and goes to the circle
+    var g = this.g, p = $(".p" + k, this.el), f = g.from[k], o = g.out[k];
+    if (!p.animate) return;
+    p.animate([{ transform: at2(f, f, .5), opacity: 0 }, { transform: at2(o, f, 1), opacity: 1, offset: .2 }, { transform: at2(o, f, 1), opacity: 1, offset: .5, easing: "ease-in" },
+      { transform: at2(g.bend[k], f, 1), opacity: 1, offset: .76 }, { transform: at2(g.c, f, .6), opacity: 0 }], { duration: 1500, easing: "ease-out" });
+  };
+  Joint.prototype.drop = function () { // from the circle to the hatch: the result
+    var g = this.g, d = $(".dr", this.el);
+    if (d.animate) d.animate([{ transform: at2(g.c, g.c, 1), opacity: 1 }, { transform: at2(g.end, g.c, 1), opacity: 1 }], { duration: 620, easing: "cubic-bezier(.5,0,.3,1)" });
   };
 
   var key = new Key(), cfg = new Key(), tops = [], exs = [], vh = 0, W = 0, H = 0, small = false, wallX = 0, V = [], cam = null,
@@ -324,52 +379,58 @@
   }
 
   /* ---- what the machine does. One act: data is encrypted, a key is made, it is turned, one result comes out ---- */
-  var RND = [["Client c0", "0.5, −1.2", "9f 3a c7 e1"], ["Client c1", "1.0, 0.3", "04 7b 5d b2"], ["Client c2", "−0.4, 2.1", "f8 61 0c 9e"]],
+  var RND = [["Hospital A", "0.5, −1.2", "9f 3a c7 e1"], ["Hospital B", "1.0, 0.3", "04 7b 5d b2"], ["Hospital C", "−0.4, 2.1", "f8 61 0c 9e"]],
       REC = [["Patient record", "3.5, 1.2, 0.8", "5e 11 a8 d3 70"]], FEA = [["Features", "1.5, −0.25, 0.5", "c2 70 1f 8b 46"]];
-  var SUM = ["Σ yᵢ · xᵢ", "(2.1, 1.5)"], IP = ["⟨x, y⟩", "2.15"], CIR = ["argmax(W x + b)", "class 1"],
-      POL = ["The ciphertext asks for", "diagnosis<br>and (hospital or lab)"];
+  var SUM = ["A + B + C", "(1.1, 1.2)"], IP = ["⟨x, y⟩", "2.15"], CIR = ["argmax(W x + b)", "class 1"],
+      POL = ["Who can read it", "a doctor<br>in oncology or imaging"],
+      SRV = ["Server 1", "Server 2", "Server 3"], HOS = ["Hospital A", "Hospital B", "Hospital C"], PARTS = ["holds a part", "uses its part"],
+      MORE = "one more needed";
   /* t: the tries, [who or what is there, does the key go in, does it open, what to say] */
-  var ACT = [
-    [ { w: "any", c: "auth", f: "sum", in: RND, out: SUM, enc: "Every client encrypts its own gradient.",
-      mk: "The authority issues a key for one function, the sum.", t: [[1, 1, 1, "The key opens the sum. No single client's gradient is opened."]],
-      tw: "Nothing", tc: "One key authority", tf: "The sum over three clients", id: "mcfe/ring_lwe", st: "reviewed" },
-      { w: "any", c: "srv", f: "sum", in: RND, out: SUM, enc: "Every client encrypts its own gradient.", mk: "The key is split over three servers.",
-        t: [[0, 0, 0, "One server alone does not have a complete key."], [1, 1, 1, "Two of the three open the sum. No server holds the whole key."]],
-        tw: "Nothing", tc: "Any two of three servers", tf: "The sum over three clients", id: "mcfe/ring_lwe_threshold", st: "experimental" },
-      { w: "pol", c: "auth", f: "ip", in: REC, out: IP, asks: POL, enc: "The record is encrypted under a policy that asks for diagnosis.",
-        mk: "A key issued for marketing tries first.",
-        t: [[0, 1, 0, "The key says marketing: no match, and nothing opens."], [1, 1, 1, "The key says diagnosis: it matches, and one score opens."]],
-        tw: "The policy in the ciphertext", tc: "One key authority", tf: "The score of one model", id: "sife/cp_ab_pairing", st: "reviewed" },
+  var ACT = C.tr([
+    [ { w: "any", c: "auth", f: "sum", in: RND, out: SUM, enc: "Every hospital encrypts its own gradient.",
+      mk: "The authority issues a key for one function, the sum.", t: [[1, 1, 1, "The key opens the sum. No single hospital's gradient is opened."]],
+      tw: "Any key holder", tc: "One key authority", tf: "The sum of three gradients", id: "mcfe/ring_lwe", st: "reviewed" },
+      { w: "any", c: "srv", f: "sum", in: RND, out: SUM, enc: "Every hospital encrypts its own gradient.", mk: "Three servers each hold a part of the key.",
+        srv: SRV, say: PARTS, more: MORE,
+        t: [[0, 0, 0, "One partial result is not enough."], [1, 1, 1, "Two partial results give the sum. The parts of the key stay on the servers."]],
+        tw: "Whoever combines the results", tc: "Any two of three servers", tf: "The sum of three gradients", id: "mcfe/ring_lwe_threshold", st: "experimental" },
+      { w: "pol", c: "auth", f: "ip", in: REC, out: IP, asks: POL, enc: "The record is encrypted, together with who can read the result.",
+        mk: "The key of a doctor in orthopaedics tries first.",
+        t: [[0, 1, 0, "The wrong department: no match, and nothing opens."], [1, 1, 1, "A doctor in imaging: the key matches, and one score opens."]],
+        tw: "A doctor in oncology or imaging", tc: "One key authority", tf: "The score of one model", id: "sife/cp_ab_pairing", st: "reviewed" },
       { w: "any", c: "auth", f: "circ", in: FEA, out: CIR, enc: "The owner encrypts the features.",
         mk: "The authority issues a key for a small circuit.", t: [[1, 1, 1, "The key opens the class. The scores and the features stay closed."]],
-        tw: "Nothing", tc: "One key authority", tf: "The output of a small circuit", id: "bcfe/gc_ristretto255", st: "experimental" } ],
-    [ { w: "any", c: "auth", f: "ip", in: REC, out: IP, t: [[1, 1, 1, "Opens the score. The record stays closed."]] },
-      { w: "any", c: "auth", f: "sum", in: RND, out: SUM, t: [[1, 1, 1, "Opens the sum. Each client's gradient stays closed."]] },
+        tw: "Any key holder", tc: "One key authority", tf: "The output of a small circuit", id: "bcfe/gc_ristretto255", st: "experimental" } ],
+    [ { w: "any", c: "auth", f: "sum", in: RND, out: SUM, t: [[1, 1, 1, "Opens the sum. Each hospital's gradient stays closed."]] },
+      { w: "any", c: "auth", f: "ip", in: REC, out: IP, t: [[1, 1, 1, "Opens the score. The record stays closed."]] },
       { w: "any", c: "auth", f: "quad", in: [["Features", "", "c4 0e 92 7d 31"]], out: ["xᵀF y", "7"],
         t: [[1, 1, 1, "Opens one score from pairs of features. The features stay closed."]] },
       { w: "any", c: "auth", f: "circ", in: FEA, out: CIR, t: [[1, 1, 1, "Opens the class. The scores and the features stay closed."]] } ],
-    [ { w: "any", c: "auth", f: "ip", in: REC, out: IP, asks: ["The ciphertext asks for", "nothing"],
-      has: ["The key carries", [], ["no attributes", "no name"]], t: [[1, 1, 1, "Nothing to match: holding the key is enough to read the result."]] },
-      { w: "pol", c: "auth", f: "ip", in: REC, out: IP, asks: POL, has: ["The key carries", ["marketing", "lab"], ["diagnosis", "lab"]],
-        t: [[0, 1, 0, "The policy asks for diagnosis, the key says marketing: no match."],
-          [1, 1, 1, "Diagnosis and lab satisfy the policy: the score opens."]] },
-      { w: "id", c: "auth", f: "ip", in: REC, out: IP, asks: ["The ciphertext is for", "hospital-a"],
+    [ { w: "any", c: "auth", f: "ip", in: REC, out: IP, asks: ["Who can read it", "any key holder"],
+      has: ["The key carries", [], ["no attributes", "no name"]], t: [[1, 1, 1, "No condition: whoever holds the key can read the result."]] },
+      { w: "pol", c: "auth", f: "ip", in: REC, out: IP, asks: POL, has: ["The key carries", ["doctor", "orthopaedics"], ["doctor", "imaging"]],
+        t: [[0, 1, 0, "A doctor, but in orthopaedics: no match, and nothing opens."],
+          [1, 1, 1, "A doctor in imaging satisfies the policy: the score opens."]] },
+      { w: "id", c: "auth", f: "ip", in: REC, out: IP, asks: ["Who can read it", "hospital-a"],
         has: ["The key is for", ["hospital-b"], ["hospital-a"]],
         t: [[0, 1, 0, "The two names differ: no match, and nothing opens."], [1, 1, 1, "The two names match: the score opens."]] } ],
     [ { w: "any", c: "auth", f: "sum", in: RND, out: SUM, who: ["Key authority"], say: ["", "issues the key"],
       t: [[1, 1, 1, "One party is enough: the authority issued this key, and could issue any other."]] },
-      { w: "any", c: "srv", f: "sum", in: RND, out: SUM, who: ["Server s0", "Server s1", "Server s2"], say: ["stays out", "takes part"],
-        t: [[0, 0, 0, "Only s0 takes part: the key is not complete."], [1, 1, 1, "s0 and s2 take part: two of the three are enough."]] },
-      { w: "any", c: "cli", f: "sum", in: RND, out: SUM, who: ["Client c0", "Client c1", "Client c2"], say: ["no share yet", "adds its share"],
-        t: [[0, 0, 0, "c2 has not added its share: there is no key yet."], [1, 1, 1, "All three clients added a share: the key opens the sum."]] },
-      { w: "pol", c: "many", f: "ip", in: REC, out: IP, who: ["Authority A", "Authority B", "Authority C"], say: ["no part yet", "issues its part"],
-        t: [[0, 0, 0, "Authority C has not issued its part: there is no key yet."],
-          [1, 1, 1, "Every authority issued its part: the key opens the score."]] } ] ];
-  var clock = 0, cues = [], at = 0, G = 0, U = 0, on = -1, says = shots.map(function (s) { return $(".say", s); }), scenes = [];
+      { w: "any", c: "srv", f: "sum", in: RND, out: SUM, who: SRV, say: PARTS, more: MORE,
+        t: [[0, 0, 0, "Server 1 alone gives one partial result: not enough."],
+          [1, 1, 1, "Any two partial results give the sum. Server 2 can stay offline."]] },
+      { w: "any", c: "cli", f: "sum", in: RND, out: SUM, who: HOS, say: ["has not agreed", "adds its share"],
+        t: [[0, 0, 0, "Hospital C has not agreed: there is no key."], [1, 1, 1, "All three hospitals added a share: the key opens the sum."]] },
+      { w: "pol", c: "many", f: "ip", in: REC, out: IP, asks: POL, who: ["Authority A", "Authority B", "Authority C"], is: ["doctor", "oncology", "imaging"],
+        say: ["for “{a}”", "issues “{a}”"],
+        t: [[0, 0, 0, "“Doctor” alone does not satisfy the policy."],
+          [1, 1, 1, "“Doctor” and “imaging” satisfy the policy: the score opens."]] } ] ]);
+  var clock = 0, cues = [], at = 0, G = 0, U = 0, on = -1, says = shots.map(function (s) { return $(".say", s); }), scenes = [],
+      joint = {}, jnow = null; // joint: the servers of the first screen and of the last question
   function say(i, t, c) { says[i].className = "say " + (c || ""); says[i].textContent = t; }
   function rows(a, inside) {
     rowsEl.innerHTML = a.in.map(function (r) {
-      return '<li class="' + (inside ? "in" : "") + '"><b>' + r[0] + "</b><code>" + r[2] + "</code><i>stays closed</i></li>";
+      return '<li class="' + (inside ? "in" : "") + '"><b>' + r[0] + "</b><code>" + r[2] + "</code><i>" + C.tr("stays closed") + "</i></li>";
     }).join("");
   }
   function scramble(c, to) { var n = 0,
@@ -393,35 +454,64 @@
       r.className = "in";
     };
   }
+  function parties(i, a, names) { // the ones who take part, as cards; each holds its part until it joins
+    owns[i].className = "own pty" + (a.c === "srv" ? " keep" : "");
+    owns[i].innerHTML = names.map(function (n) { return '<li class="wait"><i></i><b>' + n + "</b><span>" + (a.is ? "" : a.say[0]) + "</span></li>"; }).join("");
+  }
+  function seat() { // where the servers' lines run on this display
+    if (!jnow) return;
+    var i = jnow.i, v = V[i], li = $$("li", owns[i]);
+    if (li.length < 3) return;
+    var y = H / 2 - v.y, R = li[0].offsetLeft + li[0].offsetWidth, gap = wallX - R, r = small ? 29 : Math.max(38, Math.min(58, gap * .085)),
+        c = small ? [Math.round(wallX * .42), y] : [Math.round(R + gap * .66), y],
+        from = li.map(function (l) { return [small ? l.offsetLeft + l.offsetWidth * .6 : R, l.offsetTop + l.offsetHeight / 2]; });
+    jnow.place({ from: from, c: c, r: r, end: [wallX, y], bend: from.map(function (f) { return small ? [(f[0] + c[0]) / 2, (f[1] + c[1]) / 2] : [R + gap * .4, f[1]]; }),
+      out: from.map(function (f) { return small ? f : [R + 76, f[1]]; }) });
+  }
+  function serve(i, a) { // the key steps aside, the servers' lines come up
+    jnow = joint[i] = joint[i] || new Joint($(".mc", shots[i]));
+    jnow.i = i;
+    seat();
+    jnow.show(true);
+    key.away = 1;
+  }
   function act(i, k, live) {
-    var a = ACT[i][k], T = 0, hero = i === 0; cues = []; at = 0; clock = live ? 0 : 1e3; G = U = 0; wall.className = "wall"; flyl.innerHTML = "";
+    var a = ACT[i][k], T = 0, hero = i === 0, srv = a.c === "srv", got = 0; cues = []; at = 0; clock = live ? 0 : 1e3; G = U = 0; wall.className = "wall"; flyl.innerHTML = "";
     function cue(t, fn) { cues.push([t, fn]); }
     function frame(x) { // who or what is there in this try
       key.fr.w = a.who ? 1 : x; key.fr.c = x;
       if (a.has) owns[i].innerHTML = '<li class="tag"><b>' + a.has[0] + "</b>" + a.has[1 + x].map(function (h, n) {
         return "<code>" + h + "</code>";
       }).join("") + "</li>";
-      if (a.who) $$("li", owns[i]).forEach(function (l, n) {
+      if (a.who || srv && jnow) $$("li", owns[i]).forEach(function (l, n) {
         var on = x >= 0 && TAKE[a.c][x][n];
         l.className = on ? "give" : "wait";
-        $("span", l).textContent = a.say[on ? 1 : 0];
+        $("span", l).textContent = C.fill(a.say[on ? 1 : 0], { a: a.is && a.is[n] });
       });
     }
+    function part(t0, n) { // server 1 gives its partial result in the first try, server 3 in the second
+      cue(t0, function () { askEl.innerHTML = ""; if (live) jnow.send(n ? 2 : 0); });
+      cue(t0 + 1.3, function () { jnow.count(n + 1); });
+    }
+    key.away = 0;
+    if (jnow) { jnow.show(false); jnow = null; }
     rows(a, !hero || !live);
     $(".ol", wall).textContent = a.out[0];
     $(".ov", wall).textContent = a.out[1];
     $(".amb", wall).classList.toggle("lng", a.out[0].length > 9);
     askEl.innerHTML = a.asks ? "<span>" + a.asks[0] + "</span><b>" + a.asks[1] + "</b>" : "";
-    noEl.innerHTML = (a.asks ? "<small>" + a.asks[1] + "</small>" : "") + "no match";
+    noEl.innerHTML = (a.asks ? "<small>" + a.asks[1] + "</small>" : "") + C.tr("no match");
     if (a.who) {
-      owns[i].innerHTML = a.who.map(function (n) { return "<li><i></i><b>" + n + "</b><span></span></li>"; }).join("");
+      parties(i, a, a.who);
       var V3 = V[i] || {};
       key.j.forEach(function (J) { J.x = J.v = 0; });
       key.from = $$("li", owns[i]).map(function (l) {
         return [(l.offsetLeft + l.offsetWidth * .8 - W / 2 - V3.x) / V3.s + 320, (l.offsetTop + l.offsetHeight / 2 - H / 2 + V3.y) / V3.s + 110];
       });
     } else key.from = null;
+    if (srv && !hero) serve(i, a);
     if (hero) {
+      own.className = "own";
       $$(".tb button").forEach(function (b, n) { b.setAttribute("aria-pressed", n === k); });
       own.innerHTML = a.in.map(function (r) {
         return '<li class="' + (live ? "clear" : "") + '"><b>' + r[0] + "</b><code>" + (live ? r[1] : r[2]) + "</code></li>";
@@ -429,7 +519,7 @@
       $(".pw dd").textContent = a.tw;
       $(".pc dd").textContent = a.tc;
       $(".pf dd").textContent = a.tf;
-      $(".sid").innerHTML = "<code>" + a.id + '</code><span class="bd ' + C.ST[a.st] + '">' + a.st + "</span>";
+      $(".sid").innerHTML = "<code>" + a.id + '</code><span class="bd ' + C.ST[a.st] + '">' + C.tr(a.st) + "</span>";
       $(".pl").className = "pl";
       key.hid = { w: true, c: true, f: true }; ["w", "c", "f"].forEach(function (d) { key.on[d] = a[d]; }); frame(a.t[0][0]); say(0, a.enc);
       a.in.forEach(function (r, n) {
@@ -438,7 +528,7 @@
       });
       ["w", "c", "f"].forEach(function (d, n) {
         cue(3 + n * .5, function () {
-          if (!n) say(0, a.mk);
+          if (!n) { say(0, a.mk); if (srv) { parties(0, a, a.srv); serve(0, a); } }
           key.hid[d] = false;
           key.on[d] = a[d];
           key.sp[d].x = live ? 0 : 1;
@@ -455,10 +545,11 @@
     }
     var P = plan(i, a);
     a.t.forEach(function (t, n) {
-      T = P.at[n]; if (n) cue(T - (a.who ? 1.15 : .45), function () { say(i, ""); frame(t[0]); });
-      if (!t[1]) { cue(T, function () { say(i, t[3], "bad"); }); return; }
-      cue(T, function () { G = 1; });
-      if (t[2]) { cue(T + .75, function () { U = 1; }); cue(T + 1.35, function () { wall.className = "wall open"; say(i, t[3], "ok"); }); }
+      T = P.at[n]; if (n || hero && srv) cue(T - (srv ? 1.6 : a.who ? 1.15 : .45), function () { say(i, ""); frame(t[0]); });
+      if (srv) part(T - 1.5, n);
+      if (!t[1]) { cue(T, function () { say(i, t[3], "bad"); if (a.more) askEl.innerHTML = '<em class="one">' + a.more + "</em>"; }); return; }
+      if (srv) cue(T + .55, function () { if (live) jnow.drop(); }); else cue(T, function () { G = 1; });
+      if (t[2]) { if (!srv) cue(T + .75, function () { U = 1; }); cue(T + 1.35, function () { wall.className = "wall open"; say(i, t[3], "ok"); }); }
       else {
         cue(T + .8, function () {
           shk = live ? 1 : 0;
@@ -473,8 +564,8 @@
     if (!live) { cues.forEach(function (c) { c[1](); }); at = cues.length; if (stage) stage.kick(); }
   }
   function plan(i, a) { // when each try starts, and when the act ends
-    var T = !i ? 5.6 : a.who ? 2.3 : a.has ? 1.6 : 1, L = [];
-    a.t.forEach(function (t) { L.push(T); T += t[2] ? 1.35 : t[1] ? 3.9 : a.who ? 3.5 : 3; });
+    var srv = a.c === "srv", T = !i ? srv ? 6.2 : 5.6 : a.who ? 2.3 : a.has ? 1.6 : 1, L = [];
+    a.t.forEach(function (t) { L.push(T); T += t[2] ? 1.35 : t[1] ? 3.9 : a.who || srv ? 3.7 : 3; });
     return { at: L, end: T + (i ? 3 : 4.4) };
   }
   function len(i, k) { return plan(i, ACT[i][k]).end * 1000; }
@@ -511,8 +602,8 @@
     }, key.parts(dt, K.about(330, 110, K.scale(1, Math.cos(u * 2 * PI)))));
     return !C.paused;
   });
-  window.addEventListener("resize", function () { measure(); cam = null; });
-  C.onfonts(function () { vh = 0; stage.kick(); });
+  window.addEventListener("resize", function () { measure(); seat(); cam = null; });
+  C.onfonts(function () { vh = 0; measure(); seat(); stage.kick(); });
   window.addEventListener("scroll", function () {
     bar.classList.toggle("solid", window.scrollY > film.offsetTop + film.offsetHeight + $(".run").offsetHeight - 70);
     stage.kick();
@@ -646,7 +737,7 @@
     function setPlaying(p) {
       playing = p;
       if (playBtn) {
-        playBtn.setAttribute("aria-label", p ? "Pause" : "Play");
+        playBtn.setAttribute("aria-label", C.tr(p ? "Pause" : "Play"));
         playBtn.querySelector("use").setAttribute("href", p ? "#i-pause" : "#i-play");
       }
       if (p) schedule(400); else clearTimeout(timer);
@@ -710,24 +801,24 @@
       { nodes: ["aggd"], edges: [{ id: "agg-res", label: "Σ" }], after: ["res"] }
     ]
   };
-  all$("[data-player]").forEach(function (el) { Player(el, ROUND_STEPS); });
+  all$("[data-player]").forEach(function (el) { Player(el, C.tr(ROUND_STEPS)); });
 
   /* ---- the programs: while the code runs, the wall beside it shows what each line does ---- */
   (function () {
     var sec = $(".run"), w2 = $(".w2"), cv2 = $("canvas", w2), rEl = $(".rows", w2), tabs = $$('[role="tab"]', sec), pns = $$(".pn", sec),
         pk = new Key(), go2 = new Spring(52, 13), tu2 = new Spring(42, 12), G2 = 0, U2 = 0, clk = 0, q = [], qi = 0, sc, fr;
-    var F3 = [["Features", "3.5, 1.2, 0.8", "5e 11 a8 d3 70"]];
-    var PR = { // rows of the wall; the lines (from 0) that encrypt, that make the key, that open; what comes out
-      sum: { r: RND, e: [10, 11], o: 15, p: 16, f: "sum", w: "any", c: "auth", v: "[2.1 1.5]" },
-      servers: { r: RND, e: [9, 10], o: 14, p: 15, f: "sum", w: "any", c: "srv", v: "[2.1 1.5]" },
-      clients: { r: RND, e: [9, 10], o: 14, p: 15, f: "sum", w: "any", c: "cli", v: "[2.1 1.5]" },
+    var F3 = [["Features", "3.5, 1.2, 0.8", "5e 11 a8 d3 70"]], jt = null;
+    var PR = C.tr({ // rows of the wall; the lines (from 0) that encrypt, that make the key, that open; what comes out
+      sum: { r: RND, e: [10, 11], o: 15, p: 16, f: "sum", w: "any", c: "auth", v: "[1.1 1.2]" },
+      servers: { r: RND, e: [9, 10], o: 14, p: 15, f: "sum", w: "any", c: "srv", v: "[1.1 1.2]" },
+      clients: { r: RND, e: [9, 10], o: 14, p: 15, f: "sum", w: "any", c: "cli", v: "[1.1 1.2]" },
       score: { r: F3, e: [7, 7], o: 10, p: 10, f: "ip", w: "any", c: "auth", v: "2.15" },
       split: { r: [["bank", "3.5, 1.2, 0.8", "c4 0e 92 7d 31"], ["clinic", "0.3, −2.1", "6b f2 18 a5 0d"]], e: [12, 13], o: 17, p: 17, f: "sum",
         w: "any", c: "auth", v: "[1.4 0. ]" },
       policy: { r: F3, e: [12, 13], o: 15, p: 15, f: "ip", w: "pol", c: "auth", v: "2.15", no: 17, np: 19 },
       identity: { r: F3, e: [9, 9], o: 11, p: 11, f: "ip", w: "id", c: "auth", v: "2.15", no: 13, np: 15 },
       circuit: { r: [["Features", "1.5, −0.25, 0.5", "c2 70 1f 8b 46"]], k: 11, e: [15, 16], o: 18, p: 18, f: "circ", w: "any", c: "auth",
-        v: "1" } }, IDS = tabs.map(function (t) {
+        v: "1" } }), IDS = tabs.map(function (t) {
         return t.id.slice(2);
       });
     $(".dim", w2).textContent = dimt + dimt;
@@ -763,8 +854,15 @@
         }
         if (n === a.o) {
           if (!a.did) { a.did = 1; key3(t + .1); t += .7; }
-          cue(t + .25, function () { G2 = 1; });
-          cue(t + .85, function () { U2 = 1; });
+          if (a.c === "srv") {
+            cue(t, function () { if (live) { jt.send(0); jt.send(2); } });
+            cue(t + 1.3, function () { jt.count(2); });
+            cue(t + 1.6, function () { if (live) jt.drop(); });
+            t += .8;
+          } else {
+            cue(t + .25, function () { G2 = 1; });
+            cue(t + .85, function () { U2 = 1; });
+          }
           cue(t + 1.45, function () { shut(" open"); });
           t += 1.7;
         }
@@ -789,12 +887,20 @@
       qi = 0;
       clk = 0;
       G2 = U2 = 0;
+      pk.away = a.c === "srv" ? 1 : 0;
+      if (pk.away) { // the servers stand under the ciphertexts, the hatch is 592 px down (site.css)
+        jt = jt || new Joint(w2, C.tr(SRV));
+        var w = w2.clientWidth, cw = Math.min(120, (w - 48) / 3), x = [w / 2 - cw - 10, w / 2, w / 2 + cw + 10], f3 = x.map(function (q) { return [q, 338]; });
+        jt.place({ down: true, from: f3, c: [w / 2, 478], r: 44, end: [w / 2, 592], bend: f3.map(function (q) { return [q[0], 388]; }), out: f3.map(function (q) { return [q[0], 372]; }),
+          cards: x.map(function (q) { return [q, 308, cw]; }) });
+      }
+      if (jt) { jt.show(false); jt.show(pk.away); }
       pk.fr = { w: 1, c: 1, f: 1 };
       pk.hid = { w: 1, c: 1, f: 1 };
       ["w", "c", "f"].forEach(function (d) { pk.on[d] = a[d]; });
       shut();
       rEl.innerHTML = a.r.map(function (r) {
-        return '<li class="' + (live ? "clear in" : "") + '"><b>' + r[0] + "</b><code>" + (live ? r[1] : r[2]) + "</code><i>stays closed</i></li>";
+        return '<li class="' + (live ? "clear in" : "") + '"><b>' + r[0] + "</b><code>" + (live ? r[1] : r[2]) + "</code><i>" + C.tr("stays closed") + "</i></li>";
       }).join("");
       $(".ov", w2).textContent = a.v;
       p.classList.toggle("busy", !!live);
@@ -862,16 +968,16 @@
           return (!$("#fd-rev").checked || s.st === "reviewed") && (!$("#fd-lat").checked || /LWE/.test(s.kind));
         }).sort(function (a, b) { return C.ORDER.indexOf(a.st) - C.ORDER.indexOf(b.st); }),
         all = more || l.length <= SHOWN + 1;
-    $(".resn").textContent = l.length ? l.length + (l.length === 1 ? " scheme fits" : " schemes fit") : "None of the " + here.length + " schemes here passes the filter";
+    $(".resn").textContent = l.length ? C.fill(l.length === 1 ? "{n} scheme fits" : "{n} schemes fit", { n: l.length }) : C.fill("None of the {n} schemes here passes the filter", { n: here.length });
     $("ul", res).innerHTML = (all ? l : l.slice(0, SHOWN - 1)).map(function (s) {
-      return "<li><code>" + s.id + "</code>" + (s.ref ? "<small>refused under standard</small>" : "") + "<span>" + s.kind + '</span><span class="bd ' + C.ST[s.st] + '">' + s.st + '</span><button type="button" class="cp" data-copy="' + s.id + '" aria-label="Copy the id ' + s.id + '">Copy</button></li>';
-    }).join("") + (all ? "" : '<li class="all"><button type="button">Show all ' + l.length + "</button></li>");
+      return "<li><code>" + s.id + "</code>" + (s.ref ? "<small>" + C.tr("refused under standard") + "</small>" : "") + "<span>" + C.tr(s.kind) + '</span><span class="bd ' + C.ST[s.st] + '">' + C.tr(s.st) + '</span><button type="button" class="cp" data-copy="' + s.id + '" aria-label="' + C.fill("Copy the id {id}", s) + '">' + C.tr("Copy") + "</button></li>";
+    }).join("") + (all ? "" : '<li class="all"><button type="button">' + C.fill("Show all {n}", { n: l.length }) + "</button></li>");
     var n = [];
     if (st.f === "sum" && st.c === "auth" && st.w === "any") n.push("mcfe schemes take one label per round; mife schemes have no labels and are for one-shot inputs.");
     if ((!st.f || st.f === "ip") && st.w === "pol" && (!st.c || st.c === "auth")) n.push("For sife/cp_ab_pairing and sife/kp_ab_pairing_adaptive, t of s key servers can issue the key instead of one authority (experimental).");
     if (st.f === "circ") n.push("For small models: about a megabyte per key slot for a logistic regression over 100 features with bcfe/gc_ristretto255.");
     if (l.some(function (s) { return s.st === "known-insecure"; })) n.push("Known-insecure schemes are for experiments only.");
-    $(".resx").textContent = n.join(" ");
+    $(".resx").textContent = C.tr(n).join(" ");
   }
   var TRY = [["sum", "any", "auth"], ["sum", "any", "srv"], ["ip", "pol", "auth"], ["quad", "any", "auth"], ["ip", "id", "auth"],
     ["circ", "any", "auth"], ["sum", "any", "cli"], ["ip", "pol", "many"]];
@@ -914,7 +1020,7 @@
       cells.forEach(function (o) { o.setAttribute("aria-pressed", o === c ? "true" : "false"); });
       detail.innerHTML = "<h4>" + C.esc(c.getAttribute("data-cell")) + "</h4><ul>" + c.getAttribute("data-schemes").split(";").map(function (t) {
         var f = t.split("|");
-        return "<li><code>" + C.esc(f[0]) + '</code><span class="bd ' + C.ST[f[1]] + '">' + f[1] + "</span>" + (f[3] ? "<span>" + C.esc(f[3]) + " tier</span>" : "") + (f[2] ? "<small>refused under standard</small>" : "") + "</li>";
+        return "<li><code>" + C.esc(f[0]) + '</code><span class="bd ' + C.ST[f[1]] + '">' + C.tr(f[1]) + "</span>" + (f[3] ? "<span>" + C.esc(C.tr(f[3] + " tier")) + "</span>" : "") + (f[2] ? "<small>" + C.tr("refused under standard") + "</small>" : "") + "</li>";
       }).join("") + "</ul>";
     }); });
   });
@@ -931,6 +1037,12 @@
     if (b) C.copy(b, $(b.getAttribute("data-copy-el")).textContent);
     var m = $(".mn");
     if (m && m.open && (!ev.target.closest(".mn") || ev.target.closest(".mn a"))) m.open = false;
+  });
+  /* ---- the film: a play button on its poster, the browser's own controls once it runs ---- */
+  $$("[data-play]").forEach(function (b) {
+    var v = b.parentNode.querySelector("video");
+    v.controls = false;
+    b.addEventListener("click", function () { v.controls = true; b.hidden = true; v.play(); v.focus(); });
   });
   /* ---- the navigation marks the section in view ---- */
   var links = $$('.bar > a.l[href^="#"]'), secs = links.map(function (a) { return $(a.getAttribute("href")); }).concat($("#performance"));

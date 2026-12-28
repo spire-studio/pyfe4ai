@@ -6,6 +6,9 @@
 <title>PyFE4AI — Functional Encryption for Trustworthy AI</title>
 <meta name="description" content="PyFE4AI is a research-oriented Python library of functional encryption for AI security and privacy: 62 SIFE, MIFE, MCFE, quadratic and circuit FE schemes, with threshold, decentralized, attribute-based and identity-based variants, over DDH, Paillier, LWE, Ring-LWE and pairings, with an optional Rust backend.">
 <link rel="canonical" href="https://spire-studio.github.io/pyfe4ai/">
+<link rel="alternate" hreflang="en" href="https://spire-studio.github.io/pyfe4ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://spire-studio.github.io/pyfe4ai/zh/">
+<link rel="alternate" hreflang="x-default" href="https://spire-studio.github.io/pyfe4ai/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PyFE4AI">
 <meta property="og:title" content="PyFE4AI — Compute on encrypted data. Reveal only f(x).">
@@ -15,10 +18,10 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: What must match? Who must take part? What does it open?">
+<meta property="og:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: Who can read it? Who must take part? What does it open?">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://spire-studio.github.io/pyfe4ai/assets/img/social-card.png">
-<meta name="twitter:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: What must match? Who must take part? What does it open?">
+<meta name="twitter:image:alt" content="PyFE4AI, functional encryption in Python. Compute on encrypted data. Reveal only f(x). A key reaches through rows of ciphertext and opens one block, f(x). Its three parts ask: Who can read it? Who must take part? What does it open?">
 <meta name="theme-color" content="#0e1522" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <link rel="icon" href="assets/img/favicon.ico" sizes="48x48">
@@ -36,7 +39,7 @@
 <link rel="preload" href="assets/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <!-- ?v= on the style and script files: change it when they change, so that no browser mixes an old copy with a new page -->
-<link rel="stylesheet" href="assets/css/site.css?v=1.0.1.1">
+<link rel="stylesheet" href="assets/css/site.css?v=1.0.1.5">
 </head>
 <body id="top">
   <div class="sprite" aria-hidden="true">
@@ -78,6 +81,7 @@
     <a class="l o" href="#schemes">Schemes</a>
     <a class="l o" href="#security">Trust</a>
     <a class="l" href="docs/">Docs</a>
+    <a class="lg" href="zh/" lang="zh-CN" hreflang="zh-CN">中文</a>
     <a class="ib" href="https://github.com/spire-studio/pyfe4ai" aria-label="PyFE4AI on GitHub"><svg aria-hidden="true"><use href="#i-github"/></svg></a>
     <details class="th js-only">
       <summary aria-label="Theme"><svg aria-hidden="true"><use href="#i-auto"/></svg></summary>
@@ -91,6 +95,7 @@
       <summary aria-label="Menu"><i></i><i></i></summary>
       <nav aria-label="Sections">
         <a href="#q-f">The key</a>
+        <a href="#watch">Film</a>
         <a href="#use-cases">Programs</a>
         <a href="#how">One round</a>
         <a href="#positioning">Why FE</a>
@@ -99,6 +104,7 @@
         <a href="#performance">Speed</a>
         <a href="#citation">Cite</a>
         <a href="docs/">Docs</a>
+        <a class="lg" href="zh/" lang="zh-CN" hreflang="zh-CN">中文</a>
       </nav>
     </details>
   </header>
@@ -111,13 +117,13 @@
         <div class="wall open" aria-hidden="true">
           <div class="dim"></div>
           <ul class="rows">
-            <li class="in"><b>Client c0</b><code>9f 3a c7 e1</code><i>stays closed</i></li>
-            <li class="in"><b>Client c1</b><code>04 7b 5d b2</code><i>stays closed</i></li>
-            <li class="in"><b>Client c2</b><code>f8 61 0c 9e</code><i>stays closed</i></li>
+            <li class="in"><b>Hospital A</b><code>9f 3a c7 e1</code><i>stays closed</i></li>
+            <li class="in"><b>Hospital B</b><code>04 7b 5d b2</code><i>stays closed</i></li>
+            <li class="in"><b>Hospital C</b><code>f8 61 0c 9e</code><i>stays closed</i></li>
           </ul>
           <div class="hatch">
             <div class="ask"></div>
-            <div class="amb"><span class="ol">Σ yᵢ · xᵢ</span><b class="ov">(2.1, 1.5)</b></div>
+            <div class="amb"><span class="ol">A + B + C</span><b class="ov">(1.1, 1.2)</b></div>
           </div>
           <i class="slot"></i><em class="no">no match</em>
         </div>
@@ -136,15 +142,15 @@
             </div>
             <div class="mc">
               <ul class="own">
-                <li><b>Client c0</b><code>9f 3a c7 e1</code></li>
-                <li><b>Client c1</b><code>04 7b 5d b2</code></li>
-                <li><b>Client c2</b><code>f8 61 0c 9e</code></li>
+                <li><b>Hospital A</b><code>9f 3a c7 e1</code></li>
+                <li><b>Hospital B</b><code>04 7b 5d b2</code></li>
+                <li><b>Hospital C</b><code>f8 61 0c 9e</code></li>
               </ul>
             </div>
             <dl class="pl">
               <div class="pw">
-                <dt>What must match</dt>
-                <dd>Nothing</dd>
+                <dt>Who can read it</dt>
+                <dd>Any key holder</dd>
               </div>
               <div class="pc">
                 <dt>Who must take part</dt>
@@ -152,20 +158,20 @@
               </div>
               <div class="pf">
                 <dt>What it opens</dt>
-                <dd>The sum over three clients</dd>
+                <dd>The sum of three gradients</dd>
               </div>
             </dl>
-            <p class="say">The key opens the sum. No single client's gradient is opened.</p>
+            <p class="say">The key opens the sum. No single hospital's gradient is opened.</p>
             <p class="sid idl"><code>mcfe/ring_lwe</code><span class="bd rev">reviewed</span></p>
             <div class="lead">
-              <p><strong>PyFE4AI</strong> is a research-oriented Python library of <strong>functional encryption</strong> for machine learning. Whoever holds a functional key learns one chosen result about the encrypted data, and nothing else. You decide what the key opens, what must match before it works, and who must take part.</p>
+              <p><strong>PyFE4AI</strong> is a research-oriented Python library of <strong>functional encryption</strong> for machine learning. A functional key opens one chosen result, such as the sum of the gradients, and nothing else. Choose a scheme by what its key opens, who can read the result and who must take part. <a class="fv" href="#watch">Watch the film (1:41)</a></p>
               <div class="ct">
                 <p class="pip"><code>pip install pyfe4ai</code><button type="button" class="cp js-only" data-copy-el=".ct .pip code">Copy</button></p>
                 <a class="btn b1" href="#use-cases">Run an example</a>
-                <a class="btn" href="docs/">Docs</a>
+                <a class="btn" href="#watch"><svg aria-hidden="true"><use href="#i-play"/></svg>Watch the film</a>
               </div>
             </div>
-            <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>Research prototype, not externally audited.</strong> The default parameters are toy values and not secure. <a href="#security">Review status and limits</a></span></p>
+            <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span><strong>Research prototype, not externally audited.</strong> Defaults are for demos, with no security guarantee. <a href="#security">Review status and limits</a></span></p>
           </div>
         </section>
 
@@ -173,29 +179,29 @@
           <div class="in">
             <div class="top">
               <h2 id="h-f">What does it open?</h2>
-              <p class="d">The teeth of the key. A functional key is made for one function; the encrypted data stays closed for every other. Dashed teeth mean that no reviewed scheme exists yet.</p>
+              <p class="d">The teeth of the key. A functional key is made for one function; for every other function, the encrypted data stays closed. Dashed teeth mean that no reviewed scheme exists yet.</p>
             </div>
             <div class="mc"></div>
             <p class="say" aria-hidden="true"></p>
             <ul class="op">
-              <li data-v="ip">
-                <button type="button"><i class="pg-l"></i><b>An inner product</b></button>
-                <p>⟨x, y⟩ of one party: the score of a linear model.</p>
-                <span class="ty"><span class="rev"><b>12</b> reviewed</span><span class="unr"><b>1</b> unreviewed</span><span class="exp"><b>8</b> experimental</span></span><a class="see" href="#schemes" data-find="f:ip">See the schemes</a>
-              </li>
               <li data-v="sum">
                 <button type="button"><i class="pg-l"></i><b>A sum over many parties</b></button>
-                <p>Σ yᵢ · xᵢ of one round: the aggregate of federated learning.</p>
+                <p>Adds up the gradients of a round of federated learning, with weights if you want: Σ&nbsp;yᵢ&nbsp;·&nbsp;xᵢ.</p>
                 <span class="ty"><span class="rev"><b>20</b> reviewed</span><span class="unr"><b>2</b> unreviewed</span><span class="exp"><b>10</b> experimental</span><span class="ins"><b>2</b> known-insecure</span></span><a class="see" href="#schemes" data-find="f:sum">See the schemes</a>
+              </li>
+              <li data-v="ip">
+                <button type="button"><i class="pg-l"></i><b>An inner product</b></button>
+                <p>Scores one encrypted record with a linear model: ⟨x, y⟩.</p>
+                <span class="ty"><span class="rev"><b>12</b> reviewed</span><span class="unr"><b>1</b> unreviewed</span><span class="exp"><b>8</b> experimental</span></span><a class="see" href="#schemes" data-find="f:ip">See the schemes</a>
               </li>
               <li data-v="quad">
                 <button type="button"><i class="pg-l"></i><b>A quadratic form</b></button>
-                <p>xᵀF y: a score from pairs of features.</p>
+                <p>Scores pairs of features together: xᵀF y.</p>
                 <span class="ty"><span class="rev"><b>3</b> reviewed</span></span><a class="see" href="#schemes" data-find="f:quad">See the schemes</a>
               </li>
               <li data-v="circ">
                 <button type="button"><i class="pg-l"></i><b>A small circuit</b></button>
-                <p>C(w, x): comparisons, ReLU and argmax, for small models only.</p>
+                <p>Returns the class of a small neural network, not its scores: C(w, x).</p>
                 <span class="ty"><span class="exp"><b>4</b> experimental</span></span><a class="see" href="#schemes" data-find="f:circ">See the schemes</a>
               </li>
             </ul>
@@ -205,24 +211,24 @@
         <section class="shot qs sw" id="q-w" aria-labelledby="h-w">
           <div class="in">
             <div class="top">
-              <h2 id="h-w">What must match?</h2>
-              <p class="d">The handle of the key. The ciphertext and the key can carry a policy or a name. If the two do not match, nothing opens, and no server has to check.</p>
+              <h2 id="h-w">Who can read it?</h2>
+              <p class="d">The handle of the key. The data owner can say who may read the result: the ciphertext and the key carry a policy or a name, and if the two do not match, nothing opens. No server has to check.</p>
             </div>
             <div class="mc"><ul class="own" aria-hidden="true"></ul></div>
             <p class="say" aria-hidden="true"></p>
             <ul class="op">
               <li data-v="any">
-                <button type="button"><i class="pg-l"></i><b>Nothing</b></button>
-                <p>Holding the key is enough. Hand it to one party.</p>
+                <button type="button"><i class="pg-l"></i><b>Any key holder</b></button>
+                <p>There is no condition: whoever gets the key can read the result, so give it to one party only.</p>
                 <span class="ty"><span class="rev"><b>33</b> reviewed</span><span class="unr"><b>3</b> unreviewed</span><span class="exp"><b>11</b> experimental</span></span><a class="see" href="#schemes" data-find="w:any">See the schemes</a>
               </li>
               <li data-v="pol">
-                <button type="button"><i class="pg-l"></i><b>A policy</b></button>
-                <p>Attributes on one side must satisfy a policy on the other, such as <code>and(diagnosis, or(hospital, lab))</code>.</p>
+                <button type="button"><i class="pg-l"></i><b>Those who meet a policy</b></button>
+                <p>Attributes on one side must satisfy a policy on the other, such as <code>and(doctor, or(oncology, imaging))</code>.</p>
                 <span class="ty"><span class="rev"><b>2</b> reviewed</span><span class="exp"><b>7</b> experimental</span><span class="ins"><b>2</b> known-insecure</span></span><a class="see" href="#schemes" data-find="w:pol">See the schemes</a>
               </li>
               <li data-v="id">
-                <button type="button"><i class="pg-l"></i><b>An identity</b></button>
+                <button type="button"><i class="pg-l"></i><b>One identity</b></button>
                 <p>Encrypt to a name, with public parameters alone. Only a key issued for that name works.</p>
                 <span class="ty"><span class="exp"><b>4</b> experimental</span></span><a class="see" href="#schemes" data-find="w:id">See the schemes</a>
               </li>
@@ -234,29 +240,29 @@
           <div class="in">
             <div class="top">
               <h2 id="h-c">Who must take part?</h2>
-              <p class="d">The blade of the key. Someone has to issue the key, and someone has to open with it: can one party do that alone? Most schemes still start from a trusted setup.</p>
+              <p class="d">The blade of the key. Someone has to issue the key, and someone has to decrypt with it: can one party do that alone? Most schemes still start from a trusted setup.</p>
             </div>
             <div class="mc"><ul class="own" aria-hidden="true"></ul></div>
             <p class="say" aria-hidden="true"></p>
             <ul class="op">
               <li data-v="auth">
                 <button type="button"><i class="pg-l"></i><b>One key authority</b></button>
-                <p>It issues every functional key alone, and could issue any.</p>
+                <p><em>Issues the key.</em> It does so alone, and could issue any other key.</p>
                 <span class="ty"><span class="rev"><b>30</b> reviewed</span><span class="unr"><b>3</b> unreviewed</span><span class="exp"><b>14</b> experimental</span><span class="ins"><b>2</b> known-insecure</span></span><a class="see" href="#schemes" data-find="c:auth">See the schemes</a>
               </li>
               <li data-v="srv">
                 <button type="button"><i class="pg-l"></i><b>Any t of s servers</b></button>
-                <p>The key is split, and t honest-but-curious servers decrypt together. In two policy schemes, t servers can issue the key instead.</p>
+                <p><em>Decrypt.</em> Each keeps its part of the key and computes a partial result; any t of these give the result. The servers are assumed honest-but-curious. In two policy schemes, t servers can issue the key instead.</p>
                 <span class="ty"><span class="rev"><b>2</b> reviewed</span><span class="exp"><b>4</b> experimental</span></span><a class="see" href="#schemes" data-find="c:srv">See the schemes</a>
               </li>
               <li data-v="cli">
                 <button type="button"><i class="pg-l"></i><b>All the clients</b></button>
-                <p>Every client adds its share of a functional key.</p>
+                <p><em>Issue the key.</em> Every client adds its share. If one refuses, there is no key.</p>
                 <span class="ty"><span class="rev"><b>3</b> reviewed</span><span class="exp"><b>3</b> experimental</span></span><a class="see" href="#schemes" data-find="c:cli">See the schemes</a>
               </li>
               <li data-v="many">
                 <button type="button"><i class="pg-l"></i><b>Several authorities</b></button>
-                <p>Each one issues the key part for its own attribute, and none holds a master key.</p>
+                <p><em>Issue the key.</em> Each issues the part for its own attribute; the parts must satisfy the policy. None holds a master key.</p>
                 <span class="ty"><span class="exp"><b>1</b> experimental</span></span><a class="see" href="#schemes" data-find="c:many">See the schemes</a>
               </li>
             </ul>
@@ -266,15 +272,58 @@
       <div class="pz"><button type="button" class="mo js-only" data-motion><svg aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button></div>
     </div>
 
+    <section class="why" id="why">
+      <header>
+        <h2>Why open only the sum?</h2>
+        <p>In federated learning the data stays at home and only gradients leave. But a gradient can reveal the record it came from, even the diagnosis.</p>
+      </header>
+      <ol class="leak">
+        <li class="rec">
+          <h3>One patient's record</h3>
+          <dl><div><dt>nucleus radius</dt><dd>17.99</dd></div><div><dt>perimeter</dt><dd>122.80</dd></div><div><dt>diagnosis</dt><dd>malignant</dd></div></dl>
+        </li>
+        <li class="gra">
+          <i>train</i>
+          <h3>The gradient sent to the server</h3>
+          <dl><div><dt>for the radius</dt><dd>0.5351</dd></div><div><dt>for the perimeter</dt><dd>0.6203</dd></div><div><dt>for the constant</dt><dd>0.5000</dd></div></dl>
+        </li>
+        <li class="bak">
+          <i>divide</i>
+          <h3>The record worked out from it</h3>
+          <dl><div><dt>nucleus radius</dt><dd>17.99</dd></div><div><dt>perimeter</dt><dd>122.80</dd></div><div><dt>diagnosis</dt><dd>malignant</dd></div></dl>
+        </li>
+      </ol>
+      <p class="note">The first step of a logistic regression, on one patient. Dividing by the gradient of the constant gives the standardized values, its sign gives the diagnosis, and the mean and deviation used to standardize give back the units. A gradient over many patients is harder to invert.</p>
+      <p class="need">The server needs only the sum, so the sum is all that its key opens. What the sum itself reveals is not hidden.</p>
+      <div class="fm" id="watch">
+        <figure>
+          <video controls preload="none" playsinline width="1920" height="1080" poster="assets/video/poster-en.webp" aria-label="The film of PyFE4AI, 1 minute 41 seconds, with captions in the picture and music, without a voice"><source src="assets/video/one-key-en.mp4" type="video/mp4"><a href="assets/video/one-key-en.mp4">Download the film (MP4, 5 MB)</a></video>
+          <button type="button" class="ply js-only" data-play><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play the film</span></button>
+          <figcaption>One key, 1:41. Captions in the picture, music, no voice. The small neural network in it uses <code>bcfe/gc_ristretto255</code>, which is experimental and only for small models.</figcaption>
+        </figure>
+        <div>
+          <h3>The training run in the film</h3>
+          <dl class="kp">
+            <div><dt>test accuracy</dt><dd><b>0.974</b><span>the same rounds in the clear: 0.974</span></dd></div>
+            <div><dt>rounds</dt><dd><b>200</b><span>three hospitals, a new key for every round</span></dd></div>
+            <div><dt>ciphertexts received</dt><dd><b>600</b><span>one per hospital and round</span></dd></div>
+            <div><dt>opened one by one</dt><dd><b>0</b><span>only the 200 sums are opened</span></dd></div>
+          </dl>
+          <p>Logistic regression with <code>mcfe/ring_lwe</code> under <code>standard</code>, simulated on one machine. <a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_fl_training_breast_cancer.py">Run it yourself</a></p>
+        </div>
+      </div>
+      <p class="note">Data: the public <a href="https://doi.org/10.24432/C5DW2B">Breast Cancer Wisconsin (Diagnostic)</a> set, UCI Machine Learning Repository, CC BY 4.0, split at random to play three hospitals.</p>
+    </section>
+
     <section class="run" id="use-cases" aria-labelledby="h-run">
       <div class="rl">
         <header>
-          <h2 id="h-run">Train and infer on encrypted data</h2>
+          <h2 id="h-run">Aggregate and infer on encrypted data</h2>
           <p>Eight tasks through the ML adapter <code>pyfe4ai.ml</code>. Each program is complete: <a href="#quickstart">install the package</a>, paste it and run it.</p>
         </header>
         <div class="tbs js-only" role="tablist" aria-label="Eight programs">
           <div role="presentation" class="gr">
-            <b>Train</b>
+            <b>Aggregate</b>
             <button type="button" role="tab" id="t-sum" aria-controls="p-sum" aria-selected="true"><i class="pg-l"></i>Aggregate gradients</button>
             <button type="button" role="tab" id="t-servers" aria-controls="p-servers" aria-selected="false"><i class="pg-l"></i>Split the decryption</button>
             <button type="button" role="tab" id="t-clients" aria-controls="p-clients" aria-selected="false"><i class="pg-l"></i>Let the clients issue the key</button>
@@ -282,7 +331,7 @@
           <div role="presentation" class="gr">
             <b>Infer</b>
             <button type="button" role="tab" id="t-score" aria-controls="p-score" aria-selected="false"><i class="pg-l"></i>Score encrypted features</button>
-            <button type="button" role="tab" id="t-split" aria-controls="p-split" aria-selected="false"><i class="pg-l"></i>Score features split across parties</button>
+            <button type="button" role="tab" id="t-split" aria-controls="p-split" aria-selected="false"><i class="pg-l"></i>Score features across parties</button>
             <button type="button" role="tab" id="t-policy" aria-controls="p-policy" aria-selected="false"><i class="pg-l"></i>Score under a policy</button>
             <button type="button" role="tab" id="t-identity" aria-controls="p-identity" aria-selected="false"><i class="pg-l"></i>Score for one recipient</button>
             <button type="button" role="tab" id="t-circuit" aria-controls="p-circuit" aria-selected="false"><i class="pg-l"></i>Return the class only</button>
@@ -291,70 +340,70 @@
         <div class="pns">
           <div class="pn" role="tabpanel" id="p-sum" aria-labelledby="t-sum">
             <h3 class="nj">Aggregate gradients</h3>
-            <p class="ds">The server learns the weighted sum of a round, not the gradient of any client.</p>
+            <p class="ds">The server learns the sum of a round, not the gradient of any hospital.</p>
             <p class="idl"><code>mcfe/ring_lwe</code><span class="bd rev">reviewed</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_fl_aggregation.py">Full example</a><span class="fl">sum.py</span><button type="button" class="cp js-only" data-copy-el="#p-sum pre code">Copy</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
 
-grads = {<span class="st">"c0"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"c1"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
-         <span class="st">"c2"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
 fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe"</span>,
                      {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads),
                       <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>}, precision=<span class="nu">1</span>)
 
-<span class="cm"># each client encrypts its own gradient under the round's label</span>
-enc = {c: <span class="fn">encrypt_gradient</span>(g, fe, nid=c, label=<span class="st">"round-1"</span>)
-       <span class="kw">for</span> c, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+<span class="cm"># each hospital encrypts its own gradient under the round's label</span>
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
 
-<span class="cm"># the aggregator's key opens the weighted sum of this round, nothing else</span>
-total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"c0"</span>: <span class="nu">1</span>, <span class="st">"c1"</span>: <span class="nu">2</span>, <span class="st">"c2"</span>: <span class="nu">1</span>},
+<span class="cm"># the aggregator's key opens the sum of this round, nothing else</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
                             label=<span class="st">"round-1"</span>)
 <span class="fn">print</span>(total)</code></pre>
-            <p class="out"><span>prints</span><code>[2.1 1.5]</code></p>
+            <p class="out"><span>prints</span><code>[1.1 1.2]</code></p>
           </div>
           <div class="pn" role="tabpanel" id="p-servers" aria-labelledby="t-servers">
             <h3 class="nj">Split the decryption</h3>
-            <p class="ds">The same round, with the key split over three servers. Any two open the sum. The adapter runs them in one process, for experiments.</p>
+            <p class="ds">The same round, with the key split over three servers. Any two partial results give the sum. The adapter runs them in one process, for experiments.</p>
             <p class="idl"><code>mcfe/ring_lwe_threshold</code><span class="bd exp">experimental</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/mcfe_ring_lwe_threshold_demo.py">Full example</a><span class="fl">servers.py</span><button type="button" class="cp js-only" data-copy-el="#p-servers pre code">Copy</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
 
-grads = {<span class="st">"c0"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"c1"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
-         <span class="st">"c2"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
 fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe_threshold"</span>,
                      {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads), <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>,
-                      <span class="st">"s"</span>: <span class="nu">3</span>, <span class="st">"t"</span>: <span class="nu">2</span>, <span class="st">"lst_sid"</span>: [<span class="st">"s0"</span>, <span class="st">"s1"</span>, <span class="st">"s2"</span>]}, precision=<span class="nu">1</span>)
+                      <span class="st">"s"</span>: <span class="nu">3</span>, <span class="st">"t"</span>: <span class="nu">2</span>, <span class="st">"lst_sid"</span>: [<span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s3"</span>]}, precision=<span class="nu">1</span>)
 
-enc = {c: <span class="fn">encrypt_gradient</span>(g, fe, nid=c, label=<span class="st">"round-1"</span>)
-       <span class="kw">for</span> c, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
 
-<span class="cm"># no server holds the whole key: any two of the three open the sum</span>
-total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"c0"</span>: <span class="nu">1</span>, <span class="st">"c1"</span>: <span class="nu">2</span>, <span class="st">"c2"</span>: <span class="nu">1</span>},
-                            label=<span class="st">"round-1"</span>, servers=[<span class="st">"s0"</span>, <span class="st">"s2"</span>])
+<span class="cm"># no server holds the whole key: any two partial results give the sum</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
+                            label=<span class="st">"round-1"</span>, servers=[<span class="st">"s1"</span>, <span class="st">"s3"</span>])
 <span class="fn">print</span>(total)</code></pre>
-            <p class="out"><span>prints</span><code>[2.1 1.5]</code></p>
+            <p class="out"><span>prints</span><code>[1.1 1.2]</code></p>
           </div>
           <div class="pn" role="tabpanel" id="p-clients" aria-labelledby="t-clients">
             <h3 class="nj">Let the clients issue the key</h3>
-            <p class="ds">No authority for functional keys: every client contributes a share. The adapter plays all of them, for experiments.</p>
+            <p class="ds">No authority for functional keys: every hospital contributes a share, and if one refuses, there is no key. The adapter plays all of them, for experiments.</p>
             <p class="idl"><code>mcfe/ring_lwe_decentralized</code><span class="bd rev">reviewed</span><a href="docs/api/ml.html">ML adapter docs</a><span class="fl">clients.py</span><button type="button" class="cp js-only" data-copy-el="#p-clients pre code">Copy</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">from</span> pyfe4ai.ml <span class="kw">import</span> FESchemeWrapper, aggregate_gradients, encrypt_gradient
 
-grads = {<span class="st">"c0"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"c1"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
-         <span class="st">"c2"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
+grads = {<span class="st">"A"</span>: np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.2</span>]), <span class="st">"B"</span>: np.<span class="fn">array</span>([<span class="nu">1.0</span>, <span class="nu">0.3</span>]),
+         <span class="st">"C"</span>: np.<span class="fn">array</span>([-<span class="nu">0.4</span>, <span class="nu">2.1</span>])}
 fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"mcfe"</span>, <span class="st">"ring_lwe_decentralized"</span>,
                      {<span class="st">"n"</span>: <span class="nu">3</span>, <span class="st">"lst_nid"</span>: <span class="fn">list</span>(grads),
                       <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">5</span>}, precision=<span class="nu">1</span>)
 
-enc = {c: <span class="fn">encrypt_gradient</span>(g, fe, nid=c, label=<span class="st">"round-1"</span>)
-       <span class="kw">for</span> c, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
+enc = {h: <span class="fn">encrypt_gradient</span>(g, fe, nid=h, label=<span class="st">"round-1"</span>)
+       <span class="kw">for</span> h, g <span class="kw">in</span> grads.<span class="fn">items</span>()}
 
-<span class="cm"># every client contributes a share of the key for these weights and this round</span>
-total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"c0"</span>: <span class="nu">1</span>, <span class="st">"c1"</span>: <span class="nu">2</span>, <span class="st">"c2"</span>: <span class="nu">1</span>},
+<span class="cm"># every hospital contributes a share of the key for this sum and this round</span>
+total = <span class="fn">aggregate_gradients</span>(enc, fe, {<span class="st">"A"</span>: <span class="nu">1</span>, <span class="st">"B"</span>: <span class="nu">1</span>, <span class="st">"C"</span>: <span class="nu">1</span>},
                             label=<span class="st">"round-1"</span>)
 <span class="fn">print</span>(total)</code></pre>
-            <p class="out"><span>prints</span><code>[2.1 1.5]</code></p>
+            <p class="out"><span>prints</span><code>[1.1 1.2]</code></p>
           </div>
           <div class="pn" role="tabpanel" id="p-score" aria-labelledby="t-score">
             <h3 class="nj">Score encrypted features</h3>
@@ -374,7 +423,7 @@ enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>(
             <p class="out"><span>prints</span><code>2.15</code></p>
           </div>
           <div class="pn" role="tabpanel" id="p-split" aria-labelledby="t-split">
-            <h3 class="nj">Score features split across parties</h3>
+            <h3 class="nj">Score features across parties</h3>
             <p class="ds">A bank and a clinic hold different features of the same people. One score per person comes out.</p>
             <p class="idl"><code>mcfe/ring_lwe</code><span class="bd rev">reviewed</span><a href="docs/api/ml.html">ML adapter docs</a><span class="fl">split.py</span><button type="button" class="cp js-only" data-copy-el="#p-split pre code">Copy</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
@@ -399,7 +448,7 @@ w = {<span class="st">"bank"</span>: np.<span class="fn">array</span>([<span cla
           </div>
           <div class="pn" role="tabpanel" id="p-policy" aria-labelledby="t-policy">
             <h3 class="nj">Score under a policy</h3>
-            <p class="ds">The data owner writes the policy into the ciphertext. A key with the wrong attributes opens nothing.</p>
+            <p class="ds">The data owner writes into the ciphertext who may read the result. A key with the wrong attributes opens nothing.</p>
             <p class="idl"><code>sife/cp_ab_pairing</code><span class="bd rev">reviewed</span><a href="https://github.com/spire-studio/pyfe4ai/blob/main/examples/ml_inference_policy.py">Full example</a><span class="fl">policy.py</span><button type="button" class="cp js-only" data-copy-el="#p-policy pre code">Copy</button></p>
             <pre tabindex="0"><i class="ln-b" aria-hidden="true"></i><code><span class="kw">import</span> numpy <span class="kw">as</span> np
 <span class="kw">import</span> pyfe4ai
@@ -408,17 +457,17 @@ w = {<span class="st">"bank"</span>: np.<span class="fn">array</span>([<span cla
 fe = <span class="fn">FESchemeWrapper</span>(<span class="st">"sife"</span>, <span class="st">"cp_ab_pairing"</span>,
                      {<span class="st">"eta"</span>: <span class="nu">3</span>, <span class="st">"bound_x"</span>: <span class="nu">100</span>, <span class="st">"bound_y"</span>: <span class="nu">100</span>,
                       <span class="st">"max_columns"</span>: <span class="nu">4</span>, <span class="st">"max_copies"</span>: <span class="nu">1</span>,
-                      <span class="st">"universe"</span>: [<span class="st">"use:diagnosis"</span>, <span class="st">"use:marketing"</span>,
-                                   <span class="st">"org:hospital"</span>, <span class="st">"org:lab"</span>]}, precision=<span class="nu">1</span>)
+                      <span class="st">"universe"</span>: [<span class="st">"role:doctor"</span>, <span class="st">"dept:oncology"</span>,
+                                   <span class="st">"dept:imaging"</span>, <span class="st">"dept:orthopaedics"</span>]}, precision=<span class="nu">1</span>)
 w = np.<span class="fn">array</span>([<span class="nu">0.5</span>, -<span class="nu">1.0</span>, <span class="nu">2.0</span>])
 
 <span class="cm"># the policy travels with the encrypted features</span>
 enc = <span class="fn">encrypt_features</span>(np.<span class="fn">array</span>([<span class="nu">3.5</span>, <span class="nu">1.2</span>, <span class="nu">0.8</span>]), fe,
-                       policy=<span class="st">"and(use:diagnosis, or(org:hospital, org:lab))"</span>)
+                       policy=<span class="st">"and(role:doctor, or(dept:oncology, dept:imaging))"</span>)
 
-<span class="fn">print</span>(<span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"use:diagnosis"</span>, <span class="st">"org:lab"</span>]))
+<span class="fn">print</span>(<span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"role:doctor"</span>, <span class="st">"dept:imaging"</span>]))
 <span class="kw">try</span>:
-    <span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"use:marketing"</span>, <span class="st">"org:lab"</span>])
+    <span class="fn">compute_linear</span>(enc, fe, w, attributes=[<span class="st">"role:doctor"</span>, <span class="st">"dept:orthopaedics"</span>])
 <span class="kw">except</span> pyfe4ai.FEKeyError:
     <span class="fn">print</span>(<span class="st">"refused"</span>)</code></pre>
             <p class="out"><span>prints</span><code>2.15 refused</code></p>
@@ -476,13 +525,13 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
       <div class="wall w2 open" aria-hidden="true">
         <div class="dim"></div>
         <ul class="rows">
-          <li class="in"><b>Client c0</b><code>9f 3a c7 e1</code><i>stays closed</i></li>
-          <li class="in"><b>Client c1</b><code>04 7b 5d b2</code><i>stays closed</i></li>
-          <li class="in"><b>Client c2</b><code>f8 61 0c 9e</code><i>stays closed</i></li>
+          <li class="in"><b>Hospital A</b><code>9f 3a c7 e1</code><i>stays closed</i></li>
+          <li class="in"><b>Hospital B</b><code>04 7b 5d b2</code><i>stays closed</i></li>
+          <li class="in"><b>Hospital C</b><code>f8 61 0c 9e</code><i>stays closed</i></li>
         </ul>
         <canvas></canvas>
         <div class="hatch">
-          <div class="amb"><span class="ol">prints</span><b class="ov">[2.1 1.5]</b></div>
+          <div class="amb"><span class="ol">prints</span><b class="ov">[1.1 1.2]</b></div>
         </div>
         <i class="slot"></i><em class="no">no match</em>
       </div>
@@ -495,7 +544,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
       </div>
       <div>
         <p>Python 3.10 or later. The wheels for Linux and macOS contain the Rust extension, which the policy and identity examples need. On other platforms <code>pip</code> installs the source, and <a href="docs/install.html">builds the extension</a> if a Rust toolchain is there. Windows is not tested.</p>
-        <p>The programs use the default <code>toy</code> parameters, which are fast and <strong>not secure</strong>; pass <code>"security_profile": "standard"</code> for 128-bit-oriented ones.</p>
+        <p>The programs use the default <code>toy</code> parameters: fast, for demonstration, with <strong>no security guarantee</strong>. For experiments, pass <code>"security_profile": "standard"</code>, which aims at 128-bit security.</p>
       </div>
     </section>
 
@@ -728,8 +777,8 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         <p class="gls">Solid: a reviewed scheme makes this key. Dashed: no reviewed scheme does yet.</p>
         <div class="cfq">
           <fieldset class="cf-w">
-            <legend>What must match?</legend>
-            <button type="button" data-d="w" data-v="any" aria-pressed="false">No match needed</button><button type="button" data-d="w" data-v="pol" aria-pressed="false">A policy</button><button type="button" data-d="w" data-v="id" aria-pressed="false">An identity</button><button type="button" data-d="w" data-v="" aria-pressed="false">No preference</button>
+            <legend>Who can read it?</legend>
+            <button type="button" data-d="w" data-v="any" aria-pressed="false">Any key holder</button><button type="button" data-d="w" data-v="pol" aria-pressed="false">Those who meet a policy</button><button type="button" data-d="w" data-v="id" aria-pressed="false">One identity</button><button type="button" data-d="w" data-v="" aria-pressed="false">No preference</button>
           </fieldset>
           <fieldset class="cf-c">
             <legend>Who must take part?</legend>
@@ -737,7 +786,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
           </fieldset>
           <fieldset class="cf-f">
             <legend>What does it open?</legend>
-            <button type="button" data-d="f" data-v="ip" aria-pressed="false">Inner product</button><button type="button" data-d="f" data-v="sum" aria-pressed="false">Sum over parties</button><button type="button" data-d="f" data-v="quad" aria-pressed="false">Quadratic form</button><button type="button" data-d="f" data-v="circ" aria-pressed="false">Small circuit</button><button type="button" data-d="f" data-v="" aria-pressed="false">No preference</button>
+            <button type="button" data-d="f" data-v="sum" aria-pressed="false">Sum over parties</button><button type="button" data-d="f" data-v="ip" aria-pressed="false">Inner product</button><button type="button" data-d="f" data-v="quad" aria-pressed="false">Quadratic form</button><button type="button" data-d="f" data-v="circ" aria-pressed="false">Small circuit</button><button type="button" data-d="f" data-v="" aria-pressed="false">No preference</button>
           </fieldset>
         </div>
         <div class="flt"><span>Show only</span><label><input type="checkbox" id="fd-rev"> reviewed schemes</label><label><input type="checkbox" id="fd-lat"> lattice-based schemes</label><button type="button" class="mo js-only" data-motion><svg aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button></div>
@@ -956,7 +1005,7 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
         <div>
           <div class="pf">
             <h3><code>"toy"</code> is the default</h3>
-            <p>Fast and <strong>not secure</strong>: <code>sec_param</code> is a modulus bit length, LWE dimensions default to 32–64 and the Ring-LWE dimension to 32.</p>
+            <p>Fast, for demonstration only, and <strong>too small to be secure</strong>: <code>sec_param</code> is a modulus bit length, LWE dimensions default to 32–64 and the Ring-LWE dimension to 32.</p>
           </div>
           <div class="pf">
             <h3><code>"standard"</code></h3>
@@ -1105,6 +1154,6 @@ enc = <span class="fn">encrypt_model_input</span>([<span class="nu">1.5</span>, 
     <p>Research-oriented implementations of FE for trustworthy AI</p>
     <p>© 2026 <strong>Spire Studio</strong>, Apache-2.0</p>
   </footer>
-  <script src="assets/js/site.js?v=1.0.1.1" defer></script>
+  <script src="assets/js/site.js?v=1.0.1.5" defer></script>
 </body>
 </html>

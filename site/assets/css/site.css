@@ -10,6 +10,12 @@
 @font-face { font-family: "PyFE4AI Mono"; font-weight: 400; src: url(../fonts/mono-400.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "PyFE4AI Mono"; font-weight: 600; src: url(../fonts/mono-600.woff2) format("woff2"); font-display: swap; }
 
+/* a page in Chinese: the same Latin letters, and the reader's own Chinese font for the rest, its quotation marks and dashes included */
+@font-face { font-family: "PyFE4AI Latin"; font-weight: 400; src: url(../fonts/sans-400.woff2) format("woff2"); font-display: swap; unicode-range: U+0-B6, U+B8-200F, U+201E-2025, U+2027-2E7F; }
+@font-face { font-family: "PyFE4AI Latin"; font-weight: 500; src: url(../fonts/sans-500.woff2) format("woff2"); font-display: swap; unicode-range: U+0-B6, U+B8-200F, U+201E-2025, U+2027-2E7F; }
+@font-face { font-family: "PyFE4AI Latin"; font-weight: 600; src: url(../fonts/sans-600.woff2) format("woff2"); font-display: swap; unicode-range: U+0-B6, U+B8-200F, U+201E-2025, U+2027-2E7F; }
+@font-face { font-family: "PyFE4AI Latin"; font-weight: 700; src: url(../fonts/sans-700.woff2) format("woff2"); font-display: swap; unicode-range: U+0-B6, U+B8-200F, U+201E-2025, U+2027-2E7F; }
+
 /* ---------- resets, navigation, code, tables ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -34,6 +40,8 @@ p { text-wrap: pretty; }
 .bar .brand { display: flex; align-items: center; gap: 9px; margin-right: auto; text-decoration: none; }
 .bar a.l { text-decoration: none; font-size: 15.5px; font-weight: 500; }
 .bar a.l:hover { text-decoration: underline; text-underline-offset: 5px; }
+.bar > .lg { text-decoration: none; font-size: 15.5px; font-weight: 500; }
+.bar > .lg:hover { text-decoration: underline; text-underline-offset: 5px; }
 .bar .ib { width: 38px; height: 38px; display: grid; place-items: center; }
 .bar .ib svg { width: 19px; height: 19px; }
 .mo { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 500; min-height: 34px; }
@@ -66,6 +74,7 @@ p code, dd code, li code { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   body { font-size: 16.5px; }
   .bar { height: 54px; gap: 18px; }
+  .bar > .lg { display: none; }
   .why-list > div { grid-template-columns: minmax(0, 1fr); }
   pre { font-size: 12.5px; }
 }
@@ -76,8 +85,20 @@ p code, dd code, li code { overflow-wrap: anywhere; }
 
 /* ---------- the two sets of colours ---------- */
 h1, h2 { font-weight: 700; letter-spacing: -.022em; line-height: .96; }
+/* one size for the title of every section, the three questions included: it follows the headline, and on a phone the longest question stands beside the Pause button */
+:root { --h2: clamp(2.2rem, min(3.7vw, 6.6vh), 4.2rem); }
+@media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) { :root { --h2: clamp(1.6rem, 7.8vw, 3.3rem); } }
+h2 { font-size: var(--h2); }
 h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.15; }
 :root { --font: "PyFE4AI Sans", system-ui, sans-serif; --mono: "PyFE4AI Mono", ui-monospace, Menlo, monospace; --edge: clamp(18px, 4.4vw, 76px); }
+:root:lang(zh) {
+  --font: "PyFE4AI Latin", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: "PyFE4AI Mono", ui-monospace, Menlo, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", monospace;
+}
+:root:lang(zh) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.2; }
+:root:lang(zh) h2 { word-break: keep-all; }
+:root:lang(zh) .say { letter-spacing: 0; }
+@media (max-width: 860px) { :root:lang(zh) .hero h1 { font-size: clamp(26px, 8vw, 3.4rem); line-height: 1.15; } }
 :root {
   color-scheme: dark; --bg: #0e1522; --panel: #141d2e; --ink: #edf2fa; --ink-1: #c7d1e1; --ink-2: #a3b0c5; --line: rgba(180, 205, 245, .15);
   --track: rgba(180, 205, 245, .17); --blue: #83b3f7; --steel: #a9b6cb; --amber: #f6b04a; --amber-t: #f8c06c; --amber-l: #f6b04a; --ok: #74d8a0;
@@ -202,6 +223,8 @@ h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.1
 .ct .pip { grid-column: 1 / -1; }
 .ct .btn { min-height: 42px; font-size: 15.5px; justify-content: center; }
 .ct .b1 { padding: 0 16px; }
+.ct .btn svg { width: 15px; height: 15px; margin-right: 6px; }
+.lead .fv { display: none; }
 /* the install command, on the first screen and in the install block */
 .pip {
   margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 0 6px 0 16px; border-radius: 99px;
@@ -214,7 +237,6 @@ h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.1
 .warn a { text-underline-offset: 3px; }
 
 /* ---------- the three questions, on the same machine ---------- */
-.qs h2 { font-size: clamp(2.2rem, min(3.9vw, 6.8vh), 4.4rem); }
 .qs .d { font-size: 18px; margin-top: 12px; color: var(--ink-1); max-width: 38em; }
 .qs .say { margin-bottom: 2.6vh; }
 .op { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 22px; padding-bottom: 44px; }
@@ -224,11 +246,12 @@ h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.1
 .op li.on { color: var(--ink); }
 .op li.on b { color: var(--h); }
 .op code { font-size: .84em; }
+.op em { font-style: normal; font-weight: 600; }
 .op .pg-l { left: 0; right: 0; top: -1.5px; bottom: auto; width: auto; height: 1.5px; transform: scaleX(0); }
 .op li.on .pg-l { transform: scaleX(var(--p, 0)); }
 .still .op li.on .pg-l { transform: none; }
 
-/* ---------- what must match: a tag on the ciphertext, a tag on the key ---------- */
+/* ---------- who can read it: a tag on the ciphertext, a tag on the key ---------- */
 .ask { position: absolute; inset: 0; display: grid; align-content: center; padding: 0 8% 0 13%; gap: 8px; color: var(--on-wall); }
 .ask span { font-size: 15.5px; color: var(--on-wall); }
 .ask b { font: 600 clamp(1.05rem, 1.6vw, 1.75rem)/1.25 var(--mono); color: var(--hex); letter-spacing: -.02em; }
@@ -241,15 +264,46 @@ h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.1
 .no { align-content: center; gap: 10px; }
 
 /* ---------- who must take part: each party holds a part of the blade until it joins ---------- */
-.sc .own li { position: relative; padding-right: 62px; background: var(--party); border-color: var(--party-l); }
-.sc .own li span { font-size: 14.5px; color: var(--ink-1); }
-.sc .own li i {
+.own.pty li { position: relative; padding-right: 62px; background: var(--party); border-color: var(--party-l); }
+.own.pty li span { font-size: 14.5px; color: var(--ink-1); }
+.own.pty li i {
   position: absolute; right: 13px; top: 50%; margin-top: -6px; width: 38px; height: 12px; border-radius: 3px; background: var(--bit);
   transition: opacity .25s;
 }
-.sc .own .give i { opacity: 0; }
-.sc .own .give { padding-right: 12px; }
-.sc .own .wait { background: none; border-style: dashed; border-color: var(--wait-l); }
+.own.pty .give i { opacity: 0; }
+.own.pty .give { padding-right: 12px; }
+.own.pty .wait { background: none; border-style: dashed; border-color: var(--wait-l); }
+
+/* t of s servers: every server keeps its part; its partial result goes to the circle, and t of them give the result */
+.own.keep { width: 226px; }
+.own.keep .give i { opacity: 1; }
+.own.keep .give { padding-right: 62px; border-color: var(--tag-l); }
+.jt { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.jt.on { opacity: 1; }
+.jt svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jt path { fill: none; stroke: var(--steel); stroke-width: 1.6; stroke-dasharray: 6 6; }
+.cb {
+  position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); margin: calc(-1 * var(--r)) 0 0 calc(-1 * var(--r)); border-radius: 50%; display: grid;
+  align-content: center; justify-items: center; background: var(--bg); border: 2px dashed var(--steel); color: var(--ink); transition: background .3s, border-color .3s;
+}
+.cb small { font-size: 14px; line-height: 1.2; }
+.cb b { font: 600 17px/1.25 var(--mono); }
+.cb.one { border-color: var(--blue); }
+.cb.all { background: var(--amber); border: 2px solid var(--amber); color: #1a1203; }
+.pr {
+  position: absolute; padding: 4px 11px 5px; border-radius: 9px; background: var(--wall-2); border: 1px solid var(--tag-l); white-space: nowrap; opacity: 0; color: var(--ink);
+}
+.pr b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.pr code { font: 400 14.5px/1.25 var(--mono); color: var(--hex); }
+.dr { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--amber); opacity: 0; }
+.sv {
+  position: absolute; transform: translate(-50%, -50%); padding: 8px 11px 10px; border-radius: 10px; background: var(--party); border: 1px solid var(--tag-l); color: var(--ink); font-size: 14.5px;
+}
+.sv b { font-weight: 500; }
+.sv i { display: block; width: 34px; height: 9px; margin-top: 5px; border-radius: 3px; background: var(--bit); }
+.sv.s1 { background: none; border: 1px dashed var(--wait-l); color: var(--ink-2); }
+.w2 .jt { z-index: 1; }
+.ask .one { font-style: normal; font-weight: 600; font-size: clamp(1.1rem, 1.7vw, 1.8rem); color: var(--on-wall); }
 
 /* ---------- the wall of ciphertext, and the one hatch in it ---------- */
 .wall {
@@ -317,7 +371,6 @@ h3 { font-weight: 700; font-size: 25px; letter-spacing: -.01em; line-height: 1.1
 /* ---------- the sections after the film ---------- */
 main > section { padding: clamp(80px, 11vw, 150px) var(--edge); }
 section > header { max-width: 860px; margin-bottom: 44px; }
-section h2 { font-size: clamp(2.5rem, 5.4vw, 5.2rem); }
 section > header p { margin-top: 18px; font-size: 19px; color: var(--ink-2); max-width: 40em; }
 header p strong { color: var(--ink); }
 section code { font-size: .87em; }
@@ -536,6 +589,19 @@ html:not(.js) .steps::before {
   .rows i::before { margin: 0; }
   .rows b { font-size: 13px; }
 }
+/* tablets on their side: the texts are long here, so the hatch stands high and is lower */
+@media (min-width: 861px) and (max-width: 1180px) and (min-height: 541px) and (max-height: 860px) { .stage .wall { --hh: 170px; } }
+/* displays of middle height: three rows of two lines would reach under the hatch */
+@media (min-width: 861px) and (min-height: 801px) and (max-height: 1040px) {
+  .stage .rows { gap: 3px; }
+  .stage .rows li { grid-template-columns: auto 1fr auto; gap: 0 12px; }
+  .stage .rows code { grid-column: 2; grid-row: 1; font-size: clamp(17px, 1.35vw, 24px); }
+  .stage .rows i { grid-column: 3; }
+}
+@media (min-width: 861px) and (max-width: 1399px) and (min-height: 801px) and (max-height: 1040px) {
+  .stage .rows i { font-size: 0; }
+  .stage .rows i::before { margin: 0; }
+}
 @media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) {
   .round .pstage { grid-template-columns: minmax(0, 1fr); }
   .round .pstage-svg { padding: 12px; }
@@ -567,7 +633,7 @@ html:not(.js) .steps::before {
 @media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) {
   .shot { height: calc(200vh + var(--ex, 0px)); }
   .shot .in { padding: 64px var(--edge) 56px; }
-  .hero h1 { font-size: clamp(2rem, 9vw, 3.6rem); line-height: .96; padding-right: 88px; } /* the Pause button stands beside it */
+  .hero h1 { font-size: clamp(2rem, 9vw, 3.6rem); line-height: 1.03; padding-right: 88px; } /* the Pause button stands beside it */
   .hero { height: calc(130vh + var(--ex, 0px)); }
   .tb { gap: 6px; margin-top: 12px; padding-bottom: 26px; position: relative; }
   .tb button { flex: 1; height: 14px; padding: 0; }
@@ -602,11 +668,11 @@ html:not(.js) .steps::before {
   .ct { display: flex; flex-wrap: wrap; gap: 8px; }
   .ct .btn { min-height: 40px; padding: 0 14px; font-size: 14.5px; white-space: nowrap; }
   .ct .btn:not(.b1) { display: none; }
+  .lead .fv { display: inline; }
   .ct .pip { order: 1; flex: 1 1 auto; max-width: 270px; min-height: 40px; padding: 0 5px 0 12px; gap: 8px; }
   .ct .pip code { font-size: 12px; }
   .ct .pip .cp { font-size: 12.5px; padding: 3px 8px 4px; }
   .warn { font-size: 13.5px; line-height: 1.35; margin-top: 12px; padding: 9px 0 0; }
-  .qs h2 { font-size: clamp(1.8rem, 8vw, 3.4rem); }
   .qs .d { font-size: 15.5px; line-height: 1.4; }
   .qs .mc { flex: 0 0 218px; margin: 14px 0 12px; }
   .op { display: block; padding: 0; }
@@ -625,15 +691,23 @@ html:not(.js) .steps::before {
   .own .tag { flex-wrap: wrap; justify-content: flex-start !important; gap: 2px 9px; }
   .own .tag b { width: 100%; }
   .own .tag code { font-size: 14px; }
-  .sc .own li { padding-right: 48px; }
-  .sc .own .give { padding-right: 9px; }
-  .sc .own li span { font-size: 12.5px; }
-  .sc .own li i { width: 28px; height: 9px; margin-top: -4px; }
+  .own.pty li { padding-right: 48px; }
+  .own.pty .give { padding-right: 9px; }
+  .own.pty li span { font-size: 12.5px; }
+  .own.pty li i { width: 28px; height: 9px; margin-top: -4px; }
+  .own.keep .give { padding-right: 48px; }
+  .jt .l0, .jt .l2 { display: none; }
+  .cb small { font-size: 0; }
+  .cb b { font-size: 14px; }
+  .pr { padding: 1px 7px 2px; }
+  .pr b { display: none; }
+  .pr code { font-size: 12.5px; }
+  .dr { width: 10px; height: 10px; }
+  .ask .one { font-size: 14px; }
   .ask { padding: 0 6px 0 17px; gap: 3px; }
   .ask span { font-size: 11px; }
   .ask b { font-size: 10px; white-space: nowrap; letter-spacing: -.04em; }
   .own b { white-space: nowrap; }
-  .sc h2 { font-size: clamp(1.7rem, 7.3vw, 3.2rem); }
   .stage .no small { font-size: 10.5px; }
   .no { gap: 2px; }
   .pz { align-self: start; top: 54px; bottom: auto; justify-self: end; height: 34px; padding: 0 calc(var(--edge) - 10px); }
@@ -652,7 +726,7 @@ html:not(.js) .stage { --ky: 50vh; }
 @media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) { /* text scrolls under the header; without the script the wall starts under the three lines of the headline, and the flat key points at its slot */
   .bar { background: var(--bar-s); }
   html:not(.js) .stage {
-    --wt: calc(68px + 2.88 * clamp(2rem, 9vw, 3.6rem)); --hs: max(92px, 15.5vw + 10px); --wh: calc(114px + var(--hs)); --ky: calc(114px + var(--hs) / 2);
+    --wt: calc(68px + 3.09 * clamp(2rem, 9vw, 3.6rem)); --hs: max(92px, 15.5vw + 10px); --wh: calc(114px + var(--hs)); --ky: calc(114px + var(--hs) / 2);
   }
   .fk0 { left: auto; right: calc(38% + 4px); top: calc(var(--wt, 64px) + var(--wh, 230px) - var(--hs, 92px) / 2 - 8vw); }
 }
@@ -695,18 +769,65 @@ table.matrix { width: 100%; min-width: 720px; border-collapse: collapse; font-si
 .cell-detail li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--line); }
 .cell-detail li code { background: none; padding: 0; font-size: 13px; color: var(--ink); }
 
+/* ---------- why only the sum: what one gradient gives away, and the film ---------- */
+.leak { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(80px, 8vw, 124px); max-width: 1240px; }
+.leak li { position: relative; border-radius: 14px; padding: 18px 22px 20px; border: 1px solid var(--party-l); }
+.leak h3 { font-size: 17px; font-weight: 600; letter-spacing: 0; margin-bottom: 12px; }
+.leak dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.leak dt { font-size: 15.5px; color: var(--ink-2); }
+.leak dd { font: 600 19px/1.35 var(--mono); white-space: nowrap; }
+.leak .rec { background: var(--clear); border-color: var(--amber); }
+.leak .bak { background: var(--bad); border-color: var(--on-bad); }
+.leak .bak dd, .leak .bak h3 { color: var(--on-bad); }
+.leak i {
+  position: absolute; right: 100%; top: 50%; width: clamp(80px, 8vw, 124px); text-align: center; font-style: normal; font-size: 16px; font-weight: 500; line-height: 1;
+  padding-bottom: 9px; transform: translateY(-100%); color: var(--ink-2);
+}
+.leak i::before { content: ""; position: absolute; left: 10px; right: 12px; bottom: -1px; height: 2px; background: var(--steel); }
+.leak i::after { content: ""; position: absolute; right: 10px; bottom: -6px; border: 6px solid transparent; border-left: 9px solid var(--steel); border-right: 0; }
+.why .note { font-size: 15px; color: var(--ink-2); max-width: 62em; margin-top: 18px; }
+.why .need { font-size: clamp(1.3rem, 1.9vw, 1.8rem); font-weight: 600; line-height: 1.3; margin: 34px 0 0; max-width: 34em; }
+.fm { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 30px clamp(30px, 4.4vw, 70px); align-items: center; margin-top: 62px; scroll-margin-top: 88px; }
+.fm video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+.fm figure { position: relative; }
+.ply {
+  position: absolute; left: 50%; top: 0; width: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%); border-radius: 14px; display: grid; place-items: center;
+}
+/* on the dark side of the poster, clear of its title */
+.ply svg { position: absolute; left: 85.4%; top: 42%; margin: -42px 0 0 -42px; width: 84px; height: 84px; padding: 20px 17px 20px 23px; border-radius: 50%; background: var(--amber); color: #1a1203; transition: transform .2s; }
+.ply[hidden] { display: none; }
+.ply:hover svg { transform: scale(1.07); }
+.ply span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fm figcaption { font-size: 15px; color: var(--ink-2); margin-top: 10px; }
+.fm h3 { margin-bottom: 22px; }
+.fm .kp { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 26px; margin-bottom: 22px; }
+.fm .kp dd b { font-size: clamp(2.2rem, 3.3vw, 3.3rem); }
+.fm .kp dt { font-size: 17px; }
+.fm .kp dd span { font-size: 14.5px; line-height: 1.35; }
+.fm p { font-size: 15.5px; color: var(--ink-1); }
+@media (max-width: 860px), (max-width: 1000px) and (max-height: 540px) {
+  .leak { grid-template-columns: minmax(0, 1fr); gap: 50px; }
+  .leak li { padding: 14px 16px 14px; }
+  .leak i { right: auto; left: 24px; top: -50px; width: auto; height: 50px; padding: 0 0 0 22px; line-height: 48px; transform: none; }
+  .leak i::before { left: 6px; right: auto; top: 7px; bottom: 13px; width: 2px; height: auto; }
+  .leak i::after { left: 1px; right: auto; bottom: 6px; border: 6px solid transparent; border-top: 9px solid var(--steel); border-bottom: 0; }
+  .fm { grid-template-columns: minmax(0, 1fr); margin-top: 40px; scroll-margin-top: 70px; }
+  .fm video { border-radius: 10px; }
+  .ply svg { width: 58px; height: 58px; margin: -29px 0 0 -29px; padding: 14px 11px 14px 16px; }
+}
+
 /* ---------- the programs: the same machine beside the code ---------- */
 main > .run {
   position: relative; background: var(--bg); color: var(--ink); padding: clamp(68px, 8.2vh, 104px) calc(31% + 28px) 34px var(--edge);
   min-height: 900px; border-top: 1px solid var(--line); --ink-2: inherit;
 }
 .run > .rl > header { max-width: none; margin: 0 0 18px; }
-.run h2 { font-size: clamp(2.2rem, 3.7vw, 4.2rem); max-width: none; }
+.run h2 { max-width: none; }
 .run header p { font-size: 18px; margin-top: 12px; color: var(--ink-1); }
 main > .run .mo { color: var(--ink); margin-top: 12px; }
 .tbs { display: grid; gap: 12px; margin-bottom: 20px; }
 .gr { display: flex; flex-wrap: wrap; gap: 6px clamp(8px, .8vw, 22px); align-items: flex-end; }
-.gr > b { width: 38px; font-size: 15px; font-weight: 600; color: var(--ink-2); padding-bottom: 8px; }
+.gr > b { width: 76px; font-size: 15px; font-weight: 600; color: var(--ink-2); padding-bottom: 8px; }
 .gr button {
   position: relative; padding: 0 0 7px; font-size: clamp(13.5px, 1vw, 16.5px); font-weight: 500; color: var(--ink-2);
   border-bottom: 1.5px solid var(--track);
@@ -886,6 +1007,7 @@ main > .inst {
 
 /* ---------- trust, speed, citation ---------- */
 .trust > h3, .two h3 { font-size: 26px; }
+@media (max-width: 860px) { .hon h3, .fm h3, .trust > h3, .two h3 { font-size: 22px; } }
 .sbar { display: flex; gap: 4px; height: 30px; margin: 18px 0 44px; }
 .seg { flex: var(--n) 0 0; background: var(--ok); }
 .seg.exp { background: repeating-linear-gradient(-45deg, var(--exp) 0 3px, transparent 3px 9px); box-shadow: inset 0 0 0 2px var(--exp); }
@@ -911,7 +1033,6 @@ main > .inst {
 .bibw { margin-top: 20px; background: var(--tint); border-radius: 12px; padding: 16px 22px 20px; }
 .bibw .bib { margin: 10px 0 0; padding: 0; background: none; }
 .bibw .fl { margin: 0 auto 0 0; }
-.cite h2 { font-size: clamp(2.2rem, 3.8vw, 3.8rem); }
 
 /* ---------- navigation ---------- */
 .bar > a.l[aria-current] {
@@ -952,10 +1073,10 @@ section.inst[id] { scroll-margin-top: 59px; }
     order: 2; position: relative; width: auto; margin: 0 calc(-1 * var(--edge)) 18px; height: 226px; --ky: 170px; --hh: 112px; top: auto; border: 0;
     flex: none;
   }
-  .w2 canvas, .w2 .dim, .w2 .slot { display: none; }
+  .w2 canvas, .w2 .dim, .w2 .slot, .w2 .jt { display: none; }
   .w2 .rows { top: 0; height: 114px; padding: 6px var(--edge); gap: 0; background: var(--wall); }
   .w2 .rows li { display: flex; align-items: center; gap: 12px; }
-  .w2 .rows b { font-size: 14px; width: 62px; }
+  .w2 .rows b { font-size: 14px; min-width: 66px; white-space: nowrap; }
   .w2 .rows code { font-size: 18px; }
   .w2 .rows i { font-size: 13px; margin-left: auto; }
   .w2 .rows i::before { margin-right: 6px; }
@@ -1032,17 +1153,16 @@ html:not(.js) .bar .mn { display: block; }
 }
 
 /* ---------- by day ---------- */
-:root[data-theme="light"] .hero .fx {
-  color: #1a1203; background: var(--amber); padding: 0 .1em .02em; margin: 0 -.02em 0 .04em; border-radius: .06em;
-}
+/* the brackets reach .84em above the line and .12em below it, which is higher than the font's own box: the block is drawn around the letters, .085em clear of them above and below */
+:root[data-theme="light"] .hero .fx { color: #1a1203; position: relative; isolation: isolate; padding: 0 .1em; margin: 0 -.02em 0 .04em; }
+:root[data-theme="light"] .hero .fx::before { content: ""; position: absolute; z-index: -1; inset: -.175em 0 .045em; background: var(--amber); border-radius: .06em; }
 :root[data-theme="light"] .own .clear b { color: var(--ink-2); }
-:root[data-theme="light"] .sc .own li b { color: var(--ink); }
+:root[data-theme="light"] .own.pty li b { color: var(--ink); }
 :root[data-theme="light"] .mn nav { box-shadow: 0 20px 40px rgba(20, 35, 65, .2); }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .hero .fx {
-    color: #1a1203; background: var(--amber); padding: 0 .1em .02em; margin: 0 -.02em 0 .04em; border-radius: .06em;
-  }
+  :root:not([data-theme="dark"]) .hero .fx { color: #1a1203; position: relative; isolation: isolate; padding: 0 .1em; margin: 0 -.02em 0 .04em; }
+  :root:not([data-theme="dark"]) .hero .fx::before { content: ""; position: absolute; z-index: -1; inset: -.175em 0 .045em; background: var(--amber); border-radius: .06em; }
   :root:not([data-theme="dark"]) .own .clear b { color: var(--ink-2); }
-  :root:not([data-theme="dark"]) .sc .own li b { color: var(--ink); }
+  :root:not([data-theme="dark"]) .own.pty li b { color: var(--ink); }
   :root:not([data-theme="dark"]) .mn nav { box-shadow: 0 20px 40px rgba(20, 35, 65, .2); }
 }
